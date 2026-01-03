@@ -3,8 +3,12 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const path = require('path');
+const cookieParser = require('cookie-parser');
 const config = require('./config');
 const logger = require('./utils/logger');
+
+// Import routes
+const { authRoutes } = require('./modules/auth');
 
 // Create Express app
 const app = express();
@@ -29,6 +33,7 @@ app.use(morgan(
 
 app.use(express.json({ limit: '10mb' })); // Body parser
 app.use(express.urlencoded({ extended: true, limit: '10mb' })); // URL-encoded parser
+app.use(cookieParser()); // Cookie parser for refresh tokens
 
 app.use('/updates', express.static(path.join(__dirname, '../updates'))); // Static files
 
@@ -45,11 +50,13 @@ app.get('/health', (req, res) => {
 });
 
 //=====================
-//API Routes Placeholder
+//API Routes
 //=====================
 
+// Auth routes
+app.use(`/api/${config.app.apiVersion}/auth`, authRoutes);
 
-// For now, add a simple test route:
+// API welcome route
 app.get(`/api/${config.app.apiVersion}`, (req, res) => {
     res.json({
         success: true,
