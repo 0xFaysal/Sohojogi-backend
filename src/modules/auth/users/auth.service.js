@@ -6,11 +6,11 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const { db } = require('../../config/database');
-const config = require('../../config');
-const ApiError = require('../../utils/ApiError');
-const logger = require('../../utils/logger');
-const emailService = require("../../services/email.service");
+const { db } = require('../../../config/database');
+const config = require('../../../config');
+const ApiError = require('../../../utils/ApiError');
+const logger = require('../../../utils/logger');
+const emailService = require("../../../services/email.service");
 
 class AuthService {
     /**
@@ -271,11 +271,11 @@ class AuthService {
         }
 
         // ========== FILE VALIDATION ==========
-        const {UploadService} = require("../../services/upload.service");
+        const {UploadService} = require("../../../services/upload.service");
         const nidFiles = UploadService.validateNidUpload(files);
 
         // ========== LOCATION VALIDATION ==========
-        const LocationService = require("../location/location.service");
+        const LocationService = require("../../location/location.service");
 
         // Validate present address hierarchy
         await LocationService.validateLocationHierarchy(

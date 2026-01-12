@@ -7,10 +7,10 @@
 const express = require("express");
 const router = express.Router();
 const bankController = require("./bank.controller");
-const validate = require("../../middlewares/validate");
-const rateLimiter = require("../../middlewares/rateLimiter");
+const validate = require("../../../middlewares/validate");
+const rateLimiter = require("../../../middlewares/rateLimiter");
 const bankValidation = require("./bank.validation");
-const { authenticateBank } = require("../../middlewares/bankAuth");
+const { authenticateBank } = require("../../../middlewares/bankAuth");
 
 // ============================
 // PUBLIC ROUTES

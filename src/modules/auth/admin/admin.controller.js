@@ -4,8 +4,8 @@
  */
 
 const AdminService = require("./admin.service");
-const { asyncHandler } = require("../../utils/asyncHandler");
-const ApiResponse = require("../../utils/ApiResponse");
+const { asyncHandler } = require("../../../utils/asyncHandler");
+const ApiResponse = require("../../../utils/ApiResponse");
 
 const adminController = {
     // ============================

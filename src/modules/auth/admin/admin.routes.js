@@ -6,10 +6,10 @@
 const express = require("express");
 const router = express.Router();
 const adminController = require("./admin.controller");
-const validate = require("../../middlewares/validate");
-const rateLimiter = require("../../middlewares/rateLimiter");
+const validate = require("../../../middlewares/validate");
+const rateLimiter = require("../../../middlewares/rateLimiter");
 const adminValidation = require("./admin.validation");
-const { authenticateAdmin, requireRole, requireSuperAdmin } = require("../../middlewares/adminAuth");
+const { authenticateAdmin, requireRole, requireSuperAdmin } = require("../../../middlewares/adminAuth");
 
 // ============================
 // PUBLIC ROUTES (Strictest rate limiting)

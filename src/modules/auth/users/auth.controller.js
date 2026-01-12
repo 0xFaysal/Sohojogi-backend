@@ -4,9 +4,9 @@
  */
 
 const AuthService = require('./auth.service');
-const ApiResponse = require('../../utils/ApiResponse');
-const { asyncHandler } = require('../../utils/asyncHandler');
-const logger = require("../../utils/logger");
+const ApiResponse = require('../../../utils/ApiResponse');
+const { asyncHandler } = require('../../../utils/asyncHandler');
+const logger = require("../../../utils/logger");
 
 /**
  * @route   POST /api/v1/auth/register
@@ -197,7 +197,7 @@ const getMe = asyncHandler(async (req, res) => {
  * @access  Private
  */
 const getSessions = asyncHandler(async (req, res) => {
-    const {db} = require("../../config/database");
+    const {db} = require("../../../config/database");
 
     const sessions = await db.manyOrNone(
         `SELECT id, device_info, ip_address, user_agent, created_at, last_activity
@@ -219,7 +219,7 @@ const getSessions = asyncHandler(async (req, res) => {
  */
 const revokeSession = asyncHandler(async (req, res) => {
     const {sessionId} = req.params;
-    const {db} = require("../../config/database");
+    const {db} = require("../../../config/database");
 
     await db.none(
         "UPDATE user_sessions SET is_active = FALSE WHERE id = $1 AND user_id = $2",

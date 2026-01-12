@@ -88,10 +88,15 @@ const shopValidation = {
             "any.required": "Shop name is required",
         }),
 
-        business_email: Joi.string().email().max(100).lowercase().required().messages({
-            "string.email": "Please provide a valid business email",
-            "any.required": "Business email is required",
-        }),
+        business_email: Joi.string()
+            .email()
+            .max(100)
+            .lowercase()
+            .required()
+            .messages({
+                "string.email": "Please provide a valid business email",
+                "any.required": "Business email is required",
+            }),
 
         business_phone: Joi.string().pattern(phoneRegex).required().messages({
             "string.pattern.base":
@@ -136,7 +141,8 @@ const shopValidation = {
             .messages({
                 "string.min": "Username must be at least 4 characters",
                 "string.max": "Username cannot exceed 30 characters",
-                "string.pattern.base": "Username can only contain letters, numbers, and underscores",
+                "string.pattern.base":
+                    "Username can only contain letters, numbers, and underscores",
                 "any.required": "Owner username is required",
             }),
 
@@ -160,10 +166,7 @@ const shopValidation = {
         // - trade_license_doc (required)
 
         terms_accepted: Joi.alternatives()
-            .try(
-                Joi.boolean().valid(true),
-                Joi.string().valid("true", "1")
-            )
+            .try(Joi.boolean().valid(true), Joi.string().valid("true", "1"))
             .required()
             .messages({
                 "any.only": "You must accept the terms and conditions",
@@ -180,91 +183,6 @@ const shopValidation = {
         }),
         password: Joi.string().required().messages({
             "any.required": "Password is required",
-        }),
-        device_info: Joi.object({
-            device_type: Joi.string().max(50).optional(),
-            device_name: Joi.string().max(100).optional(),
-            os_version: Joi.string().max(50).optional(),
-            app_version: Joi.string().max(20).optional(),
-        }).optional(),
-    }),
-
-    // ==================================
-    // SHOP 2FA VERIFICATION
-    // ==================================
-    verify2FA: Joi.object({
-        shop_id: Joi.string().uuid().required().messages({
-            "string.guid": "Invalid shop ID format",
-            "any.required": "Shop ID is required",
-        }),
-        otp_code: Joi.string().length(6).pattern(/^\d+$/).required().messages({
-            "string.length": "OTP must be 6 digits",
-            "string.pattern.base": "OTP must contain only digits",
-            "any.required": "OTP code is required",
-        }),
-    }),
-
-    // ==================================
-    // SHOP STAFF MANAGEMENT
-    // ==================================
-
-    /**
-     * Add Staff to Shop
-     */
-    addStaff: Joi.object({
-        user_id: Joi.string().uuid().required().messages({
-            "string.guid": "Invalid user ID format",
-            "any.required": "User ID is required",
-        }),
-        role: Joi.string()
-            .valid("MANAGER", "CASHIER", "STAFF")
-            .required()
-            .messages({
-                "any.only": "Role must be MANAGER, CASHIER, or STAFF",
-                "any.required": "Staff role is required",
-            }),
-        permissions: Joi.object({
-            can_create_due: Joi.boolean().default(false),
-            can_receive_payment: Joi.boolean().default(false),
-            can_view_reports: Joi.boolean().default(false),
-            can_manage_inventory: Joi.boolean().default(false),
-            can_manage_customers: Joi.boolean().default(false),
-        }).optional(),
-        max_due_amount: Joi.number().positive().max(1000000).optional().messages({
-            "number.max": "Max due amount cannot exceed 10,00,000 BDT",
-        }),
-    }),
-
-    /**
-     * Update Staff Permissions
-     */
-    updateStaff: Joi.object({
-        role: Joi.string().valid("MANAGER", "CASHIER", "STAFF").optional(),
-        permissions: Joi.object({
-            can_create_due: Joi.boolean(),
-            can_receive_payment: Joi.boolean(),
-            can_view_reports: Joi.boolean(),
-            can_manage_inventory: Joi.boolean(),
-            can_manage_customers: Joi.boolean(),
-        }).optional(),
-        max_due_amount: Joi.number().positive().max(1000000).optional(),
-        is_active: Joi.boolean().optional(),
-    }),
-
-    /**
-     * Shop Staff Login
-     * Staff logs in with their user credentials, then specifies which shop
-     */
-    staffLogin: Joi.object({
-        user_identifier: Joi.string().required().messages({
-            "any.required": "Email, phone, or username is required",
-        }),
-        password: Joi.string().required().messages({
-            "any.required": "Password is required",
-        }),
-        shop_id: Joi.string().uuid().required().messages({
-            "string.guid": "Invalid shop ID format",
-            "any.required": "Shop ID is required",
         }),
         device_info: Joi.object({
             device_type: Joi.string().max(50).optional(),

@@ -9,11 +9,11 @@ const logger = require('./utils/logger');
 const {sanitizeInput} = require("./middlewares/sanitize.middleware");
 
 // Import routes
-const {authRoutes} = require("./modules/auth");
+const {authRoutes} = require("./modules/auth/users");
 const {locationRoutes} = require("./modules/location");
-const {shopRoutes} = require("./modules/shop");
-const {bankRoutes} = require("./modules/bank");
-const {adminRoutes} = require("./modules/admin");
+const {shopRoutes} = require("./modules/auth/shop");
+const {bankRoutes} = require("./modules/auth/bank");
+const {adminRoutes} = require("./modules/auth/admin");
 
 // Import services
 const CleanupService = require("./services/cleanup.service");

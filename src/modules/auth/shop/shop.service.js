@@ -6,11 +6,11 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
-const { db } = require("../../config/database");
-const config = require("../../config");
-const ApiError = require("../../utils/ApiError");
-const logger = require("../../utils/logger");
-const emailService = require("../../services/email.service");
+const { db } = require("../../../config/database");
+const config = require("../../../config");
+const ApiError = require("../../../utils/ApiError");
+const logger = require("../../../utils/logger");
+const emailService = require("../../../services/email.service");
 
 // Security constants based on Project_idea.md
 const SHOP_2FA_EXPIRY_MINUTES = 5;
@@ -206,7 +206,7 @@ class ShopService {
             }
         }
 
-        const LocationService = require("../location/location.service");
+        const LocationService = require("../../location/location.service");
         await LocationService.validateLocationHierarchy(
             parsedAddress.division_id,
             parsedAddress.district_id,
@@ -886,331 +886,7 @@ class ShopService {
         };
     }
 
-    // ============================
-    // SHOP STAFF MANAGEMENT
-    // ============================
 
-    /**
-     * Add staff to shop
-     */
-    static async addStaff(shopId, staffData) {
-        const { user_id, role, permissions, max_due_amount } = staffData;
-
-        // Verify shop exists and is active
-        const shop = await db.oneOrNone(
-            "SELECT id, shop_name, status FROM shops WHERE id = $1",
-            [shopId]
-        );
-
-        if (!shop) {
-            throw ApiError.notFound("Shop not found");
-        }
-
-        if (shop.status !== "ACTIVE") {
-            throw ApiError.forbidden("Shop is not active");
-        }
-
-        // Verify user exists and is active
-        const user = await db.oneOrNone(
-            `SELECT id, first_name, last_name, email, is_active, is_email_verified
-             FROM users WHERE id = $1`,
-            [user_id]
-        );
-
-        if (!user) {
-            throw ApiError.notFound("User not found");
-        }
-
-        if (!user.is_active || !user.is_email_verified) {
-            throw ApiError.badRequest("User must be active and verified to be added as staff");
-        }
-
-        // Check if user is already staff at this shop
-        const existingStaff = await db.oneOrNone(
-            "SELECT id FROM shop_staff WHERE shop_id = $1 AND user_id = $2",
-            [shopId, user_id]
-        );
-
-        if (existingStaff) {
-            throw ApiError.conflict("User is already staff at this shop");
-        }
-
-        // Set default permissions based on role
-        const defaultPermissions = {
-            MANAGER: {
-                can_create_due: true,
-                can_receive_payment: true,
-                can_view_reports: true,
-                can_manage_inventory: true,
-                can_manage_customers: true,
-            },
-            CASHIER: {
-                can_create_due: true,
-                can_receive_payment: true,
-                can_view_reports: false,
-                can_manage_inventory: false,
-                can_manage_customers: false,
-            },
-            STAFF: {
-                can_create_due: false,
-                can_receive_payment: false,
-                can_view_reports: false,
-                can_manage_inventory: false,
-                can_manage_customers: false,
-            },
-        };
-
-        const finalPermissions = permissions || defaultPermissions[role];
-
-        const staff = await db.one(
-            `INSERT INTO shop_staff (
-                shop_id, user_id, role, permissions, max_due_amount, is_active
-            ) VALUES ($1, $2, $3, $4, $5, true)
-            RETURNING id, role, permissions, max_due_amount, created_at`,
-            [
-                shopId,
-                user_id,
-                role,
-                JSON.stringify(finalPermissions),
-                max_due_amount || null,
-            ]
-        );
-
-        logger.info(`Staff added to shop: ${staff.id} -> ${shopId}`);
-
-        return {
-            message: "Staff added successfully",
-            staff: {
-                id: staff.id,
-                user_id: user_id,
-                user_name: `${user.first_name} ${user.last_name}`,
-                role: staff.role,
-                permissions: finalPermissions,
-                max_due_amount: staff.max_due_amount,
-            },
-        };
-    }
-
-    /**
-     * Update staff permissions
-     */
-    static async updateStaff(shopId, staffId, updateData) {
-        const staff = await db.oneOrNone(
-            "SELECT id, user_id, role, permissions FROM shop_staff WHERE id = $1 AND shop_id = $2",
-            [staffId, shopId]
-        );
-
-        if (!staff) {
-            throw ApiError.notFound("Staff not found");
-        }
-
-        const updates = [];
-        const values = [];
-        let paramIndex = 1;
-
-        if (updateData.role) {
-            updates.push(`role = $${paramIndex++}`);
-            values.push(updateData.role);
-        }
-
-        if (updateData.permissions) {
-            updates.push(`permissions = $${paramIndex++}`);
-            values.push(JSON.stringify(updateData.permissions));
-        }
-
-        if (updateData.max_due_amount !== undefined) {
-            updates.push(`max_due_amount = $${paramIndex++}`);
-            values.push(updateData.max_due_amount);
-        }
-
-        if (updateData.is_active !== undefined) {
-            updates.push(`is_active = $${paramIndex++}`);
-            values.push(updateData.is_active);
-        }
-
-        if (updates.length === 0) {
-            throw ApiError.badRequest("No updates provided");
-        }
-
-        updates.push(`updated_at = NOW()`);
-        values.push(staffId, shopId);
-
-        const updatedStaff = await db.one(
-            `UPDATE shop_staff SET ${updates.join(", ")} 
-             WHERE id = $${paramIndex++} AND shop_id = $${paramIndex}
-             RETURNING id, role, permissions, max_due_amount, is_active`,
-            values
-        );
-
-        logger.info(`Staff updated: ${staffId}`);
-
-        return {
-            message: "Staff updated successfully",
-            staff: updatedStaff,
-        };
-    }
-
-    /**
-     * Remove staff from shop
-     */
-    static async removeStaff(shopId, staffId) {
-        const result = await db.result(
-            "DELETE FROM shop_staff WHERE id = $1 AND shop_id = $2",
-            [staffId, shopId]
-        );
-
-        if (result.rowCount === 0) {
-            throw ApiError.notFound("Staff not found");
-        }
-
-        // Invalidate staff sessions
-        await db.none(
-            "DELETE FROM shop_staff_sessions WHERE staff_id = $1",
-            [staffId]
-        );
-
-        logger.info(`Staff removed: ${staffId} from shop ${shopId}`);
-
-        return {
-            message: "Staff removed successfully",
-        };
-    }
-
-    /**
-     * Get all staff for a shop
-     */
-    static async getStaffList(shopId) {
-        const staff = await db.manyOrNone(
-            `SELECT ss.id, ss.user_id, ss.role, ss.permissions, ss.max_due_amount, 
-                    ss.is_active, ss.created_at,
-                    u.first_name, u.last_name, u.email, u.phone
-             FROM shop_staff ss
-             JOIN users u ON u.id = ss.user_id
-             WHERE ss.shop_id = $1
-             ORDER BY ss.created_at DESC`,
-            [shopId]
-        );
-
-        return {
-            count: staff.length,
-            staff: staff.map((s) => ({
-                id: s.id,
-                user_id: s.user_id,
-                name: `${s.first_name} ${s.last_name}`,
-                email: s.email,
-                phone: s.phone,
-                role: s.role,
-                permissions: s.permissions,
-                max_due_amount: s.max_due_amount,
-                is_active: s.is_active,
-                joined_at: s.created_at,
-            })),
-        };
-    }
-
-    // ============================
-    // SHOP STAFF LOGIN
-    // ============================
-
-    /**
-     * Staff login - uses user credentials but for shop access
-     */
-    static async staffLogin(loginData, ip, userAgent) {
-        const { user_identifier, password, shop_id, device_info } = loginData;
-
-        // Find user
-        const user = await db.oneOrNone(
-            `SELECT id, first_name, last_name, email, password_hash, is_active, is_email_verified
-             FROM users 
-             WHERE (email = $1 OR phone = $1 OR username = $1)`,
-            [user_identifier.toLowerCase()]
-        );
-
-        if (!user) {
-            throw ApiError.unauthorized("Invalid credentials");
-        }
-
-        // Verify password
-        const isValidPassword = await this.comparePassword(password, user.password_hash);
-        if (!isValidPassword) {
-            throw ApiError.unauthorized("Invalid credentials");
-        }
-
-        if (!user.is_active || !user.is_email_verified) {
-            throw ApiError.forbidden("Your user account is not active or verified");
-        }
-
-        // Check if user is staff at this shop
-        const staff = await db.oneOrNone(
-            `SELECT ss.id, ss.role, ss.permissions, ss.max_due_amount, ss.is_active,
-                    s.shop_name, s.status as shop_status
-             FROM shop_staff ss
-             JOIN shops s ON s.id = ss.shop_id
-             WHERE ss.user_id = $1 AND ss.shop_id = $2`,
-            [user.id, shop_id]
-        );
-
-        if (!staff) {
-            throw ApiError.forbidden("You are not staff at this shop");
-        }
-
-        if (!staff.is_active) {
-            throw ApiError.forbidden("Your staff account has been deactivated");
-        }
-
-        if (staff.shop_status !== "ACTIVE") {
-            throw ApiError.forbidden("This shop is not currently active");
-        }
-
-        // Create staff session
-        const sessionToken = crypto.randomBytes(32).toString("hex");
-        const expiresAt = new Date(Date.now() + SHOP_SESSION_HOURS * 60 * 60 * 1000);
-
-        await db.none(
-            `INSERT INTO shop_staff_sessions (staff_id, session_token, ip_address, user_agent, expires_at)
-             VALUES ($1, $2, $3, $4, $5)`,
-            [staff.id, this.hashToken(sessionToken), ip, userAgent, expiresAt]
-        );
-
-        // Generate tokens
-        const tokenPayload = {
-            staff_id: staff.id,
-            user_id: user.id,
-            shop_id: shop_id,
-            role: staff.role,
-            permissions: staff.permissions,
-        };
-
-        const accessToken = jwt.sign(
-            { ...tokenPayload, entity_type: "SHOP_STAFF" },
-            config.jwt.accessSecret,
-            { expiresIn: "30m" }
-        );
-
-        const refreshToken = jwt.sign(
-            { ...tokenPayload, entity_type: "SHOP_STAFF" },
-            config.jwt.refreshSecret,
-            { expiresIn: `${SHOP_SESSION_HOURS}h` }
-        );
-
-        logger.info(`Staff logged in: ${staff.id} at shop ${shop_id}`);
-
-        return {
-            message: "Staff login successful",
-            access_token: accessToken,
-            refresh_token: refreshToken,
-            token_type: "Bearer",
-            expires_in: 1800,
-            staff: {
-                id: staff.id,
-                user_id: user.id,
-                name: `${user.first_name} ${user.last_name}`,
-                role: staff.role,
-                permissions: staff.permissions,
-                shop_name: staff.shop_name,
-            },
-        };
-    }
 
     // ============================
     // TOKEN REFRESH
@@ -1223,64 +899,30 @@ class ShopService {
         try {
             const decoded = jwt.verify(refreshToken, config.jwt.refreshSecret);
 
-            if (decoded.entity_type !== "SHOP" && decoded.entity_type !== "SHOP_STAFF") {
+            if (decoded.entity_type !== "SHOP") {
                 throw ApiError.unauthorized("Invalid token type");
             }
 
-            if (decoded.entity_type === "SHOP") {
-                const shop = await db.oneOrNone(
-                    "SELECT id, shop_name, status FROM shops WHERE id = $1 AND status = 'ACTIVE'",
-                    [decoded.shop_id]
-                );
+            const shop = await db.oneOrNone(
+                "SELECT id, shop_name, status FROM shops WHERE id = $1 AND status = 'ACTIVE'",
+                [decoded.shop_id]
+            );
 
-                if (!shop) {
-                    throw ApiError.unauthorized("Shop not found or inactive");
-                }
-
-                const accessToken = this.generateAccessToken({
-                    shop_id: shop.id,
-                    owner_id: decoded.owner_id,
-                    shop_name: shop.shop_name,
-                });
-
-                return {
-                    access_token: accessToken,
-                    token_type: "Bearer",
-                    expires_in: 1800,
-                };
-            } else {
-                // SHOP_STAFF
-                const staff = await db.oneOrNone(
-                    `SELECT ss.id, ss.role, ss.permissions, ss.is_active, s.shop_name, s.status
-                     FROM shop_staff ss
-                     JOIN shops s ON s.id = ss.shop_id
-                     WHERE ss.id = $1 AND ss.is_active = true AND s.status = 'ACTIVE'`,
-                    [decoded.staff_id]
-                );
-
-                if (!staff) {
-                    throw ApiError.unauthorized("Staff not found or inactive");
-                }
-
-                const accessToken = jwt.sign(
-                    {
-                        staff_id: staff.id,
-                        user_id: decoded.user_id,
-                        shop_id: decoded.shop_id,
-                        role: staff.role,
-                        permissions: staff.permissions,
-                        entity_type: "SHOP_STAFF",
-                    },
-                    config.jwt.accessSecret,
-                    { expiresIn: "30m" }
-                );
-
-                return {
-                    access_token: accessToken,
-                    token_type: "Bearer",
-                    expires_in: 1800,
-                };
+            if (!shop) {
+                throw ApiError.unauthorized("Shop not found or inactive");
             }
+
+            const accessToken = this.generateAccessToken({
+                shop_id: shop.id,
+                owner_id: decoded.owner_id,
+                shop_name: shop.shop_name,
+            });
+
+            return {
+                access_token: accessToken,
+                token_type: "Bearer",
+                expires_in: 1800,
+            };
         } catch (error) {
             if (error.name === "TokenExpiredError") {
                 throw ApiError.unauthorized("Refresh token expired");
@@ -1307,19 +949,7 @@ class ShopService {
         };
     }
 
-    /**
-     * Logout staff
-     */
-    static async logoutStaff(staffId, sessionToken) {
-        await db.none(
-            "DELETE FROM shop_staff_sessions WHERE staff_id = $1 AND session_token = $2",
-            [staffId, this.hashToken(sessionToken)]
-        );
 
-        return {
-            message: "Logged out successfully",
-        };
-    }
 
     // ============================
     // SHOP PROFILE

@@ -9,6 +9,7 @@
         "migrate": "node src/db/migration.js run",
         "migrate:status": "node src/db/migration.js status",
         "migrate:reset": "node src/db/migration.js reset",
+        "simple_migration": "node src/db/simple_migration.js",
         "seed": "node src/db/seed.js"
     },
     "keywords": [],

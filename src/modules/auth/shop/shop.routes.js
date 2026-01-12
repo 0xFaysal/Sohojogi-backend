@@ -6,11 +6,11 @@
 const express = require("express");
 const router = express.Router();
 const shopController = require("./shop.controller");
-const validate = require("../../middlewares/validate");
-const rateLimiter = require("../../middlewares/rateLimiter");
+const validate = require("../../../middlewares/validate");
+const rateLimiter = require("../../../middlewares/rateLimiter");
 const shopValidation = require("./shop.validation");
-const { shopUpload } = require("../../services/upload.service");
-const { authenticateShop, authenticateStaff } = require("../../middlewares/shopAuth");
+const { shopUpload } = require("../../../services/upload.service");
+const {authenticateShop} = require("../../../middlewares/shopAuth");
 
 // ============================
 // PUBLIC ROUTES
@@ -45,17 +45,6 @@ router.post(
 );
 
 /**
- * @route   POST /api/v1/shop/verify-2fa
- * @desc    Shop login - Step 2 (verify 2FA code)
- */
-router.post(
-    "/verify-2fa",
-    rateLimiter.otpLimiter,
-    validate(shopValidation.verify2FA),
-    shopController.verify2FA
-);
-
-/**
  * @route   POST /api/v1/shop/verify-otp
  * @desc    Generic OTP verification for shop
  */
@@ -83,10 +72,7 @@ router.post(
  * @param   shop_id - Shop UUID from registration response
  * @returns Shop status: SUBMITTED, EMAIL_VERIFIED, PENDING, APPROVED, REJECTED, ACTIVE, SUSPENDED, CLOSED
  */
-router.get(
-    "/status/:shop_id",
-    shopController.checkRegistrationStatus
-);
+router.get("/status/:shop_id", shopController.checkRegistrationStatus);
 
 /**
  * @route   POST /api/v1/shop/forgot-password
@@ -122,21 +108,6 @@ router.post(
 );
 
 // ============================
-// STAFF PUBLIC ROUTES
-// ============================
-
-/**
- * @route   POST /api/v1/shop/staff/login
- * @desc    Staff login to shop
- */
-router.post(
-    "/staff/login",
-    rateLimiter.authLimiter,
-    validate(shopValidation.staffLogin),
-    shopController.staffLogin
-);
-
-// ============================
 // PROTECTED ROUTES (Shop)
 // ============================
 
@@ -162,53 +133,5 @@ router.post(
  * @desc    Get shop profile
  */
 router.get("/me", authenticateShop, shopController.getProfile);
-
-// ============================
-// STAFF MANAGEMENT ROUTES
-// ============================
-
-/**
- * @route   POST /api/v1/shop/staff
- * @desc    Add staff to shop
- */
-router.post(
-    "/staff",
-    authenticateShop,
-    validate(shopValidation.addStaff),
-    shopController.addStaff
-);
-
-/**
- * @route   GET /api/v1/shop/staff
- * @desc    Get all staff for shop
- */
-router.get("/staff", authenticateShop, shopController.getStaffList);
-
-/**
- * @route   PUT /api/v1/shop/staff/:staffId
- * @desc    Update staff permissions
- */
-router.put(
-    "/staff/:staffId",
-    authenticateShop,
-    validate(shopValidation.updateStaff),
-    shopController.updateStaff
-);
-
-/**
- * @route   DELETE /api/v1/shop/staff/:staffId
- * @desc    Remove staff from shop
- */
-router.delete("/staff/:staffId", authenticateShop, shopController.removeStaff);
-
-// ============================
-// STAFF PROTECTED ROUTES
-// ============================
-
-/**
- * @route   POST /api/v1/shop/staff/logout
- * @desc    Staff logout
- */
-router.post("/staff/logout", authenticateStaff, shopController.staffLogout);
 
 module.exports = router;

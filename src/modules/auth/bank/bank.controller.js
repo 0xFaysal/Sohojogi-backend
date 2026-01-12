@@ -4,8 +4,8 @@
  */
 
 const BankService = require("./bank.service");
-const { asyncHandler } = require("../../utils/asyncHandler");
-const ApiResponse = require("../../utils/ApiResponse");
+const { asyncHandler } = require("../../../utils/asyncHandler");
+const ApiResponse = require("../../../utils/ApiResponse");
 
 const bankController = {
     /**

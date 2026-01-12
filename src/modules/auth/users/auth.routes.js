@@ -6,11 +6,11 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('./auth.controller');
-const validate = require('../../middlewares/validate');
-const { authenticate } = require('../../middlewares/auth');
-const rateLimiter = require('../../middlewares/rateLimiter');
+const validate = require('../../../middlewares/validate');
+const { authenticate } = require('../../../middlewares/auth');
+const rateLimiter = require('../../../middlewares/rateLimiter');
 const authValidation = require('./auth.validation');
-const { nidUpload } = require('../../services/upload.service');
+const { nidUpload } = require('../../../services/upload.service');
 
 // ===================
 // Public Routes

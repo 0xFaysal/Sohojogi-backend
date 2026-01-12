@@ -7,11 +7,11 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
-const { db } = require("../../config/database");
-const config = require("../../config");
-const ApiError = require("../../utils/ApiError");
-const logger = require("../../utils/logger");
-const emailService = require("../../services/email.service");
+const { db } = require("../../../config/database");
+const config = require("../../../config");
+const ApiError = require("../../../utils/ApiError");
+const logger = require("../../../utils/logger");
+const emailService = require("../../../services/email.service");
 
 // Security constants - Strictest for admins per Project_idea.md
 const ADMIN_2FA_EXPIRY_MINUTES = 2; // 2 min (strictest)
