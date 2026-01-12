@@ -65,7 +65,7 @@ const addressSchemaFlexible = Joi.alternatives()
         "string.invalidJson": "Invalid JSON format for address",
     });
 
-const authValidation = {
+const userValidation = {
     // ==================================
     // COMPLETE REGISTRATION (Single Request)
     // Based on Project_idea.md - 3 Page Form
@@ -392,4 +392,4 @@ const authValidation = {
         }),
 };
 
-module.exports = authValidation;
+module.exports = userValidation;

@@ -9,7 +9,7 @@ const logger = require('./utils/logger');
 const {sanitizeInput} = require("./middlewares/sanitize.middleware");
 
 // Import routes
-const {authRoutes} = require("./modules/auth/users");
+const {userRoutes} = require("./modules/auth/user");
 const {locationRoutes} = require("./modules/location");
 const {shopRoutes} = require("./modules/auth/shop");
 const {bankRoutes} = require("./modules/auth/bank");
@@ -68,7 +68,7 @@ app.get("/health", (req, res) => {
 //=====================
 
 // User Auth routes
-app.use(`/api/${config.app.apiVersion}/auth`, authRoutes);
+app.use(`/api/${config.app.apiVersion}/user`, userRoutes);
 
 // Shop routes (registration, login, staff management)
 app.use(`/api/${config.app.apiVersion}/shop`, shopRoutes);

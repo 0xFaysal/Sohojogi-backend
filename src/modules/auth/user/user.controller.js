@@ -1,15 +1,15 @@
 /**
- * Auth Controller - HTTP Request Handlers
- * Routes requests to AuthService and sends responses
+ * User Controller - HTTP Request Handlers
+ * Routes requests to UserService and sends responses
  */
 
-const AuthService = require('./auth.service');
+const UserService = require('./user.service');
 const ApiResponse = require('../../../utils/ApiResponse');
 const { asyncHandler } = require('../../../utils/asyncHandler');
 const logger = require("../../../utils/logger");
 
 /**
- * @route   POST /api/v1/auth/register
+ * @route   POST /api/v1/user/register
  * @desc    Complete user registration (single request with all data + NID files)
  * @access  Public
  */
@@ -33,13 +33,13 @@ const register = asyncHandler(async (req, res) => {
         body.terms_accepted = body.terms_accepted === "true";
     }
 
-    const result = await AuthService.register(body, req.files);
+    const result = await UserService.register(body, req.files);
 
     return new ApiResponse(201, result.message, result).send(res);
 });
 
 /**
- * @route   POST /api/v1/auth/verify-otp
+ * @route   POST /api/v1/user/verify-otp
  * @desc    Verify OTP for registration/login/reset
  * @access  Public
  */
@@ -50,7 +50,7 @@ const verifyOtp = asyncHandler(async (req, res) => {
     const userAgent = req.get("User-Agent") || "Unknown";
     const deviceInfo = req.body.device_info || null;
 
-    const result = await AuthService.verifyOtp(req.body, {
+    const result = await UserService.verifyOtp(req.body, {
         ipAddress,
         userAgent,
         deviceInfo,
@@ -64,18 +64,18 @@ const verifyOtp = asyncHandler(async (req, res) => {
 });
 
 /**
- * @route   POST /api/v1/auth/resend-otp
+ * @route   POST /api/v1/user/resend-otp
  * @desc    Resend OTP
  * @access  Public
  */
 const resendOtp = asyncHandler(async (req, res) => {
-    const result = await AuthService.resendOtp(req.body);
+    const result = await UserService.resendOtp(req.body);
 
     return new ApiResponse(200, result.message, result).send(res);
 });
 
 /**
- * @route   POST /api/v1/auth/login
+ * @route   POST /api/v1/user/login
  * @desc    Login user
  * @access  Public
  */
@@ -84,7 +84,7 @@ const login = asyncHandler(async (req, res) => {
     const userAgent = req.get("User-Agent") || "Unknown";
     console.log("Login attempt from IP:", ipAddress, "User-Agent:", userAgent);
     console.log("Login data:", req.body);
-    const result = await AuthService.login(req.body, {ipAddress, userAgent});
+    const result = await UserService.login(req.body, {ipAddress, userAgent});
 
     // Set refresh token in HTTP-only cookie (optional, for web clients)
     res.cookie("refresh_token", result.refresh_token, {
@@ -98,7 +98,7 @@ const login = asyncHandler(async (req, res) => {
 });
 
 /**
- * @route   POST /api/v1/auth/refresh
+ * @route   POST /api/v1/user/refresh
  * @desc    Refresh access token
  * @access  Public (with refresh token)
  */
@@ -110,18 +110,18 @@ const refreshToken = asyncHandler(async (req, res) => {
         return new ApiResponse(401, "Refresh token required", null).send(res);
     }
 
-    const result = await AuthService.refreshToken(token);
+    const result = await UserService.refreshToken(token);
 
     return new ApiResponse(200, "Token refreshed", result).send(res);
 });
 
 /**
- * @route   POST /api/v1/auth/check-availability
+ * @route   POST /api/v1/user/check-availability
  * @desc    Check if email, phone, username, or NID already exists
  * @access  Public
  */
 const checkAvailability = asyncHandler(async (req, res) => {
-    const result = await AuthService.checkAvailability(req.body);
+    const result = await UserService.checkAvailability(req.body);
 
     return new ApiResponse(200, "Availability check completed", result).send(
         res
@@ -129,7 +129,7 @@ const checkAvailability = asyncHandler(async (req, res) => {
 });
 
 /**
- * @route   POST /api/v1/auth/logout
+ * @route   POST /api/v1/user/logout
  * @desc    Logout user
  * @access  Private
  */
@@ -137,7 +137,7 @@ const logout = asyncHandler(async (req, res) => {
     const refreshToken = req.body.refresh_token || req.cookies?.refresh_token;
     const logoutAllDevices = req.body.logout_all_devices || false;
 
-    const result = await AuthService.logout(
+    const result = await UserService.logout(
         req.user.id,
         refreshToken,
         logoutAllDevices
@@ -150,49 +150,49 @@ const logout = asyncHandler(async (req, res) => {
 });
 
 /**
- * @route   POST /api/v1/auth/forgot-password
+ * @route   POST /api/v1/user/forgot-password
  * @desc    Initiate password reset
  * @access  Public
  */
 const forgotPassword = asyncHandler(async (req, res) => {
-    const result = await AuthService.forgotPassword(req.body);
+    const result = await UserService.forgotPassword(req.body);
     return new ApiResponse(200, result.message, result).send(res);
 });
 
 /**
- * @route   POST /api/v1/auth/reset-password
+ * @route   POST /api/v1/user/reset-password
  * @desc    Reset password with token
  * @access  Public
  */
 const resetPassword = asyncHandler(async (req, res) => {
-    const result = await AuthService.resetPassword(req.body);
+    const result = await UserService.resetPassword(req.body);
     return new ApiResponse(200, result.message, null).send(res);
 });
 
 /**
- * @route   POST /api/v1/auth/change-password
+ * @route   POST /api/v1/user/change-password
  * @desc    Change password (authenticated)
  * @access  Private
  */
 const changePassword = asyncHandler(async (req, res) => {
-    const result = await AuthService.changePassword(req.user.id, req.body);
+    const result = await UserService.changePassword(req.user.id, req.body);
 
     return new ApiResponse(200, result.message, null).send(res);
 });
 
 /**
- * @route   GET /api/v1/auth/me
+ * @route   GET /api/v1/user/me
  * @desc    Get current user profile
  * @access  Private
  */
 const getMe = asyncHandler(async (req, res) => {
-    const user = await AuthService.getMe(req.user.id);
+    const user = await UserService.getMe(req.user.id);
 
     return new ApiResponse(200, "User profile retrieved", {user}).send(res);
 });
 
 /**
- * @route   GET /api/v1/auth/sessions
+ * @route   GET /api/v1/user/sessions
  * @desc    Get user's active sessions
  * @access  Private
  */
@@ -213,7 +213,7 @@ const getSessions = asyncHandler(async (req, res) => {
 });
 
 /**
- * @route   DELETE /api/v1/auth/sessions/:sessionId
+ * @route   DELETE /api/v1/user/sessions/:sessionId
  * @desc    Revoke a specific session
  * @access  Private
  */

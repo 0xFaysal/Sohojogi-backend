@@ -1,15 +1,15 @@
 /**
- * Auth Routes
- * Defines all authentication-related endpoints
+ * User Routes
+ * Defines all user authentication-related endpoints
  */
 
 const express = require('express');
 const router = express.Router();
-const authController = require('./auth.controller');
+const userController = require('./user.controller');
 const validate = require('../../../middlewares/validate');
 const { authenticate } = require('../../../middlewares/auth');
 const rateLimiter = require('../../../middlewares/rateLimiter');
-const authValidation = require('./auth.validation');
+const userValidation = require('./user.validation');
 const { nidUpload } = require('../../../services/upload.service');
 
 // ===================
@@ -17,7 +17,7 @@ const { nidUpload } = require('../../../services/upload.service');
 // ===================
 
 /**
- * @route   POST /api/v1/auth/register
+ * @route   POST /api/v1/user/register
  * @desc    Complete user registration (single request with all data + NID files)
  *          Accepts multipart/form-data with:
  *          - Basic info: first_name, last_name, username, email, password, confirm_password, phone, date_of_birth
@@ -29,86 +29,86 @@ router.post(
     '/register',
     rateLimiter.authLimiter,
     nidUpload, // Handle file uploads first
-    validate(authValidation.register),
-    authController.register
+    validate(userValidation.register),
+    userController.register
 );
 
 /**
- * @route   POST /api/v1/auth/check-availability
+ * @route   POST /api/v1/user/check-availability
  * @desc    Check if email, phone, username, or NID already exists
  * @note    Strict rate limiting to prevent account enumeration attacks
  */
 router.post(
     '/check-availability',
     rateLimiter.strictLimiter, // Changed to strictLimiter (10 req/hour)
-    validate(authValidation.checkAvailability),
-    authController.checkAvailability
+    validate(userValidation.checkAvailability),
+    userController.checkAvailability
 );
 
 /**
- * @route   POST /api/v1/auth/login
+ * @route   POST /api/v1/user/login
  * @desc    Login with email/phone/username and password
  */
 router.post(
     '/login',
     rateLimiter.authLimiter,
-    validate(authValidation.login),
-    authController.login
+    validate(userValidation.login),
+    userController.login
 );
 
 /**
- * @route   POST /api/v1/auth/verify-otp
+ * @route   POST /api/v1/user/verify-otp
  * @desc    Verify OTP code (registration, password reset, etc.)
  */
 router.post(
     '/verify-otp',
     rateLimiter.otpLimiter,
-    validate(authValidation.verifyOtp),
-    authController.verifyOtp
+    validate(userValidation.verifyOtp),
+    userController.verifyOtp
 );
 
 /**
- * @route   POST /api/v1/auth/resend-otp
+ * @route   POST /api/v1/user/resend-otp
  * @desc    Resend OTP code
  */
 router.post(
     '/resend-otp',
     rateLimiter.otpLimiter,
-    validate(authValidation.resendOtp),
-    authController.resendOtp
+    validate(userValidation.resendOtp),
+    userController.resendOtp
 );
 
 /**
- * @route   POST /api/v1/auth/refresh
+ * @route   POST /api/v1/user/refresh
  * @desc    Refresh access token using refresh token
  */
 router.post(
     '/refresh',
     rateLimiter.generalLimiter,
-    validate(authValidation.refreshToken),
-    authController.refreshToken
+    validate(userValidation.refreshToken),
+    userController.refreshToken
 );
 
 /**
- * @route   POST /api/v1/auth/forgot-password
+ * @route   POST /api/v1/user/forgot-password
  * @desc    Request password reset
  */
 router.post(
     '/forgot-password',
     rateLimiter.authLimiter,
-    validate(authValidation.forgotPassword),
-    authController.forgotPassword
+    validate(userValidation.forgotPassword),
+    userController.forgotPassword
 );
 
 /**
- * @route   POST /api/v1/auth/reset-password
+ * @route   POST /api/v1/user/reset-password
  * @desc    Reset password with token
  */
 router.post(
     '/reset-password',
     rateLimiter.authLimiter,
-    validate(authValidation.resetPassword),
-    authController.resetPassword
+    validate(userValidation.resetPassword),
+    userController.resetPassword
 );
 
 // ===================
@@ -116,55 +116,55 @@ router.post(
 // ===================
 
 /**
- * @route   POST /api/v1/auth/logout
+ * @route   POST /api/v1/user/logout
  * @desc    Logout current session or all sessions
  */
 router.post(
     '/logout',
     authenticate,
-    validate(authValidation.logout),
-    authController.logout
+    validate(userValidation.logout),
+    userController.logout
 );
 
 /**
- * @route   POST /api/v1/auth/change-password
+ * @route   POST /api/v1/user/change-password
  * @desc    Change password (requires current password)
  */
 router.post(
     '/change-password',
     authenticate,
-    validate(authValidation.changePassword),
-    authController.changePassword
+    validate(userValidation.changePassword),
+    userController.changePassword
 );
 
 /**
- * @route   GET /api/v1/auth/me
+ * @route   GET /api/v1/user/me
  * @desc    Get current user profile
  */
 router.get(
     '/me',
     authenticate,
-    authController.getMe
+    userController.getMe
 );
 
 /**
- * @route   GET /api/v1/auth/sessions
+ * @route   GET /api/v1/user/sessions
  * @desc    Get all active sessions
  */
 router.get(
     '/sessions',
     authenticate,
-    authController.getSessions
+    userController.getSessions
 );
 
 /**
- * @route   DELETE /api/v1/auth/sessions/:sessionId
+ * @route   DELETE /api/v1/user/sessions/:sessionId
  * @desc    Revoke a specific session
  */
 router.delete(
     '/sessions/:sessionId',
     authenticate,
-    authController.revokeSession
+    userController.revokeSession
 );
 
 module.exports = router;

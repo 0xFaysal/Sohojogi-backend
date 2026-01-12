@@ -32,7 +32,9 @@ class EmailService {
             });
         } else {
             // Fallback: Log emails in development
-            logger.warn('Email service not configured. Emails will be logged only.');
+            logger.warn(
+                "Email service not configured. Emails will be logged only."
+            );
             this.transporter = null;
         }
 
@@ -47,11 +49,13 @@ class EmailService {
      * @param {string} options.text - Plain text body
      * @param {string} options.html - HTML body
      */
-    async sendEmail({ to, subject, text, html }) {
+    async sendEmail({to, subject, text, html}) {
         this.initialize();
 
         const mailOptions = {
-            from: config.email?.from || `"${config.app.name || 'SHOJOGI'}" <noreply@shojogi.com>`,
+            from:
+                config.email?.from ||
+                `"${config.app.name || "SOHOJOGI"}" <noreply@SOHOJOGI.com>`,
             to,
             subject,
             text,
@@ -60,18 +64,18 @@ class EmailService {
 
         // If no transporter configured, log the email
         if (!this.transporter) {
-            logger.info('📧 Email would be sent (not configured):', {
+            logger.info("📧 Email would be sent (not configured):", {
                 to,
                 subject,
                 text: text?.substring(0, 100),
             });
-            return { success: true, logged: true };
+            return {success: true, logged: true};
         }
 
         try {
             const info = await this.transporter.sendMail(mailOptions);
             logger.info(`📧 Email sent: ${info.messageId} to ${to}`);
-            return { success: true, messageId: info.messageId };
+            return {success: true, messageId: info.messageId};
         } catch (error) {
             logger.error(`📧 Email failed to ${to}:`, error.message);
             throw error;
@@ -85,32 +89,34 @@ class EmailService {
      * @param {string} purpose - Purpose of OTP (REGISTRATION, PASSWORD_RESET, etc.)
      * @param {string} name - User's name (optional)
      */
-    async sendOtpEmail(to, otp, purpose = 'VERIFICATION', name = 'User') {
+    async sendOtpEmail(to, otp, purpose = "VERIFICATION", name = "User") {
         const purposeTexts = {
             REGISTRATION: {
-                subject: 'Verify Your SHOJOGI Account',
-                heading: 'Welcome to SHOJOGI!',
-                message: 'Please use the following OTP to verify your account:',
+                subject: "Verify Your SOHOJOGI Account",
+                heading: "Welcome to SOHOJOGI!",
+                message: "Please use the following OTP to verify your account:",
             },
             PASSWORD_RESET: {
-                subject: 'Reset Your SHOJOGI Password',
-                heading: 'Password Reset Request',
-                message: 'Please use the following OTP to reset your password:',
+                subject: "Reset Your SOHOJOGI Password",
+                heading: "Password Reset Request",
+                message: "Please use the following OTP to reset your password:",
             },
             LOGIN: {
-                subject: 'SHOJOGI Login Verification',
-                heading: 'Login Verification',
-                message: 'Please use the following OTP to complete your login:',
+                subject: "SOHOJOGI Login Verification",
+                heading: "Login Verification",
+                message: "Please use the following OTP to complete your login:",
             },
             EMAIL_CHANGE: {
-                subject: 'Verify Your New Email - SHOJOGI',
-                heading: 'Email Change Verification',
-                message: 'Please use the following OTP to verify your new email:',
+                subject: "Verify Your New Email - SOHOJOGI",
+                heading: "Email Change Verification",
+                message:
+                    "Please use the following OTP to verify your new email:",
             },
             PHONE_CHANGE: {
-                subject: 'SHOJOGI Phone Verification',
-                heading: 'Phone Change Verification',
-                message: 'Please use the following OTP to verify your phone change:',
+                subject: "SOHOJOGI Phone Verification",
+                heading: "Phone Change Verification",
+                message:
+                    "Please use the following OTP to verify your phone change:",
             },
         };
 
@@ -132,7 +138,7 @@ class EmailService {
                     <!-- Header -->
                     <tr>
                         <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px 8px 0 0;">
-                            <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: bold;">SHOJOGI</h1>
+                            <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: bold;">SOHOJOGI</h1>
                             <p style="margin: 10px 0 0 0; color: rgba(255,255,255,0.9); font-size: 14px;">Decentralized Credit Platform</p>
                         </td>
                     </tr>
@@ -140,9 +146,13 @@ class EmailService {
                     <!-- Content -->
                     <tr>
                         <td style="padding: 40px;">
-                            <h2 style="margin: 0 0 20px 0; color: #333333; font-size: 24px;">${content.heading}</h2>
+                            <h2 style="margin: 0 0 20px 0; color: #333333; font-size: 24px;">${
+                                content.heading
+                            }</h2>
                             <p style="margin: 0 0 10px 0; color: #666666; font-size: 16px; line-height: 1.5;">Hello ${name},</p>
-                            <p style="margin: 0 0 30px 0; color: #666666; font-size: 16px; line-height: 1.5;">${content.message}</p>
+                            <p style="margin: 0 0 30px 0; color: #666666; font-size: 16px; line-height: 1.5;">${
+                                content.message
+                            }</p>
                             
                             <!-- OTP Box -->
                             <div style="text-align: center; margin: 30px 0;">
@@ -164,7 +174,7 @@ class EmailService {
                     <tr>
                         <td style="padding: 30px 40px; background-color: #f8f9fa; border-radius: 0 0 8px 8px; text-align: center;">
                             <p style="margin: 0; color: #999999; font-size: 12px;">
-                                © ${new Date().getFullYear()} SHOJOGI. All rights reserved.
+                                © ${new Date().getFullYear()} SOHOJOGI. All rights reserved.
                             </p>
                             <p style="margin: 10px 0 0 0; color: #999999; font-size: 12px;">
                                 This is an automated message. Please do not reply.
@@ -192,7 +202,7 @@ This OTP will expire in 10 minutes.
 
 If you didn't request this, please ignore this email.
 
-© ${new Date().getFullYear()} SHOJOGI
+© ${new Date().getFullYear()} SOHOJOGI
         `;
 
         return this.sendEmail({
@@ -212,7 +222,7 @@ If you didn't request this, please ignore this email.
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Welcome to SHOJOGI</title>
+    <title>Welcome to SOHOJOGI</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
     <table role="presentation" style="width: 100%; border-collapse: collapse;">
@@ -221,14 +231,14 @@ If you didn't request this, please ignore this email.
                 <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                     <tr>
                         <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px 8px 0 0;">
-                            <h1 style="margin: 0; color: #ffffff; font-size: 28px;">🎉 Welcome to SHOJOGI!</h1>
+                            <h1 style="margin: 0; color: #ffffff; font-size: 28px;">🎉 Welcome to SOHOJOGI!</h1>
                         </td>
                     </tr>
                     <tr>
                         <td style="padding: 40px;">
                             <p style="color: #666666; font-size: 16px; line-height: 1.6;">
                                 Hi ${name},<br><br>
-                                Welcome to SHOJOGI - Bangladesh's first decentralized credit scoring platform!<br><br>
+                                Welcome to SOHOJOGI - Bangladesh's first decentralized credit scoring platform!<br><br>
                                 Your account has been successfully verified. You can now:
                             </p>
                             <ul style="color: #666666; font-size: 16px; line-height: 2;">
@@ -244,7 +254,7 @@ If you didn't request this, please ignore this email.
                     </tr>
                     <tr>
                         <td style="padding: 30px 40px; background-color: #f8f9fa; text-align: center; border-radius: 0 0 8px 8px;">
-                            <p style="margin: 0; color: #999999; font-size: 12px;">© ${new Date().getFullYear()} SHOJOGI</p>
+                            <p style="margin: 0; color: #999999; font-size: 12px;">© ${new Date().getFullYear()} SOHOJOGI</p>
                         </td>
                     </tr>
                 </table>
@@ -257,8 +267,8 @@ If you didn't request this, please ignore this email.
 
         return this.sendEmail({
             to,
-            subject: 'Welcome to SHOJOGI! 🎉',
-            text: `Welcome to SHOJOGI, ${name}! Your account has been verified successfully.`,
+            subject: "Welcome to SOHOJOGI! 🎉",
+            text: `Welcome to SOHOJOGI, ${name}! Your account has been verified successfully.`,
             html,
         });
     }
@@ -268,17 +278,19 @@ If you didn't request this, please ignore this email.
      * SECURITY: This is the ONLY way to get the reset token
      * The reset URL includes both token AND OTP for better UX
      */
-    async sendPasswordResetEmail(to, otp, resetToken, name = 'User') {
+    async sendPasswordResetEmail(to, otp, resetToken, name = "User") {
         // Include OTP in URL for auto-fill on frontend (better UX)
-        const resetUrl = `${config.app.frontendUrl || 'http://localhost:3000'}/auth/reset-password?token=${resetToken}&otp=${otp}`;
-        
+        const resetUrl = `${
+            config.app.frontendUrl || "http://localhost:3000"
+        }/auth/reset-password?token=${resetToken}&otp=${otp}`;
+
         const html = `
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reset Your SHOJOGI Password</title>
+    <title>Reset Your SOHOJOGI Password</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
     <table role="presentation" style="width: 100%; border-collapse: collapse;">
@@ -289,7 +301,7 @@ If you didn't request this, please ignore this email.
                     <tr>
                         <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%); border-radius: 8px 8px 0 0;">
                             <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: bold;">🔐 Password Reset</h1>
-                            <p style="margin: 10px 0 0 0; color: rgba(255,255,255,0.9); font-size: 14px;">SHOJOGI Security</p>
+                            <p style="margin: 10px 0 0 0; color: rgba(255,255,255,0.9); font-size: 14px;">SOHOJOGI Security</p>
                         </td>
                     </tr>
                     
@@ -323,7 +335,7 @@ If you didn't request this, please ignore this email.
                                     ⚠️ <strong>Security Warning:</strong><br>
                                     • This link and OTP expire in <strong>10 minutes</strong><br>
                                     • Never share this OTP or link with anyone<br>
-                                    • SHOJOGI staff will never ask for your OTP
+                                    • SOHOJOGI staff will never ask for your OTP
                                 </p>
                             </div>
                             
@@ -337,7 +349,7 @@ If you didn't request this, please ignore this email.
                     <tr>
                         <td style="padding: 30px 40px; background-color: #f8f9fa; border-radius: 0 0 8px 8px; text-align: center;">
                             <p style="margin: 0; color: #999999; font-size: 12px;">
-                                © ${new Date().getFullYear()} SHOJOGI. All rights reserved.
+                                © ${new Date().getFullYear()} SOHOJOGI. All rights reserved.
                             </p>
                             <p style="margin: 10px 0 0 0; color: #999999; font-size: 12px;">
                                 This is an automated security message.
@@ -357,7 +369,7 @@ Password Reset Request
 
 Hello ${name},
 
-We received a request to reset your SHOJOGI password.
+We received a request to reset your SOHOJOGI password.
 
 Your OTP: ${otp}
 
@@ -367,16 +379,16 @@ This OTP and link will expire in 10 minutes.
 
 ⚠️ Security Warning:
 - Never share this OTP or link with anyone
-- SHOJOGI staff will never ask for your OTP
+- SOHOJOGI staff will never ask for your OTP
 
 If you didn't request this, please ignore this email.
 
-© ${new Date().getFullYear()} SHOJOGI
+© ${new Date().getFullYear()} SOHOJOGI
         `;
 
         return this.sendEmail({
             to,
-            subject: '🔐 Reset Your SHOJOGI Password',
+            subject: "🔐 Reset Your SOHOJOGI Password",
             text,
             html,
         });
@@ -388,18 +400,19 @@ const emailService = new EmailService();
 
 // Add alias methods for compatibility
 emailService.sendOtp = emailService.sendOtpEmail.bind(emailService);
-emailService.sendPasswordReset = emailService.sendPasswordResetEmail.bind(emailService);
+emailService.sendPasswordReset =
+    emailService.sendPasswordResetEmail.bind(emailService);
 
 /**
  * Send shop approval notification
  */
-emailService.sendShopApproved = async function(to, shopName) {
+emailService.sendShopApproved = async function (to, shopName) {
     const html = `
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Shop Approved - SHOJOGI</title>
+    <title>Shop Approved - SOHOJOGI</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
     <table role="presentation" style="width: 100%; border-collapse: collapse;">
@@ -415,7 +428,7 @@ emailService.sendShopApproved = async function(to, shopName) {
                         <td style="padding: 40px;">
                             <p style="color: #666666; font-size: 16px; line-height: 1.6;">
                                 Great news!<br><br>
-                                Your shop <strong>"${shopName}"</strong> has been approved and is now active on SHOJOGI.<br><br>
+                                Your shop <strong>"${shopName}"</strong> has been approved and is now active on SOHOJOGI.<br><br>
                                 You can now:
                             </p>
                             <ul style="color: #666666; font-size: 16px; line-height: 2;">
@@ -428,7 +441,7 @@ emailService.sendShopApproved = async function(to, shopName) {
                     </tr>
                     <tr>
                         <td style="padding: 30px 40px; background-color: #f8f9fa; text-align: center; border-radius: 0 0 8px 8px;">
-                            <p style="margin: 0; color: #999999; font-size: 12px;">© ${new Date().getFullYear()} SHOJOGI</p>
+                            <p style="margin: 0; color: #999999; font-size: 12px;">© ${new Date().getFullYear()} SOHOJOGI</p>
                         </td>
                     </tr>
                 </table>
@@ -442,7 +455,7 @@ emailService.sendShopApproved = async function(to, shopName) {
     return this.sendEmail({
         to,
         subject: `✅ Your Shop "${shopName}" is Approved!`,
-        text: `Great news! Your shop "${shopName}" has been approved and is now active on SHOJOGI.`,
+        text: `Great news! Your shop "${shopName}" has been approved and is now active on SOHOJOGI.`,
         html,
     });
 };
@@ -450,13 +463,13 @@ emailService.sendShopApproved = async function(to, shopName) {
 /**
  * Send shop rejection notification
  */
-emailService.sendShopRejected = async function(to, shopName, reason) {
+emailService.sendShopRejected = async function (to, shopName, reason) {
     const html = `
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Shop Registration Update - SHOJOGI</title>
+    <title>Shop Registration Update - SOHOJOGI</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
     <table role="presentation" style="width: 100%; border-collapse: collapse;">
@@ -485,7 +498,7 @@ emailService.sendShopRejected = async function(to, shopName, reason) {
                     </tr>
                     <tr>
                         <td style="padding: 30px 40px; background-color: #f8f9fa; text-align: center; border-radius: 0 0 8px 8px;">
-                            <p style="margin: 0; color: #999999; font-size: 12px;">© ${new Date().getFullYear()} SHOJOGI</p>
+                            <p style="margin: 0; color: #999999; font-size: 12px;">© ${new Date().getFullYear()} SOHOJOGI</p>
                         </td>
                     </tr>
                 </table>
@@ -507,15 +520,21 @@ emailService.sendShopRejected = async function(to, shopName, reason) {
 /**
  * Send bank welcome email with credentials
  */
-emailService.sendBankWelcome = async function(to, bankName, temporaryPassword) {
-    const loginUrl = `${config.app.frontendUrl || 'http://localhost:3000'}/bank/login`;
-    
+emailService.sendBankWelcome = async function (
+    to,
+    bankName,
+    temporaryPassword
+) {
+    const loginUrl = `${
+        config.app.frontendUrl || "http://localhost:3000"
+    }/bank/login`;
+
     const html = `
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Welcome to SHOJOGI - Bank Portal</title>
+    <title>Welcome to SOHOJOGI - Bank Portal</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
     <table role="presentation" style="width: 100%; border-collapse: collapse;">
@@ -524,7 +543,7 @@ emailService.sendBankWelcome = async function(to, bankName, temporaryPassword) {
                 <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                     <tr>
                         <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%); border-radius: 8px 8px 0 0;">
-                            <h1 style="margin: 0; color: #ffffff; font-size: 28px;">🏦 Welcome to SHOJOGI</h1>
+                            <h1 style="margin: 0; color: #ffffff; font-size: 28px;">🏦 Welcome to SOHOJOGI</h1>
                             <p style="margin: 10px 0 0 0; color: rgba(255,255,255,0.9); font-size: 14px;">Bank Partner Portal</p>
                         </td>
                     </tr>
@@ -532,7 +551,7 @@ emailService.sendBankWelcome = async function(to, bankName, temporaryPassword) {
                         <td style="padding: 40px;">
                             <p style="color: #666666; font-size: 16px; line-height: 1.6;">
                                 Dear ${bankName} Team,<br><br>
-                                Your bank has been registered on the SHOJOGI platform. You can now access the bank portal to:
+                                Your bank has been registered on the SOHOJOGI platform. You can now access the bank portal to:
                             </p>
                             <ul style="color: #666666; font-size: 16px; line-height: 2;">
                                 <li>Review loan applications</li>
@@ -565,7 +584,7 @@ emailService.sendBankWelcome = async function(to, bankName, temporaryPassword) {
                     </tr>
                     <tr>
                         <td style="padding: 30px 40px; background-color: #f8f9fa; text-align: center; border-radius: 0 0 8px 8px;">
-                            <p style="margin: 0; color: #999999; font-size: 12px;">© ${new Date().getFullYear()} SHOJOGI</p>
+                            <p style="margin: 0; color: #999999; font-size: 12px;">© ${new Date().getFullYear()} SOHOJOGI</p>
                         </td>
                     </tr>
                 </table>
@@ -578,8 +597,8 @@ emailService.sendBankWelcome = async function(to, bankName, temporaryPassword) {
 
     return this.sendEmail({
         to,
-        subject: `Welcome to SHOJOGI - ${bankName} Bank Portal`,
-        text: `Welcome to SHOJOGI! Your bank "${bankName}" has been registered. Login: ${to}, Temporary Password: ${temporaryPassword}. Please change your password after first login.`,
+        subject: `Welcome to SOHOJOGI - ${bankName} Bank Portal`,
+        text: `Welcome to SOHOJOGI! Your bank "${bankName}" has been registered. Login: ${to}, Temporary Password: ${temporaryPassword}. Please change your password after first login.`,
         html,
     });
 };

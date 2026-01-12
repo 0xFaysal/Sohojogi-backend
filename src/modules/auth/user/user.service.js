@@ -1,5 +1,5 @@
 /**
- * Auth Service - Business Logic Layer
+ * User Service - Business Logic Layer
  * Handles authentication operations: register, login, token management, etc.
  */
 
@@ -12,7 +12,7 @@ const ApiError = require('../../../utils/ApiError');
 const logger = require('../../../utils/logger');
 const emailService = require("../../../services/email.service");
 
-class AuthService {
+class UserService {
     /**
      * Check if email, phone, username, or NID already exists
      */
@@ -1343,4 +1343,4 @@ class AuthService {
     }
 }
 
-module.exports = AuthService;
+module.exports = UserService;
