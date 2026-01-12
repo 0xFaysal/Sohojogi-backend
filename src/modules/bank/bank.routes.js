@@ -1,0 +1,130 @@
+/**
+ * Bank Routes
+ * Defines all bank authentication and management endpoints
+ * Note: Bank creation is handled by admin module
+ */
+
+const express = require("express");
+const router = express.Router();
+const bankController = require("./bank.controller");
+const validate = require("../../middlewares/validate");
+const rateLimiter = require("../../middlewares/rateLimiter");
+const bankValidation = require("./bank.validation");
+const { authenticateBank } = require("../../middlewares/bankAuth");
+
+// ============================
+// PUBLIC ROUTES
+// ============================
+
+/**
+ * @route   POST /api/v1/bank/login
+ * @desc    Bank login - Step 1 (validate credentials, send 2FA)
+ */
+router.post(
+    "/login",
+    rateLimiter.strictLimiter, // Stricter rate limiting for banks
+    validate(bankValidation.login),
+    bankController.login
+);
+
+/**
+ * @route   POST /api/v1/bank/verify-2fa
+ * @desc    Bank login - Step 2 (verify 2FA code)
+ */
+router.post(
+    "/verify-2fa",
+    rateLimiter.otpLimiter,
+    validate(bankValidation.verify2FA),
+    bankController.verify2FA
+);
+
+/**
+ * @route   POST /api/v1/bank/resend-otp
+ * @desc    Resend OTP to bank
+ */
+router.post(
+    "/resend-otp",
+    rateLimiter.otpLimiter,
+    validate(bankValidation.resendOtp),
+    bankController.resendOtp
+);
+
+/**
+ * @route   POST /api/v1/bank/forgot-password
+ * @desc    Request password reset
+ */
+router.post(
+    "/forgot-password",
+    rateLimiter.strictLimiter,
+    validate(bankValidation.forgotPassword),
+    bankController.forgotPassword
+);
+
+/**
+ * @route   POST /api/v1/bank/reset-password
+ * @desc    Reset password with token and OTP
+ */
+router.post(
+    "/reset-password",
+    rateLimiter.strictLimiter,
+    validate(bankValidation.resetPassword),
+    bankController.resetPassword
+);
+
+/**
+ * @route   POST /api/v1/bank/refresh
+ * @desc    Refresh access token
+ */
+router.post(
+    "/refresh",
+    rateLimiter.generalLimiter,
+    validate(bankValidation.refreshToken),
+    bankController.refreshToken
+);
+
+// ============================
+// PROTECTED ROUTES
+// ============================
+
+/**
+ * @route   POST /api/v1/bank/logout
+ * @desc    Logout bank
+ */
+router.post("/logout", authenticateBank, bankController.logout);
+
+/**
+ * @route   POST /api/v1/bank/change-password
+ * @desc    Change password (authenticated)
+ */
+router.post(
+    "/change-password",
+    authenticateBank,
+    validate(bankValidation.changePassword),
+    bankController.changePassword
+);
+
+/**
+ * @route   GET /api/v1/bank/me
+ * @desc    Get bank profile
+ */
+router.get("/me", authenticateBank, bankController.getProfile);
+
+/**
+ * @route   GET /api/v1/bank/sessions
+ * @desc    Get active sessions
+ */
+router.get("/sessions", authenticateBank, bankController.getSessions);
+
+/**
+ * @route   DELETE /api/v1/bank/sessions/:sessionId
+ * @desc    Terminate a specific session
+ */
+router.delete("/sessions/:sessionId", authenticateBank, bankController.terminateSession);
+
+/**
+ * @route   DELETE /api/v1/bank/sessions
+ * @desc    Terminate all other sessions
+ */
+router.delete("/sessions", authenticateBank, bankController.terminateAllSessions);
+
+module.exports = router;

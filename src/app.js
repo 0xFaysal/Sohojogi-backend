@@ -6,46 +6,60 @@ const path = require('path');
 const cookieParser = require('cookie-parser');
 const config = require('./config');
 const logger = require('./utils/logger');
+const {sanitizeInput} = require("./middlewares/sanitize.middleware");
 
 // Import routes
-const { authRoutes } = require('./modules/auth');
+const {authRoutes} = require("./modules/auth");
+const {locationRoutes} = require("./modules/location");
+const {shopRoutes} = require("./modules/shop");
+const {bankRoutes} = require("./modules/bank");
+const {adminRoutes} = require("./modules/admin");
+
+// Import services
+const CleanupService = require("./services/cleanup.service");
 
 // Create Express app
 const app = express();
-//Trust proxy (if behind a proxy like Nginx)
-app.set('trust proxy', 1);
+
+app.set("trust proxy", 1);
 
 //=====================
 // Middleware Setup
 //=====================
 app.use(helmet()); // Security headers
-app.use(cors({
-    origin: config.app.corsOrigin,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization']
-})); // Enable CORS
+app.use(
+    cors({
+        origin: config.app.corsOrigin,
+        methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+        credentials: true,
+        allowedHeaders: ["Content-Type", "Authorization"],
+    })
+); // Enable CORS
 
-app.use(morgan(
-    config.app.isDevelopment ? 'dev' : 'combined',
-    { stream: logger.stream }
-)); // HTTP request logging
+app.use(
+    morgan(config.app.isDevelopment ? "dev" : "combined", {
+        stream: logger.stream,
+    })
+); // HTTP request logging
 
-app.use(express.json({ limit: '10mb' })); // Body parser
-app.use(express.urlencoded({ extended: true, limit: '10mb' })); // URL-encoded parser
+app.use(express.json({limit: "10mb"})); // Body parser
+app.use(express.urlencoded({extended: true, limit: "10mb"})); // URL-encoded parser
 app.use(cookieParser()); // Cookie parser for refresh tokens
+app.use(sanitizeInput); // Sanitize all inputs
 
-app.use('/updates', express.static(path.join(__dirname, '../updates'))); // Static files
+// Static files for uploads
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+app.use("/updates", express.static(path.join(__dirname, "../updates"))); // Static files
 
 //=====================
 // Health Check Endpoint
 //=====================
-app.get('/health', (req, res) => {
+app.get("/health", (req, res) => {
     res.status(200).json({
         success: true,
-        message: 'SHOJOGI API is running',
+        message: "SHOJOGI API is running",
         timestamp: new Date().toISOString(),
-        environment: config.app.env
+        environment: config.app.env,
     });
 });
 
@@ -53,17 +67,35 @@ app.get('/health', (req, res) => {
 //API Routes
 //=====================
 
-// Auth routes
+// User Auth routes
 app.use(`/api/${config.app.apiVersion}/auth`, authRoutes);
+
+// Shop routes (registration, login, staff management)
+app.use(`/api/${config.app.apiVersion}/shop`, shopRoutes);
+
+// Bank routes (login, profile - banks are created by admin)
+app.use(`/api/${config.app.apiVersion}/bank`, bankRoutes);
+
+// Admin routes (login, platform management, approvals)
+app.use(`/api/${config.app.apiVersion}/admin`, adminRoutes);
+
+// Location routes (public - for registration forms)
+app.use(`/api/${config.app.apiVersion}/locations`, locationRoutes);
 
 // API welcome route
 app.get(`/api/${config.app.apiVersion}`, (req, res) => {
     res.json({
         success: true,
         message: `Welcome to SHOJOGI API ${config.app.apiVersion}`,
-        documentation: `/api/${config.app.apiVersion}/docs`  // Future: Swagger docs
+        documentation: `/api/${config.app.apiVersion}/docs`, // Future: Swagger docs
     });
 });
+
+//=====================
+// Scheduled Tasks
+//=====================
+// Start cleanup scheduler (deletes expired OTPs, sessions, etc.)
+CleanupService.startScheduledCleanup();
 
 //=====================
 // Global Error Handling

@@ -5,6 +5,7 @@
 
 const rateLimit = require('express-rate-limit');
 const ApiError = require('../utils/ApiError');
+const config = require("../config");
 
 /**
  * Create custom rate limiter with consistent error format
@@ -13,7 +14,7 @@ const createLimiter = (options) => {
     return rateLimit({
         windowMs: options.windowMs || 15 * 60 * 1000, // Default: 15 minutes
         max: options.max || 100, // Default: 100 requests per window
-        message: options.message || 'Too many requests, please try again later',
+        message: options.message || "Too many requests, please try again later",
         standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
         legacyHeaders: false, // Disable the `X-RateLimit-*` headers
         handler: (req, res, next, options) => {
@@ -21,11 +22,11 @@ const createLimiter = (options) => {
         },
         skip: (req) => {
             // Skip rate limiting in test environment
-            return process.env.NODE_ENV === 'test';
+            return process.env.NODE_ENV === "test";
         },
         // Disable all validations to avoid IPv6 warnings
         validate: false,
-        ...options
+        ...options,
     });
 };
 
@@ -36,7 +37,7 @@ const createLimiter = (options) => {
 const generalLimiter = createLimiter({
     windowMs: 15 * 60 * 1000, // 15 minutes
     max: 100,
-    message: 'Too many requests. Please try again in a few minutes.'
+    message: "Too many requests. Please try again in a few minutes.",
 });
 
 /**
@@ -45,8 +46,8 @@ const generalLimiter = createLimiter({
  */
 const authLimiter = createLimiter({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 5,
-    message: 'Too many authentication attempts. Please try again later.'
+    max: config.app.isProduction ? 10 : 100, // More lenient in non-production
+    message: "Too many authentication attempts. Please try again later.",
 });
 
 /**
@@ -55,8 +56,10 @@ const authLimiter = createLimiter({
  */
 const otpLimiter = createLimiter({
     windowMs: 10 * 60 * 1000, // 10 minutes
-    max: 3,
-    message: 'Too many OTP requests. Please try again later.'
+    max: config.app.isProduction
+        ? parseInt(process.env.OTP_MAX_ATTEMPTS) || 5
+        : 100,
+    message: "Too many OTP requests. Please try again later.",
 });
 
 /**
@@ -65,8 +68,10 @@ const otpLimiter = createLimiter({
  */
 const passwordResetLimiter = createLimiter({
     windowMs: 60 * 60 * 1000, // 1 hour
-    max: 3,
-    message: 'Too many password reset attempts. Please try again later.'
+    max: config.app.isProduction
+        ? parseInt(process.env.PASSWORD_RESET_MAX_ATTEMPTS) || 5
+        : 100,
+    message: "Too many password reset attempts. Please try again later.",
 });
 
 /**

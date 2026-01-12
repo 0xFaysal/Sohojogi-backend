@@ -236,6 +236,72 @@ const showStatus = async () => {
 };
 
 /**
+ * Run a single SQL file (ad-hoc migration)
+ * Usage: node src/db/migration.js file <path-to-sql-file>
+ */
+const runSingleFile = async (sqlFilePath) => {
+    const filePath = path.resolve(sqlFilePath);
+    
+    logger.info('\n' + '═'.repeat(60));
+    logger.info('  RUN SQL FILE');
+    logger.info('═'.repeat(60) + '\n');
+    
+    // Check if file exists
+    if (!fs.existsSync(filePath)) {
+        logger.error(`File not found: ${filePath}`);
+        throw new Error('SQL file not found');
+    }
+    
+    logger.info(`📁 File: ${filePath}`);
+    
+    // Read the SQL file
+    const content = fs.readFileSync(filePath, 'utf-8');
+    const checksum = calculateChecksum(content);
+    const filename = path.basename(filePath);
+    
+    logger.info(`📄 SQL Preview:\n`);
+    logger.info('-'.repeat(60));
+    logger.info(content.length > 500 ? content.substring(0, 500) + '\n...' : content);
+    logger.info('-'.repeat(60) + '\n');
+    
+    const startTime = Date.now();
+    
+    try {
+        // Execute the SQL file within a transaction
+        await db.tx(async t => {
+            await t.none(content);
+        });
+        
+        const duration = Date.now() - startTime;
+        
+        logger.info(`\n✓ SQL executed successfully in ${duration}ms`);
+        
+        // Optionally log to schema_migrations
+        try {
+            await createMigrationsTable();
+            await db.none(
+                `INSERT INTO schema_migrations (filename, checksum, execution_time_ms) 
+                 VALUES ($1, $2, $3)
+                 ON CONFLICT (filename) DO UPDATE SET 
+                    executed_at = NOW(),
+                    execution_time_ms = $3`,
+                [filename, checksum, duration]
+            );
+            logger.info(`📝 Logged to schema_migrations`);
+        } catch (logError) {
+            logger.warn(`⚠️  Could not log migration: ${logError.message}`);
+        }
+        
+        return { success: true, duration };
+    } catch (error) {
+        logger.error(`\n✗ SQL execution failed: ${error.message}`);
+        if (error.detail) logger.error(`Detail: ${error.detail}`);
+        if (error.hint) logger.error(`Hint: ${error.hint}`);
+        throw error;
+    }
+};
+
+/**
  * Reset database - DROP ALL TABLES and re-run migrations
  * WARNING: This is destructive!
  */
@@ -323,10 +389,21 @@ const main = async () => {
                 }
                 await resetDatabase();
                 break;
+            
+            case 'file':
+                // Run a specific SQL file
+                const sqlFile = process.argv[3];
+                if (!sqlFile) {
+                    logger.error('Please provide a SQL file path');
+                    logger.error('Usage: node src/db/migration.js file <path-to-sql-file>');
+                    process.exit(1);
+                }
+                await runSingleFile(sqlFile);
+                break;
                 
             default:
                 logger.error(`Unknown command: ${command}`);
-                logger.info('Available commands: run, status, reset');
+                logger.info('Available commands: run, status, reset, file <path>');
                 process.exit(1);
         }
         
@@ -342,6 +419,7 @@ module.exports = {
     runMigrations,
     showStatus,
     resetDatabase,
+    runSingleFile,
     createMigrationsTable,
     getExecutedMigrations,
     getMigrationFiles,

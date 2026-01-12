@@ -330,14 +330,55 @@ SHOJOGI is a web and mobile platform that creates a **trust bridge** between thr
 │  │  🔐 Confirm Password *    [________________]            │   │
 │  │  �📱 Phone Number *        [________________]            │   │
 │  │  📅 Date of Birth *       [__/__/____]                  │   │
-│  │  🏠 Present Address *     [________________]            │   │
-│  │  🏡 Permanent Address *   [________________]            │   │
 │  │                                                         │   │
 │  │                              [NEXT →]                   │   │
 │  └─────────────────────────────────────────────────────────┘   │
 │                              ↓                                  │
+|
+|
 │  ┌─────────────────────────────────────────────────────────┐   │
-│  │                  PAGE 2: NID VERIFICATION                │   │
+│  │                  PAGE 2: PERSONAL DETAILS                │   │
+│  ├─────────────────────────────────────────────────────────┤   │
+│  │                                                         │   │
+│  │                                                         │   │
+│  │  ──── PRESENT ADDRESS ─────────────────────────────     │   │
+│  │                                                         │   │
+│  │  🏠 Division *            [▼ Select Division    ]       │   │
+│  │                           (Dhaka, Chittagong, etc.)     │   │
+│  │                                                         │   │
+│  │  🏠 District *            [▼ Select District    ]       │   │
+│  │                           (Loads based on Division)     │   │
+│  │                                                         │   │
+│  │  🏠 Thana/Upazila *       [▼ Select Thana       ]       │   │
+│  │                           (Loads based on District)     │   │
+│  │                                                         │   │
+│  │  🏠 Post Office *         [▼ Select Post Office ]       │   │
+│  │                           (Loads based on Thana)        │   │
+│  │                                                         │   │
+│  │  🏠 Detailed Address *    [________________________]    │   │
+│  │                           (House/Road/Village/Area)     │   │
+│  │                                                         │   │
+│  │  ──── PERMANENT ADDRESS ───────────────────────────     │   │
+│  │                                                         │   │
+│  │  ☐ Same as Present Address                              │   │
+│  │                                                         │   │
+│  │  🏡 Division *            [▼ Select Division    ]       │   │
+│  │                                                         │   │
+│  │  🏡 District *            [▼ Select District    ]       │   │
+│  │                                                         │   │
+│  │  🏡 Thana/Upazila *       [▼ Select Thana       ]       │   │
+│  │                                                         │   │
+│  │  🏡 Post Office *         [▼ Select Post Office ]       │   │
+│  │                                                         │   │
+│  │  🏡 Detailed Address *    [________________________]    │   │
+│  │                           (House/Road/Village/Area)     │   │
+│  │                                                         │   │
+│  │             [← BACK]           [NEXT →]                 │   │
+│  └─────────────────────────────────────────────────────────┘   │
+│                              ↓                                  │
+|
+│  ┌─────────────────────────────────────────────────────────┐   │
+│  │                  PAGE 3: NID VERIFICATION                │   │
 │  ├─────────────────────────────────────────────────────────┤   │
 │  │                                                         │   │
 │  │  🆔 NID Number *          [________________]            │   │
@@ -389,7 +430,7 @@ SHOJOGI is a web and mobile platform that creates a **trust bridge** between thr
 **User Registration Form Fields:**
 
 | Page | Field | Type | Required | Validation |
-|------|-------|------|----------|------------|
+| --- | --- | --- | --- | --- |
 | **Page 1** | First Name | Text | ✅ | Min 2 characters |
 | | Last Name | Text | ✅ | Min 2 characters |
 | | Username | Text | ✅ | Unique, 4-20 chars, alphanumeric |
@@ -398,9 +439,17 @@ SHOJOGI is a web and mobile platform that creates a **trust bridge** between thr
 | | Confirm Password | Password | ✅ | Must match password |
 | | Phone Number | Text | ✅ | 11 digits, starts with 01 |
 | | Date of Birth | Date | ✅ | Must be 18+ years old |
-| | Present Address | Text | ✅ | Min 10 characters |
-| | Permanent Address | Text | ✅ | Min 10 characters |
-| **Page 2** | NID Number | Text | ✅ | 10 or 17 digits |
+| **Page 2** | Division | Dropdown | ✅ | Must select from list |
+| | District | Dropdown | ✅ | Must select from list (based on Division) |
+| | Thana/Upazila | Dropdown | ✅ | Must select from list (based on District) |
+| | Post Office | Dropdown | ✅ | Must select from list (based on Thana) |
+| | Detailed Address | Text | ✅ | Min 10 characters |
+| | Permanent Division | Dropdown | ✅ | Must select from list |
+| | Permanent District | Dropdown | ✅ | Must select from list |
+| | Permanent Thana | Dropdown | ✅ | Must select from list |
+| | Permanent Post Office | Dropdown | ✅ | Must select from list |
+| | Permanent Detailed Address | Text | ✅ | Min 10 characters |
+| **Page 3** | NID Number | Text | ✅ | 10 or 17 digits |
 | | NID Front Image | Image | ✅ | JPG/PNG, max 5MB |
 | | NID Back Image | Image | ✅ | JPG/PNG, max 5MB |
 

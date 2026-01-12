@@ -8,7 +8,8 @@
         "test": "node src/test-setup.js",
         "migrate": "node src/db/migration.js run",
         "migrate:status": "node src/db/migration.js status",
-        "migrate:reset": "node src/db/migration.js reset"
+        "migrate:reset": "node src/db/migration.js reset",
+        "seed": "node src/db/seed.js"
     },
     "keywords": [],
     "author": "",
@@ -26,7 +27,10 @@
         "joi": "^18.0.2",
         "jsonwebtoken": "^9.0.3",
         "morgan": "^1.10.1",
+        "multer": "^2.0.2",
         "nanoid": "^5.1.6",
+        "node-cron": "^4.2.1",
+        "nodemailer": "^7.0.12",
         "pg": "^8.16.3",
         "pg-promise": "^12.3.0",
         "winston": "^3.19.0",

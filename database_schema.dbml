@@ -1,0 +1,1642 @@
+// SOHOJOGI Database Schema
+// Generated for dbdiagram.io
+// Generated on: 2026-01-12
+// Total Tables: 100
+
+// =============================================
+// CORE USER MANAGEMENT
+// =============================================
+
+Table users {
+  id uuid [pk]
+  username varchar [unique]
+  email varchar [unique]
+  password_hash varchar
+  phone varchar [unique]
+  first_name varchar
+  last_name varchar
+  gender varchar
+  date_of_birth date
+  present_address_id integer [ref: > addresses.id]
+  permanent_address_id integer [ref: > addresses.id]
+  nid_number varchar [unique]
+  profile_photo varchar
+  qr_code varchar
+  status varchar [note: 'PENDING, ACTIVE, SUSPENDED, BANNED']
+  referral_code varchar [unique]
+  referred_by uuid [ref: > users.id]
+  email_verified boolean
+  phone_verified boolean
+  nid_verified boolean
+  terms_accepted boolean
+  failed_login_attempts integer
+  lockout_until timestamptz
+  last_login timestamptz
+  last_login_ip inet
+  deleted_at timestamptz
+  cover_photo varchar
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table user_sessions {
+  id varchar [pk]
+  user_id uuid [ref: > users.id]
+  device_info text
+  ip_address inet
+  user_agent text
+  is_active boolean
+  remember_me boolean
+  expires_at timestamptz
+  created_at timestamptz
+  last_activity timestamptz
+}
+
+Table user_devices {
+  id integer [pk]
+  user_id uuid [ref: > users.id]
+  device_name varchar
+  device_type varchar
+  device_os varchar
+  device_token varchar
+  push_token varchar
+  browser varchar
+  ip_address inet
+  is_trusted boolean
+  last_active_at timestamptz
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table user_preferences {
+  id integer [pk]
+  user_id uuid [ref: > users.id]
+  language varchar
+  currency char
+  notification_email boolean
+  notification_sms boolean
+  notification_push boolean
+  notification_due_reminder boolean
+  notification_payment_confirm boolean
+  notification_score_update boolean
+  notification_loan_updates boolean
+  notification_promotional boolean
+  dark_mode boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table user_documents {
+  id integer [pk]
+  user_id uuid [ref: > users.id]
+  document_type varchar
+  file_path varchar
+  file_size integer
+  mime_type varchar
+  verification_status varchar
+  verified_by uuid
+  verified_at timestamptz
+  rejection_reason text
+  created_at timestamptz
+}
+
+Table user_bank_accounts {
+  id integer [pk]
+  user_id uuid [ref: > users.id]
+  account_type varchar
+  account_holder_name varchar
+  account_number varchar
+  bank_name varchar
+  branch_name varchar
+  routing_number varchar
+  is_primary boolean
+  is_verified boolean
+  verified_at timestamptz
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+// =============================================
+// AUTHENTICATION & SECURITY
+// =============================================
+
+Table otp_verifications {
+  id integer [pk]
+  entity_type varchar
+  entity_id uuid
+  otp_code varchar
+  otp_type varchar
+  sent_to varchar
+  is_used boolean
+  expires_at timestamptz
+  attempts integer
+  purpose varchar
+  channel varchar
+  is_verified boolean
+  verified_at timestamptz
+  created_at timestamptz
+}
+
+Table password_resets {
+  id integer [pk]
+  entity_type varchar
+  entity_id uuid
+  token varchar
+  expires_at timestamptz
+  is_used boolean
+  created_at timestamptz
+}
+
+Table login_attempts {
+  id bigint [pk]
+  entity_type varchar
+  entity_id uuid
+  identifier varchar
+  ip_address inet
+  user_agent text
+  device_fingerprint varchar
+  success boolean
+  failure_reason varchar
+  country_code char
+  created_at timestamptz
+}
+
+Table blacklist {
+  id integer [pk]
+  entity_type varchar
+  entity_id uuid
+  entity_value varchar
+  ip_address inet
+  reason varchar
+  description text
+  evidence jsonb
+  blacklisted_by uuid [ref: > admins.id]
+  is_permanent boolean
+  expires_at timestamptz
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table security_alerts {
+  id bigint [pk]
+  entity_type varchar
+  entity_id uuid
+  alert_type varchar
+  severity varchar
+  description text
+  metadata jsonb
+  ip_address inet
+  device_info text
+  is_resolved boolean
+  resolved_by uuid [ref: > admins.id]
+  resolved_at timestamptz
+  resolution_notes text
+  notified_user boolean
+  notified_at timestamptz
+  created_at timestamptz
+}
+
+// =============================================
+// ADMIN MANAGEMENT
+// =============================================
+
+Table admins {
+  id uuid [pk]
+  username varchar [unique]
+  email varchar [unique]
+  password_hash varchar
+  full_name varchar
+  phone varchar
+  role varchar
+  permissions jsonb
+  profile_photo varchar
+  status varchar
+  last_login timestamptz
+  last_login_ip inet
+  failed_login_attempts integer
+  lockout_until timestamptz
+  created_by uuid [ref: > admins.id]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table admin_sessions {
+  id varchar [pk]
+  admin_id uuid [ref: > admins.id]
+  device_info text
+  ip_address inet
+  user_agent text
+  is_active boolean
+  expires_at timestamptz
+  created_at timestamptz
+  last_activity timestamptz
+}
+
+Table admin_audit_logs {
+  id bigint [pk]
+  admin_id uuid [ref: > admins.id]
+  action_type varchar
+  target_type varchar
+  target_id uuid
+  old_value jsonb
+  new_value jsonb
+  description text
+  ip_address inet
+  user_agent text
+  created_at timestamptz
+}
+
+// =============================================
+// SHOPS & SHOP MANAGEMENT
+// =============================================
+
+Table shops {
+  id uuid [pk]
+  shop_code varchar [unique]
+  owner_id uuid [ref: > users.id]
+  shop_name varchar
+  shop_email varchar [unique]
+  password_hash varchar
+  shop_phone varchar
+  shop_type_id integer [ref: > shop_types.id]
+  address_id integer [ref: > addresses.id]
+  tin_number varchar
+  trade_license_no varchar
+  shop_logo varchar
+  qr_code varchar
+  status varchar [note: 'PENDING, ACTIVE, SUSPENDED, REJECTED']
+  rejection_reason text
+  approved_by uuid
+  approved_at timestamptz
+  email_verified boolean
+  failed_login_attempts integer
+  lockout_until timestamptz
+  last_login timestamptz
+  last_login_ip inet
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table shop_types {
+  id integer [pk]
+  type_name varchar [unique]
+  description text
+  icon varchar
+  is_active boolean
+  created_at timestamptz
+}
+
+Table shop_sessions {
+  id varchar [pk]
+  shop_id uuid [ref: > shops.id]
+  device_info text
+  ip_address inet
+  user_agent text
+  is_active boolean
+  remember_me boolean
+  expires_at timestamptz
+  created_at timestamptz
+  last_activity timestamptz
+}
+
+Table shop_settings {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  default_due_days integer
+  max_due_amount numeric
+  auto_reminder_enabled boolean
+  reminder_days_before integer
+  allow_partial_payment boolean
+  min_credit_score_required integer
+  notification_email boolean
+  notification_sms boolean
+  notification_push boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table shop_staff {
+  id uuid [pk]
+  shop_id uuid [ref: > shops.id]
+  user_id uuid [ref: > users.id]
+  staff_name varchar
+  staff_email varchar
+  password_hash varchar
+  staff_phone varchar
+  role varchar
+  permissions jsonb
+  can_create_due boolean
+  can_receive_payment boolean
+  can_view_reports boolean
+  can_manage_inventory boolean
+  max_due_amount numeric
+  status varchar
+  last_login timestamptz
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table shop_staff_sessions {
+  id varchar [pk]
+  staff_id uuid [ref: > shop_staff.id]
+  shop_id uuid [ref: > shops.id]
+  device_info text
+  ip_address inet
+  user_agent text
+  is_active boolean
+  expires_at timestamptz
+  created_at timestamptz
+  last_activity timestamptz
+}
+
+Table shop_documents {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  document_type varchar
+  file_path varchar
+  file_size integer
+  mime_type varchar
+  verification_status varchar
+  verified_by uuid
+  verified_at timestamptz
+  rejection_reason text
+  created_at timestamptz
+}
+
+Table shop_bank_accounts {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  account_type varchar
+  account_holder_name varchar
+  account_number varchar
+  bank_name varchar
+  branch_name varchar
+  routing_number varchar
+  is_primary boolean
+  is_verified boolean
+  verified_at timestamptz
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table shop_working_hours {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  day_of_week varchar
+  is_open boolean
+  open_time time
+  close_time time
+  break_start time
+  break_end time
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table shop_customers {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  user_id uuid [ref: > users.id]
+  custom_credit_limit numeric
+  total_due_given numeric
+  total_due_paid numeric
+  current_due_balance numeric
+  transaction_count integer
+  average_payment_days numeric
+  last_transaction_date timestamptz
+  shop_rating_for_user numeric
+  notes text
+  is_blocked boolean
+  blocked_reason text
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table saved_shops {
+  id integer [pk]
+  user_id uuid [ref: > users.id]
+  shop_id uuid [ref: > shops.id]
+  nickname varchar
+  notes text
+  is_favorite boolean
+  created_at timestamptz
+}
+
+Table shop_subscriptions {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  plan_id integer [ref: > subscription_plans.id]
+  billing_cycle varchar
+  start_date date
+  end_date date
+  status varchar
+  auto_renew boolean
+  payment_method varchar
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table subscription_plans {
+  id integer [pk]
+  plan_name varchar [unique]
+  plan_code varchar [unique]
+  price_monthly numeric
+  price_yearly numeric
+  max_customers integer
+  max_products integer
+  features jsonb
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+// =============================================
+// PRODUCTS & INVENTORY
+// =============================================
+
+Table products {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  category_id integer [ref: > product_categories.id]
+  product_name varchar
+  product_code varchar
+  sku varchar
+  barcode varchar
+  barcode_type varchar
+  description text
+  cost_price numeric
+  selling_price numeric
+  discount_price numeric
+  discount_percent numeric
+  unit varchar
+  tax_rate numeric
+  is_taxable boolean
+  track_inventory boolean
+  low_stock_threshold integer
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table product_categories {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  category_name varchar
+  parent_category_id integer [ref: > product_categories.id]
+  description text
+  image varchar
+  sort_order integer
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table product_variants {
+  id integer [pk]
+  product_id integer [ref: > products.id]
+  variant_name varchar
+  variant_value varchar
+  sku varchar
+  barcode varchar
+  additional_price numeric
+  stock_quantity integer
+  is_active boolean
+  created_at timestamptz
+}
+
+Table product_images {
+  id integer [pk]
+  product_id integer [ref: > products.id]
+  image_path varchar
+  is_primary boolean
+  sort_order integer
+  created_at timestamptz
+}
+
+Table inventory {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  product_id integer [ref: > products.id]
+  variant_id integer [ref: > product_variants.id]
+  stock_quantity integer
+  reserved_quantity integer
+  available_quantity integer
+  last_restock_date timestamptz
+  last_restock_quantity integer
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table inventory_movements {
+  id bigint [pk]
+  inventory_id integer [ref: > inventory.id]
+  product_id integer [ref: > products.id]
+  shop_id uuid [ref: > shops.id]
+  movement_type varchar [note: 'IN, OUT, ADJUSTMENT']
+  quantity integer
+  quantity_before integer
+  quantity_after integer
+  reference_type varchar
+  reference_id uuid
+  unit_cost numeric
+  notes text
+  created_by uuid
+  created_at timestamptz
+}
+
+// =============================================
+// DUES & PAYMENTS
+// =============================================
+
+Table dues {
+  id uuid [pk]
+  due_code varchar [unique]
+  shop_id uuid [ref: > shops.id]
+  user_id uuid [ref: > users.id]
+  original_amount numeric
+  current_balance numeric
+  late_fee numeric
+  total_amount numeric
+  description text
+  due_date date
+  grace_period_days integer
+  status varchar [note: 'PENDING, APPROVED, PARTIALLY_PAID, PAID, OVERDUE, DISPUTED']
+  user_approved boolean
+  user_approved_at timestamptz
+  user_rejection_reason text
+  is_overdue boolean
+  overdue_days integer
+  created_at timestamptz
+  updated_at timestamptz
+  paid_at timestamptz
+}
+
+Table due_items {
+  id integer [pk]
+  due_id uuid [ref: > dues.id]
+  product_id integer [ref: > products.id]
+  item_name varchar
+  quantity numeric
+  unit_price numeric
+  total_price numeric
+  created_at timestamptz
+}
+
+Table payments {
+  id uuid [pk]
+  payment_code varchar [unique]
+  due_id uuid [ref: > dues.id]
+  user_id uuid [ref: > users.id]
+  shop_id uuid [ref: > shops.id]
+  amount numeric
+  payment_method varchar
+  payment_type varchar
+  transaction_id varchar
+  gateway_response jsonb
+  status varchar
+  marked_by varchar
+  verified_at timestamptz
+  receipt_number varchar
+  notes text
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table payment_receipts {
+  id integer [pk]
+  payment_id uuid [ref: > payments.id]
+  receipt_number varchar [unique]
+  receipt_data jsonb
+  file_path varchar
+  sent_to_email boolean
+  sent_to_sms boolean
+  created_at timestamptz
+}
+
+Table late_fee_rules {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  rule_name varchar
+  fee_type varchar
+  fee_value numeric
+  grace_period_days integer
+  max_fee_amount numeric
+  max_fee_percentage numeric
+  apply_after_days integer
+  is_compound boolean
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table coupons {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  coupon_code varchar [unique]
+  description text
+  discount_type varchar
+  discount_value numeric
+  min_purchase_amount numeric
+  max_discount_amount numeric
+  usage_limit integer
+  used_count integer
+  valid_from timestamptz
+  valid_until timestamptz
+  is_active boolean
+  created_at timestamptz
+}
+
+Table coupon_usages {
+  id integer [pk]
+  coupon_id integer [ref: > coupons.id]
+  user_id uuid [ref: > users.id]
+  sale_id uuid [ref: > pos_sales.id]
+  due_id uuid [ref: > dues.id]
+  discount_amount numeric
+  original_amount numeric
+  final_amount numeric
+  used_at timestamptz
+}
+
+// =============================================
+// POS (POINT OF SALE)
+// =============================================
+
+Table pos_sales {
+  id uuid [pk]
+  sale_code varchar [unique]
+  shop_id uuid [ref: > shops.id]
+  user_id uuid [ref: > users.id]
+  customer_name varchar
+  customer_phone varchar
+  subtotal numeric
+  discount_amount numeric
+  discount_type varchar
+  tax_amount numeric
+  total_amount numeric
+  payment_status varchar
+  sale_status varchar
+  notes text
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table pos_sale_items {
+  id integer [pk]
+  sale_id uuid [ref: > pos_sales.id]
+  product_id integer [ref: > products.id]
+  variant_id integer [ref: > product_variants.id]
+  product_name varchar
+  quantity numeric
+  unit_price numeric
+  discount_amount numeric
+  tax_amount numeric
+  total_price numeric
+  created_at timestamptz
+}
+
+Table pos_payments {
+  id integer [pk]
+  sale_id uuid [ref: > pos_sales.id]
+  payment_method varchar
+  amount numeric
+  transaction_id varchar
+  gateway_response jsonb
+  due_id uuid [ref: > dues.id]
+  status varchar
+  created_at timestamptz
+}
+
+Table pos_held_transactions {
+  id integer [pk]
+  shop_id uuid [ref: > shops.id]
+  hold_name varchar
+  cart_data jsonb
+  customer_id uuid [ref: > users.id]
+  customer_name varchar
+  notes text
+  expires_at timestamptz
+  is_active boolean
+  created_at timestamptz
+}
+
+// =============================================
+// CREDIT SCORES
+// =============================================
+
+Table credit_scores {
+  id integer [pk]
+  user_id uuid [ref: > users.id]
+  current_score integer
+  previous_score integer
+  score_tier varchar [note: 'POOR, FAIR, GOOD, EXCELLENT']
+  credit_limit numeric
+  used_credit numeric
+  available_credit numeric
+  total_transactions integer
+  on_time_payments integer
+  late_payments integer
+  defaults integer
+  oldest_account_date date
+  last_calculated_at timestamptz
+  next_calculation_at timestamptz
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table credit_score_history {
+  id bigint [pk]
+  user_id uuid [ref: > users.id]
+  old_score integer
+  new_score integer
+  score_change integer
+  change_reason varchar
+  trigger_type varchar
+  trigger_id uuid
+  factor_breakdown jsonb
+  created_at timestamptz
+}
+
+Table credit_score_factors {
+  id integer [pk]
+  factor_name varchar [unique]
+  factor_code varchar [unique]
+  weight_percentage numeric
+  description text
+  calculation_formula text
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table user_credit_factors {
+  id integer [pk]
+  user_id uuid [ref: > users.id]
+  factor_id integer [ref: > credit_score_factors.id]
+  factor_score numeric
+  weighted_score numeric
+  raw_value numeric
+  calculated_at timestamptz
+  created_at timestamptz
+}
+
+Table credit_tier_benefits {
+  id integer [pk]
+  tier_name varchar [unique]
+  min_score integer
+  max_score integer
+  credit_limit_multiplier numeric
+  interest_rate_discount numeric
+  max_due_amount numeric
+  max_loan_amount numeric
+  benefits jsonb
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table score_verification_logs {
+  id bigint [pk]
+  user_id uuid [ref: > users.id]
+  verified_by_type varchar
+  verified_by_id uuid
+  score_at_verification integer
+  tier_at_verification varchar
+  credit_limit_shown numeric
+  verification_method varchar
+  ip_address inet
+  created_at timestamptz
+}
+
+// =============================================
+// BANKS & LOANS
+// =============================================
+
+Table banks {
+  id uuid [pk]
+  bank_code varchar [unique]
+  bank_name varchar
+  bank_short_code varchar [unique]
+  bank_email varchar [unique]
+  password_hash varchar
+  bank_phone varchar
+  hotline_number varchar
+  website_url varchar
+  head_office_address_id integer [ref: > addresses.id]
+  bank_license_no varchar [unique]
+  license_issue_date date
+  license_expiry_date date
+  regulatory_authority varchar
+  swift_code varchar
+  routing_number varchar [unique]
+  bank_logo varchar
+  status varchar
+  email_verified boolean
+  failed_login_attempts integer
+  lockout_until timestamptz
+  last_login timestamptz
+  last_login_ip inet
+  created_by uuid
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table bank_branches {
+  id integer [pk]
+  bank_id uuid [ref: > banks.id]
+  branch_code varchar
+  branch_name varchar
+  address_id integer [ref: > addresses.id]
+  branch_phone varchar
+  branch_email varchar
+  branch_manager varchar
+  routing_number varchar
+  is_main_branch boolean
+  status varchar
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table bank_sessions {
+  id varchar [pk]
+  bank_id uuid [ref: > banks.id]
+  device_info text
+  ip_address inet
+  user_agent text
+  is_active boolean
+  expires_at timestamptz
+  created_at timestamptz
+  last_activity timestamptz
+}
+
+Table bank_settings {
+  id integer [pk]
+  bank_id uuid [ref: > banks.id]
+  default_min_loan numeric
+  default_max_loan numeric
+  default_interest_rate numeric
+  default_tenure_months integer
+  default_min_credit_score integer
+  auto_approve_enabled boolean
+  auto_approve_max_amount numeric
+  auto_approve_min_score integer
+  notification_email boolean
+  notification_sms boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table bank_contacts {
+  id integer [pk]
+  bank_id uuid [ref: > banks.id]
+  contact_name varchar
+  contact_email varchar
+  contact_phone varchar
+  designation varchar
+  is_primary boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table bank_documents {
+  id integer [pk]
+  bank_id uuid [ref: > banks.id]
+  document_type varchar
+  document_name varchar
+  file_path varchar
+  file_size integer
+  mime_type varchar
+  uploaded_by uuid
+  created_at timestamptz
+}
+
+Table loan_products {
+  id integer [pk]
+  bank_id uuid [ref: > banks.id]
+  product_name varchar
+  product_code varchar [unique]
+  description text
+  min_amount numeric
+  max_amount numeric
+  interest_rate numeric
+  interest_type varchar
+  min_tenure_months integer
+  max_tenure_months integer
+  processing_fee_percent numeric
+  processing_fee_fixed numeric
+  min_credit_score integer
+  min_age integer
+  max_age integer
+  required_documents jsonb
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table loan_applications {
+  id integer [pk]
+  application_code varchar [unique]
+  user_id uuid [ref: > users.id]
+  bank_id uuid [ref: > banks.id]
+  product_id integer [ref: > loan_products.id]
+  shop_id uuid [ref: > shops.id]
+  requested_amount numeric
+  approved_amount numeric
+  monthly_income numeric
+  employment_type varchar
+  employer_name varchar
+  purpose text
+  tenure_months integer
+  interest_rate numeric
+  processing_fee numeric
+  credit_score_at_application integer
+  status varchar [note: 'DRAFT, SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED, DISBURSED']
+  rejection_reason text
+  reviewed_by varchar
+  reviewed_at timestamptz
+  approved_at timestamptz
+  user_agreement_signed boolean
+  agreement_signed_at timestamptz
+  e_signature text
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table loan_application_documents {
+  id integer [pk]
+  application_id integer [ref: > loan_applications.id]
+  document_type varchar
+  document_name varchar
+  file_path varchar
+  file_size integer
+  mime_type varchar
+  verification_status varchar
+  rejection_reason text
+  uploaded_at timestamptz
+}
+
+Table loans {
+  id uuid [pk]
+  loan_code varchar [unique]
+  application_id integer [ref: > loan_applications.id]
+  user_id uuid [ref: > users.id]
+  bank_id uuid [ref: > banks.id]
+  shop_id uuid [ref: > shops.id]
+  principal_amount numeric
+  interest_amount numeric
+  processing_fee numeric
+  total_amount numeric
+  disbursed_amount numeric
+  outstanding_amount numeric
+  interest_rate numeric
+  tenure_months integer
+  emi_amount numeric
+  start_date date
+  end_date date
+  next_emi_date date
+  status varchar [note: 'ACTIVE, CLOSED, DEFAULTED']
+  paid_emis integer
+  total_emis integer
+  total_paid numeric
+  late_fees_accumulated numeric
+  created_at timestamptz
+  updated_at timestamptz
+  closed_at timestamptz
+}
+
+Table emi_schedules {
+  id integer [pk]
+  loan_id uuid [ref: > loans.id]
+  emi_number integer
+  principal_component numeric
+  interest_component numeric
+  emi_amount numeric
+  due_date date
+  status varchar [note: 'PENDING, PAID, OVERDUE']
+  paid_amount numeric
+  late_fee numeric
+  paid_date date
+  payment_id integer
+  reminder_sent_at timestamptz
+  reminder_count integer
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table loan_repayments {
+  id integer [pk]
+  repayment_code varchar [unique]
+  loan_id uuid [ref: > loans.id]
+  emi_id integer [ref: > emi_schedules.id]
+  user_id uuid [ref: > users.id]
+  amount numeric
+  principal_paid numeric
+  interest_paid numeric
+  late_fee_paid numeric
+  payment_method varchar
+  transaction_id varchar
+  gateway_response jsonb
+  status varchar
+  receipt_number varchar
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table loan_disbursements {
+  id integer [pk]
+  disbursement_code varchar [unique]
+  loan_id uuid [ref: > loans.id]
+  shop_id uuid [ref: > shops.id]
+  shop_bank_account_id integer [ref: > shop_bank_accounts.id]
+  amount numeric
+  disbursement_method varchar
+  bank_reference varchar
+  status varchar
+  processed_at timestamptz
+  failure_reason text
+  created_at timestamptz
+}
+
+Table bank_commissions {
+  id integer [pk]
+  loan_id uuid [ref: > loans.id]
+  bank_id uuid [ref: > banks.id]
+  loan_amount numeric
+  commission_rate numeric
+  commission_amount numeric
+  status varchar
+  paid_at timestamptz
+  created_at timestamptz
+}
+
+Table commission_rates {
+  id integer [pk]
+  commission_type varchar
+  applicable_to varchar
+  rate_type varchar
+  rate_value numeric
+  tier_config jsonb
+  min_amount numeric
+  max_amount numeric
+  effective_from date
+  effective_until date
+  is_active boolean
+  created_by uuid [ref: > admins.id]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+// =============================================
+// SETTLEMENTS & REVENUE
+// =============================================
+
+Table shop_settlements {
+  id integer [pk]
+  settlement_code varchar [unique]
+  shop_id uuid [ref: > shops.id]
+  shop_bank_account_id integer [ref: > shop_bank_accounts.id]
+  total_amount numeric
+  platform_fee numeric
+  net_amount numeric
+  payment_count integer
+  settlement_period_start date
+  settlement_period_end date
+  status varchar
+  transaction_reference varchar
+  processed_at timestamptz
+  failure_reason text
+  created_at timestamptz
+}
+
+Table settlement_items {
+  id integer [pk]
+  settlement_id integer [ref: > shop_settlements.id]
+  payment_id uuid [ref: > payments.id]
+  amount numeric
+  created_at timestamptz
+}
+
+Table platform_revenue {
+  id bigint [pk]
+  revenue_type varchar
+  source_type varchar
+  source_id uuid
+  reference_type varchar
+  reference_id uuid
+  gross_amount numeric
+  tax_amount numeric
+  net_amount numeric
+  currency char
+  transaction_date date
+  description text
+  created_at timestamptz
+}
+
+// =============================================
+// LOCATION MANAGEMENT
+// =============================================
+
+Table addresses {
+  id integer [pk]
+  entity_type varchar
+  entity_id uuid
+  division_id integer [ref: > divisions.id]
+  district_id integer [ref: > districts.id]
+  thana_id integer [ref: > thanas.id]
+  post_office_id integer [ref: > post_offices.id]
+  detailed_address text
+  latitude numeric
+  longitude numeric
+  accuracy numeric
+  location_timestamp timestamptz
+  is_verified boolean
+  verified_at timestamptz
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table divisions {
+  id integer [pk]
+  division_name varchar [unique]
+  division_name_bn varchar
+  division_code varchar [unique]
+  is_active boolean
+  created_at timestamptz
+}
+
+Table districts {
+  id integer [pk]
+  division_id integer [ref: > divisions.id]
+  district_name varchar
+  district_name_bn varchar
+  district_code varchar [unique]
+  is_active boolean
+  created_at timestamptz
+}
+
+Table thanas {
+  id integer [pk]
+  district_id integer [ref: > districts.id]
+  thana_name varchar
+  thana_name_bn varchar
+  thana_code varchar
+  thana_type varchar [note: 'UPAZILA, CITY_CORPORATION, MUNICIPALITY']
+  is_active boolean
+  created_at timestamptz
+}
+
+Table post_offices {
+  id integer [pk]
+  thana_id integer [ref: > thanas.id]
+  post_office_name varchar
+  post_office_name_bn varchar
+  postal_code varchar [unique]
+  post_office_type varchar
+  is_active boolean
+  created_at timestamptz
+}
+
+// =============================================
+// DISPUTES & SUPPORT
+// =============================================
+
+Table disputes {
+  id uuid [pk]
+  dispute_code varchar [unique]
+  filed_by_type varchar
+  filed_by_id uuid
+  against_type varchar
+  against_id uuid
+  dispute_type varchar
+  related_entity_type varchar
+  related_entity_id uuid
+  amount_disputed numeric
+  description text
+  evidence_files jsonb
+  status varchar [note: 'OPEN, UNDER_REVIEW, RESOLVED, CLOSED']
+  priority varchar
+  assigned_to uuid [ref: > admins.id]
+  resolution varchar
+  resolution_notes text
+  resolved_by uuid [ref: > admins.id]
+  resolved_at timestamptz
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table dispute_messages {
+  id integer [pk]
+  dispute_id uuid [ref: > disputes.id]
+  sender_type varchar
+  sender_id uuid
+  message text
+  attachments jsonb
+  is_internal boolean
+  created_at timestamptz
+}
+
+Table support_tickets {
+  id uuid [pk]
+  ticket_code varchar [unique]
+  category_id integer [ref: > support_ticket_categories.id]
+  submitted_by_type varchar
+  submitted_by_id uuid
+  subject varchar
+  description text
+  attachments jsonb
+  priority varchar
+  status varchar
+  assigned_to uuid [ref: > admins.id]
+  sla_deadline timestamptz
+  first_response_at timestamptz
+  resolved_at timestamptz
+  satisfaction_rating integer
+  satisfaction_feedback text
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table support_ticket_categories {
+  id integer [pk]
+  category_name varchar [unique]
+  description text
+  parent_category_id integer [ref: > support_ticket_categories.id]
+  applicable_to varchar
+  priority_default varchar
+  sla_hours integer
+  is_active boolean
+  created_at timestamptz
+}
+
+Table support_ticket_replies {
+  id integer [pk]
+  ticket_id uuid [ref: > support_tickets.id]
+  replied_by_type varchar
+  replied_by_id uuid
+  message text
+  attachments jsonb
+  is_internal boolean
+  created_at timestamptz
+}
+
+// =============================================
+// REVIEWS & RATINGS
+// =============================================
+
+Table reviews {
+  id integer [pk]
+  reviewer_type varchar
+  reviewer_id uuid
+  reviewed_type varchar
+  reviewed_id uuid
+  due_id uuid [ref: > dues.id]
+  rating numeric
+  review_text text
+  is_anonymous boolean
+  status varchar
+  response_text text
+  responded_at timestamptz
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table review_reports {
+  id integer [pk]
+  review_id integer [ref: > reviews.id]
+  reported_by_type varchar
+  reported_by_id uuid
+  reason varchar
+  description text
+  status varchar
+  reviewed_by uuid [ref: > admins.id]
+  reviewed_at timestamptz
+  action_taken text
+  created_at timestamptz
+}
+
+// =============================================
+// MESSAGING
+// =============================================
+
+Table conversations {
+  id integer [pk]
+  participant1_type varchar
+  participant1_id uuid
+  participant2_type varchar
+  participant2_id uuid
+  last_message_id bigint
+  last_message_at timestamptz
+  participant1_unread integer
+  participant2_unread integer
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table messages {
+  id bigint [pk]
+  conversation_id integer [ref: > conversations.id]
+  sender_type varchar
+  sender_id uuid
+  message_type varchar
+  message_content text
+  attachments jsonb
+  is_read boolean
+  read_at timestamptz
+  is_deleted boolean
+  deleted_at timestamptz
+  created_at timestamptz
+}
+
+// =============================================
+// NOTIFICATIONS
+// =============================================
+
+Table notifications {
+  id bigint [pk]
+  recipient_type varchar
+  recipient_id uuid
+  notification_type varchar
+  title varchar
+  message text
+  data jsonb
+  channel varchar
+  is_read boolean
+  read_at timestamptz
+  sent_at timestamptz
+  delivery_status varchar
+  created_at timestamptz
+}
+
+Table notification_queue {
+  id bigint [pk]
+  recipient_type varchar
+  recipient_id uuid
+  notification_type varchar
+  channel varchar
+  title varchar
+  message text
+  data_payload jsonb
+  priority integer
+  status varchar
+  scheduled_at timestamptz
+  sent_at timestamptz
+  delivered_at timestamptz
+  retry_count integer
+  max_retries integer
+  error_message text
+  created_at timestamptz
+}
+
+Table notification_templates {
+  id integer [pk]
+  template_code varchar [unique]
+  template_name varchar
+  notification_type varchar
+  channel varchar
+  subject varchar
+  body_template text
+  variables jsonb
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table announcements {
+  id integer [pk]
+  title varchar
+  content text
+  announcement_type varchar
+  target_audience varchar
+  priority varchar
+  display_type varchar
+  link_url varchar
+  start_date timestamptz
+  end_date timestamptz
+  is_active boolean
+  created_by uuid [ref: > admins.id]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+// =============================================
+// SYSTEM & CONFIGURATION
+// =============================================
+
+Table system_settings {
+  id integer [pk]
+  setting_key varchar [unique]
+  setting_value text
+  setting_type varchar
+  category varchar
+  description text
+  is_public boolean
+  is_editable boolean
+  updated_by uuid [ref: > admins.id]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table feature_flags {
+  id integer [pk]
+  flag_name varchar [unique]
+  description text
+  is_enabled boolean
+  rollout_percentage integer
+  target_audience jsonb
+  conditions jsonb
+  expires_at timestamptz
+  created_by uuid [ref: > admins.id]
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table app_versions {
+  id integer [pk]
+  platform varchar
+  app_type varchar
+  version_number varchar
+  version_code integer
+  release_notes text
+  download_url varchar
+  min_os_version varchar
+  is_mandatory boolean
+  is_active boolean
+  release_date timestamptz
+  created_at timestamptz
+}
+
+Table currency_rates {
+  id integer [pk]
+  base_currency char
+  target_currency char
+  buy_rate numeric
+  sell_rate numeric
+  effective_date date
+  source varchar
+  is_active boolean
+  created_at timestamptz
+}
+
+Table faqs {
+  id integer [pk]
+  category_id integer [ref: > support_ticket_categories.id]
+  question text
+  answer text
+  applicable_to varchar
+  sort_order integer
+  view_count integer
+  helpful_count integer
+  is_active boolean
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+// =============================================
+// API & INTEGRATIONS
+// =============================================
+
+Table api_keys {
+  id integer [pk]
+  owner_type varchar
+  owner_id uuid
+  key_name varchar
+  api_key varchar [unique]
+  api_secret_hash varchar
+  permissions jsonb
+  rate_limit integer
+  rate_limit_period varchar
+  ip_whitelist jsonb
+  expires_at timestamptz
+  is_active boolean
+  last_used_at timestamptz
+  created_by uuid [ref: > admins.id]
+  created_at timestamptz
+}
+
+Table api_request_logs {
+  id bigint [pk]
+  key_id integer [ref: > api_keys.id]
+  endpoint varchar
+  method varchar
+  request_ip inet
+  request_headers jsonb
+  request_body jsonb
+  response_status integer
+  response_time_ms integer
+  error_message text
+  created_at timestamptz
+}
+
+// =============================================
+// AUDIT & LOGGING
+// =============================================
+
+Table audit_trails {
+  id bigint [pk]
+  actor_type varchar
+  actor_id uuid
+  action varchar
+  entity_type varchar
+  entity_id uuid
+  old_values jsonb
+  new_values jsonb
+  ip_address inet
+  user_agent text
+  reason text
+  created_at timestamptz
+}
+
+Table transaction_logs {
+  id bigint [pk]
+  entity_type varchar
+  entity_id uuid
+  action varchar
+  old_status varchar
+  new_status varchar
+  old_amount numeric
+  new_amount numeric
+  changed_by_type varchar
+  changed_by_id uuid
+  ip_address inet
+  description text
+  created_at timestamptz
+}
+
+// =============================================
+// REPORTS & ANALYTICS
+// =============================================
+
+Table report_definitions {
+  id integer [pk]
+  report_name varchar
+  report_code varchar [unique]
+  description text
+  query_template text
+  parameters jsonb
+  output_format varchar
+  accessible_by varchar
+  is_scheduled boolean
+  schedule_config jsonb
+  is_active boolean
+  created_at timestamptz
+}
+
+Table generated_reports {
+  id bigint [pk]
+  report_id integer [ref: > report_definitions.id]
+  generated_by_type varchar
+  generated_by_id uuid
+  parameters_used jsonb
+  file_path varchar
+  file_size integer
+  status varchar
+  error_message text
+  expires_at timestamptz
+  created_at timestamptz
+}
+
+// =============================================
+// SCHEDULED JOBS
+// =============================================
+
+Table scheduled_jobs {
+  id integer [pk]
+  job_name varchar [unique]
+  job_type varchar
+  cron_expression varchar
+  description text
+  is_active boolean
+  last_run_at timestamptz
+  last_run_status varchar
+  last_run_duration_ms integer
+  next_run_at timestamptz
+  created_at timestamptz
+  updated_at timestamptz
+}
+
+Table scheduled_job_logs {
+  id bigint [pk]
+  job_id integer [ref: > scheduled_jobs.id]
+  started_at timestamptz
+  ended_at timestamptz
+  status varchar
+  records_processed integer
+  error_message text
+  execution_details jsonb
+  created_at timestamptz
+}
+
+// =============================================
+// SCHEMA MIGRATIONS
+// =============================================
+
+Table schema_migrations {
+  id integer [pk]
+  filename varchar [unique]
+  executed_at timestamptz
+  checksum varchar
+  execution_time_ms integer
+}

@@ -1,0 +1,1457 @@
+SOHOJOGI DATABASE SCHEMA
+========================
+
+[addresses]
+  id: integer
+  entity_type: character varying
+  entity_id: uuid
+  division_id: integer -> divisions
+  district_id: integer -> districts
+  thana_id: integer -> thanas
+  post_office_id: integer? -> post_offices
+  detailed_address: text
+  latitude: numeric?
+  longitude: numeric?
+  accuracy: numeric?
+  location_timestamp: timestamp with time zone?
+  is_verified: boolean?
+  verified_at: timestamp with time zone?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[admin_audit_logs]
+  id: bigint
+  admin_id: uuid -> admins
+  action_type: character varying
+  target_type: character varying
+  target_id: uuid?
+  old_value: jsonb?
+  new_value: jsonb?
+  description: text?
+  ip_address: inet
+  user_agent: text?
+  created_at: timestamp with time zone?
+
+[admin_sessions]
+  id: character varying
+  admin_id: uuid -> admins
+  device_info: text?
+  ip_address: inet
+  user_agent: text?
+  is_active: boolean?
+  expires_at: timestamp with time zone
+  created_at: timestamp with time zone?
+  last_activity: timestamp with time zone?
+
+[admins]
+  id: uuid
+  username: character varying
+  email: character varying
+  password_hash: character varying
+  full_name: character varying
+  phone: character varying?
+  role: character varying
+  permissions: jsonb?
+  profile_photo: character varying?
+  status: character varying?
+  last_login: timestamp with time zone?
+  last_login_ip: inet?
+  failed_login_attempts: integer?
+  lockout_until: timestamp with time zone?
+  created_by: uuid? -> admins
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[announcements]
+  id: integer
+  title: character varying
+  content: text
+  announcement_type: character varying
+  target_audience: character varying
+  priority: character varying?
+  display_type: character varying?
+  link_url: character varying?
+  start_date: timestamp with time zone
+  end_date: timestamp with time zone?
+  is_active: boolean?
+  created_by: uuid? -> admins
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[api_keys]
+  id: integer
+  owner_type: character varying
+  owner_id: uuid?
+  key_name: character varying
+  api_key: character varying
+  api_secret_hash: character varying
+  permissions: jsonb
+  rate_limit: integer?
+  rate_limit_period: character varying?
+  ip_whitelist: jsonb?
+  expires_at: timestamp with time zone?
+  is_active: boolean?
+  last_used_at: timestamp with time zone?
+  created_by: uuid? -> admins
+  created_at: timestamp with time zone?
+
+[api_request_logs]
+  id: bigint
+  key_id: integer? -> api_keys
+  endpoint: character varying
+  method: character varying
+  request_ip: inet
+  request_headers: jsonb?
+  request_body: jsonb?
+  response_status: integer
+  response_time_ms: integer
+  error_message: text?
+  created_at: timestamp with time zone?
+
+[app_versions]
+  id: integer
+  platform: character varying
+  app_type: character varying
+  version_number: character varying
+  version_code: integer
+  release_notes: text?
+  download_url: character varying?
+  min_os_version: character varying?
+  is_mandatory: boolean?
+  is_active: boolean?
+  release_date: timestamp with time zone
+  created_at: timestamp with time zone?
+
+[audit_trails]
+  id: bigint
+  actor_type: character varying
+  actor_id: uuid?
+  action: character varying
+  entity_type: character varying
+  entity_id: uuid
+  old_values: jsonb?
+  new_values: jsonb?
+  ip_address: inet?
+  user_agent: text?
+  reason: text?
+  created_at: timestamp with time zone?
+
+[bank_branches]
+  id: integer
+  bank_id: uuid -> banks
+  branch_code: character varying
+  branch_name: character varying
+  address_id: integer? -> addresses
+  branch_phone: character varying?
+  branch_email: character varying?
+  branch_manager: character varying?
+  routing_number: character varying?
+  is_main_branch: boolean?
+  status: character varying?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[bank_commissions]
+  id: integer
+  loan_id: uuid -> loans
+  bank_id: uuid -> banks
+  loan_amount: numeric
+  commission_rate: numeric
+  commission_amount: numeric
+  status: character varying?
+  paid_at: timestamp with time zone?
+  created_at: timestamp with time zone?
+
+[bank_contacts]
+  id: integer
+  bank_id: uuid -> banks
+  contact_name: character varying
+  contact_email: character varying
+  contact_phone: character varying
+  designation: character varying
+  is_primary: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[bank_documents]
+  id: integer
+  bank_id: uuid -> banks
+  document_type: character varying
+  document_name: character varying
+  file_path: character varying
+  file_size: integer
+  mime_type: character varying
+  uploaded_by: uuid?
+  created_at: timestamp with time zone?
+
+[bank_sessions]
+  id: character varying
+  bank_id: uuid -> banks
+  device_info: text?
+  ip_address: inet
+  user_agent: text?
+  is_active: boolean?
+  expires_at: timestamp with time zone
+  created_at: timestamp with time zone?
+  last_activity: timestamp with time zone?
+
+[bank_settings]
+  id: integer
+  bank_id: uuid -> banks
+  default_min_loan: numeric?
+  default_max_loan: numeric?
+  default_interest_rate: numeric?
+  default_tenure_months: integer?
+  default_min_credit_score: integer?
+  auto_approve_enabled: boolean?
+  auto_approve_max_amount: numeric?
+  auto_approve_min_score: integer?
+  notification_email: boolean?
+  notification_sms: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[banks]
+  id: uuid
+  bank_code: character varying
+  bank_name: character varying
+  bank_short_code: character varying
+  bank_email: character varying
+  password_hash: character varying
+  bank_phone: character varying
+  hotline_number: character varying?
+  website_url: character varying?
+  head_office_address_id: integer? -> addresses
+  bank_license_no: character varying
+  license_issue_date: date
+  license_expiry_date: date
+  regulatory_authority: character varying?
+  swift_code: character varying?
+  routing_number: character varying
+  bank_logo: character varying?
+  status: character varying?
+  email_verified: boolean?
+  failed_login_attempts: integer?
+  lockout_until: timestamp with time zone?
+  last_login: timestamp with time zone?
+  last_login_ip: inet?
+  created_by: uuid?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[blacklist]
+  id: integer
+  entity_type: character varying
+  entity_id: uuid?
+  entity_value: character varying?
+  ip_address: inet?
+  reason: character varying
+  description: text?
+  evidence: jsonb?
+  blacklisted_by: uuid? -> admins
+  is_permanent: boolean?
+  expires_at: timestamp with time zone?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[commission_rates]
+  id: integer
+  commission_type: character varying
+  applicable_to: character varying
+  rate_type: character varying
+  rate_value: numeric?
+  tier_config: jsonb?
+  min_amount: numeric?
+  max_amount: numeric?
+  effective_from: date
+  effective_until: date?
+  is_active: boolean?
+  created_by: uuid? -> admins
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[conversations]
+  id: integer
+  participant1_type: character varying
+  participant1_id: uuid
+  participant2_type: character varying
+  participant2_id: uuid
+  last_message_id: bigint?
+  last_message_at: timestamp with time zone?
+  participant1_unread: integer?
+  participant2_unread: integer?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[coupon_usages]
+  id: integer
+  coupon_id: integer -> coupons
+  user_id: uuid? -> users
+  sale_id: uuid? -> pos_sales
+  due_id: uuid? -> dues
+  discount_amount: numeric
+  original_amount: numeric
+  final_amount: numeric
+  used_at: timestamp with time zone?
+
+[coupons]
+  id: integer
+  shop_id: uuid -> shops
+  coupon_code: character varying
+  description: text?
+  discount_type: character varying
+  discount_value: numeric
+  min_purchase_amount: numeric?
+  max_discount_amount: numeric?
+  usage_limit: integer?
+  used_count: integer?
+  valid_from: timestamp with time zone
+  valid_until: timestamp with time zone
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[credit_score_factors]
+  id: integer
+  factor_name: character varying
+  factor_code: character varying
+  weight_percentage: numeric
+  description: text?
+  calculation_formula: text?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[credit_score_history]
+  id: bigint
+  user_id: uuid -> users
+  old_score: integer
+  new_score: integer
+  score_change: integer
+  change_reason: character varying
+  trigger_type: character varying
+  trigger_id: uuid?
+  factor_breakdown: jsonb?
+  created_at: timestamp with time zone?
+
+[credit_scores]
+  id: integer
+  user_id: uuid -> users
+  current_score: integer
+  previous_score: integer?
+  score_tier: character varying
+  credit_limit: numeric
+  used_credit: numeric?
+  available_credit: numeric
+  total_transactions: integer?
+  on_time_payments: integer?
+  late_payments: integer?
+  defaults: integer?
+  oldest_account_date: date?
+  last_calculated_at: timestamp with time zone
+  next_calculation_at: timestamp with time zone
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[credit_tier_benefits]
+  id: integer
+  tier_name: character varying
+  min_score: integer
+  max_score: integer
+  credit_limit_multiplier: numeric
+  interest_rate_discount: numeric?
+  max_due_amount: numeric
+  max_loan_amount: numeric
+  benefits: jsonb?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[currency_rates]
+  id: integer
+  base_currency: character?
+  target_currency: character
+  buy_rate: numeric
+  sell_rate: numeric
+  effective_date: date
+  source: character varying
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[dispute_messages]
+  id: integer
+  dispute_id: uuid -> disputes
+  sender_type: character varying
+  sender_id: uuid
+  message: text
+  attachments: jsonb?
+  is_internal: boolean?
+  created_at: timestamp with time zone?
+
+[disputes]
+  id: uuid
+  dispute_code: character varying
+  filed_by_type: character varying
+  filed_by_id: uuid
+  against_type: character varying
+  against_id: uuid
+  dispute_type: character varying
+  related_entity_type: character varying?
+  related_entity_id: uuid?
+  amount_disputed: numeric?
+  description: text
+  evidence_files: jsonb?
+  status: character varying?
+  priority: character varying?
+  assigned_to: uuid? -> admins
+  resolution: character varying?
+  resolution_notes: text?
+  resolved_by: uuid? -> admins
+  resolved_at: timestamp with time zone?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[districts]
+  id: integer
+  division_id: integer -> divisions
+  district_name: character varying
+  district_name_bn: character varying
+  district_code: character varying
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[divisions]
+  id: integer
+  division_name: character varying
+  division_name_bn: character varying
+  division_code: character varying
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[due_items]
+  id: integer
+  due_id: uuid -> dues
+  product_id: integer? -> products
+  item_name: character varying
+  quantity: numeric
+  unit_price: numeric
+  total_price: numeric
+  created_at: timestamp with time zone?
+
+[dues]
+  id: uuid
+  due_code: character varying
+  shop_id: uuid -> shops
+  user_id: uuid -> users
+  original_amount: numeric
+  current_balance: numeric
+  late_fee: numeric?
+  total_amount: numeric
+  description: text?
+  due_date: date
+  grace_period_days: integer?
+  status: character varying?
+  user_approved: boolean?
+  user_approved_at: timestamp with time zone?
+  user_rejection_reason: text?
+  is_overdue: boolean?
+  overdue_days: integer?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+  paid_at: timestamp with time zone?
+
+[emi_schedules]
+  id: integer
+  loan_id: uuid -> loans
+  emi_number: integer
+  principal_component: numeric
+  interest_component: numeric
+  emi_amount: numeric
+  due_date: date
+  status: character varying?
+  paid_amount: numeric?
+  late_fee: numeric?
+  paid_date: date?
+  payment_id: integer?
+  reminder_sent_at: timestamp with time zone?
+  reminder_count: integer?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[faqs]
+  id: integer
+  category_id: integer? -> support_ticket_categories
+  question: text
+  answer: text
+  applicable_to: character varying
+  sort_order: integer?
+  view_count: integer?
+  helpful_count: integer?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[feature_flags]
+  id: integer
+  flag_name: character varying
+  description: text?
+  is_enabled: boolean?
+  rollout_percentage: integer?
+  target_audience: jsonb?
+  conditions: jsonb?
+  expires_at: timestamp with time zone?
+  created_by: uuid? -> admins
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[generated_reports]
+  id: bigint
+  report_id: integer -> report_definitions
+  generated_by_type: character varying
+  generated_by_id: uuid?
+  parameters_used: jsonb?
+  file_path: character varying
+  file_size: integer
+  status: character varying
+  error_message: text?
+  expires_at: timestamp with time zone?
+  created_at: timestamp with time zone?
+
+[inventory]
+  id: integer
+  shop_id: uuid -> shops
+  product_id: integer -> products
+  variant_id: integer? -> product_variants
+  stock_quantity: integer
+  reserved_quantity: integer?
+  available_quantity: integer?
+  last_restock_date: timestamp with time zone?
+  last_restock_quantity: integer?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[inventory_movements]
+  id: bigint
+  inventory_id: integer -> inventory
+  product_id: integer -> products
+  shop_id: uuid -> shops
+  movement_type: character varying
+  quantity: integer
+  quantity_before: integer
+  quantity_after: integer
+  reference_type: character varying?
+  reference_id: uuid?
+  unit_cost: numeric?
+  notes: text?
+  created_by: uuid?
+  created_at: timestamp with time zone?
+
+[late_fee_rules]
+  id: integer
+  shop_id: uuid -> shops
+  rule_name: character varying
+  fee_type: character varying
+  fee_value: numeric
+  grace_period_days: integer?
+  max_fee_amount: numeric?
+  max_fee_percentage: numeric?
+  apply_after_days: integer?
+  is_compound: boolean?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[loan_application_documents]
+  id: integer
+  application_id: integer -> loan_applications
+  document_type: character varying
+  document_name: character varying
+  file_path: character varying
+  file_size: integer
+  mime_type: character varying
+  verification_status: character varying?
+  rejection_reason: text?
+  uploaded_at: timestamp with time zone?
+
+[loan_applications]
+  id: integer
+  application_code: character varying
+  user_id: uuid -> users
+  bank_id: uuid -> banks
+  product_id: integer -> loan_products
+  shop_id: uuid -> shops
+  requested_amount: numeric
+  approved_amount: numeric?
+  monthly_income: numeric
+  employment_type: character varying
+  employer_name: character varying?
+  purpose: text
+  tenure_months: integer
+  interest_rate: numeric
+  processing_fee: numeric?
+  credit_score_at_application: integer
+  status: character varying?
+  rejection_reason: text?
+  reviewed_by: character varying?
+  reviewed_at: timestamp with time zone?
+  approved_at: timestamp with time zone?
+  user_agreement_signed: boolean?
+  agreement_signed_at: timestamp with time zone?
+  e_signature: text?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[loan_disbursements]
+  id: integer
+  disbursement_code: character varying
+  loan_id: uuid -> loans
+  shop_id: uuid -> shops
+  shop_bank_account_id: integer -> shop_bank_accounts
+  amount: numeric
+  disbursement_method: character varying
+  bank_reference: character varying?
+  status: character varying?
+  processed_at: timestamp with time zone?
+  failure_reason: text?
+  created_at: timestamp with time zone?
+
+[loan_products]
+  id: integer
+  bank_id: uuid -> banks
+  product_name: character varying
+  product_code: character varying
+  description: text?
+  min_amount: numeric
+  max_amount: numeric
+  interest_rate: numeric
+  interest_type: character varying?
+  min_tenure_months: integer
+  max_tenure_months: integer
+  processing_fee_percent: numeric?
+  processing_fee_fixed: numeric?
+  min_credit_score: integer
+  min_age: integer?
+  max_age: integer?
+  required_documents: jsonb?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[loan_repayments]
+  id: integer
+  repayment_code: character varying
+  loan_id: uuid -> loans
+  emi_id: integer? -> emi_schedules
+  user_id: uuid -> users
+  amount: numeric
+  principal_paid: numeric
+  interest_paid: numeric
+  late_fee_paid: numeric?
+  payment_method: character varying
+  transaction_id: character varying?
+  gateway_response: jsonb?
+  status: character varying?
+  receipt_number: character varying?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[loans]
+  id: uuid
+  loan_code: character varying
+  application_id: integer -> loan_applications
+  user_id: uuid -> users
+  bank_id: uuid -> banks
+  shop_id: uuid -> shops
+  principal_amount: numeric
+  interest_amount: numeric
+  processing_fee: numeric
+  total_amount: numeric
+  disbursed_amount: numeric
+  outstanding_amount: numeric
+  interest_rate: numeric
+  tenure_months: integer
+  emi_amount: numeric
+  start_date: date
+  end_date: date
+  next_emi_date: date
+  status: character varying?
+  paid_emis: integer?
+  total_emis: integer
+  total_paid: numeric?
+  late_fees_accumulated: numeric?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+  closed_at: timestamp with time zone?
+
+[login_attempts]
+  id: bigint
+  entity_type: character varying
+  entity_id: uuid?
+  identifier: character varying
+  ip_address: inet
+  user_agent: text?
+  device_fingerprint: character varying?
+  success: boolean
+  failure_reason: character varying?
+  country_code: character?
+  created_at: timestamp with time zone?
+
+[messages]
+  id: bigint
+  conversation_id: integer -> conversations
+  sender_type: character varying
+  sender_id: uuid
+  message_type: character varying?
+  message_content: text
+  attachments: jsonb?
+  is_read: boolean?
+  read_at: timestamp with time zone?
+  is_deleted: boolean?
+  deleted_at: timestamp with time zone?
+  created_at: timestamp with time zone?
+
+[notification_queue]
+  id: bigint
+  recipient_type: character varying
+  recipient_id: uuid
+  notification_type: character varying
+  channel: character varying
+  title: character varying
+  message: text
+  data_payload: jsonb?
+  priority: integer?
+  status: character varying?
+  scheduled_at: timestamp with time zone?
+  sent_at: timestamp with time zone?
+  delivered_at: timestamp with time zone?
+  retry_count: integer?
+  max_retries: integer?
+  error_message: text?
+  created_at: timestamp with time zone?
+
+[notification_templates]
+  id: integer
+  template_code: character varying
+  template_name: character varying
+  notification_type: character varying
+  channel: character varying
+  subject: character varying?
+  body_template: text
+  variables: jsonb?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[notifications]
+  id: bigint
+  recipient_type: character varying
+  recipient_id: uuid
+  notification_type: character varying
+  title: character varying
+  message: text
+  data: jsonb?
+  channel: character varying
+  is_read: boolean?
+  read_at: timestamp with time zone?
+  sent_at: timestamp with time zone?
+  delivery_status: character varying?
+  created_at: timestamp with time zone?
+
+[otp_verifications]
+  id: integer
+  entity_type: character varying
+  entity_id: uuid
+  otp_code: character varying
+  otp_type: character varying
+  sent_to: character varying
+  is_used: boolean?
+  expires_at: timestamp with time zone
+  attempts: integer?
+  created_at: timestamp with time zone?
+  purpose: character varying?
+  channel: character varying?
+  is_verified: boolean?
+  verified_at: timestamp with time zone?
+
+[password_resets]
+  id: integer
+  entity_type: character varying
+  entity_id: uuid
+  token: character varying
+  expires_at: timestamp with time zone
+  is_used: boolean?
+  created_at: timestamp with time zone?
+
+[payment_receipts]
+  id: integer
+  payment_id: uuid -> payments
+  receipt_number: character varying
+  receipt_data: jsonb
+  file_path: character varying?
+  sent_to_email: boolean?
+  sent_to_sms: boolean?
+  created_at: timestamp with time zone?
+
+[payments]
+  id: uuid
+  payment_code: character varying
+  due_id: uuid -> dues
+  user_id: uuid -> users
+  shop_id: uuid -> shops
+  amount: numeric
+  payment_method: character varying
+  payment_type: character varying
+  transaction_id: character varying?
+  gateway_response: jsonb?
+  status: character varying?
+  marked_by: character varying
+  verified_at: timestamp with time zone?
+  receipt_number: character varying?
+  notes: text?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[platform_revenue]
+  id: bigint
+  revenue_type: character varying
+  source_type: character varying
+  source_id: uuid
+  reference_type: character varying?
+  reference_id: uuid?
+  gross_amount: numeric
+  tax_amount: numeric?
+  net_amount: numeric
+  currency: character?
+  transaction_date: date
+  description: text?
+  created_at: timestamp with time zone?
+
+[pos_held_transactions]
+  id: integer
+  shop_id: uuid -> shops
+  hold_name: character varying?
+  cart_data: jsonb
+  customer_id: uuid? -> users
+  customer_name: character varying?
+  notes: text?
+  expires_at: timestamp with time zone?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[pos_payments]
+  id: integer
+  sale_id: uuid -> pos_sales
+  payment_method: character varying
+  amount: numeric
+  transaction_id: character varying?
+  gateway_response: jsonb?
+  due_id: uuid? -> dues
+  status: character varying?
+  created_at: timestamp with time zone?
+
+[pos_sale_items]
+  id: integer
+  sale_id: uuid -> pos_sales
+  product_id: integer -> products
+  variant_id: integer? -> product_variants
+  product_name: character varying
+  quantity: numeric
+  unit_price: numeric
+  discount_amount: numeric?
+  tax_amount: numeric?
+  total_price: numeric
+  created_at: timestamp with time zone?
+
+[pos_sales]
+  id: uuid
+  sale_code: character varying
+  shop_id: uuid -> shops
+  user_id: uuid? -> users
+  customer_name: character varying?
+  customer_phone: character varying?
+  subtotal: numeric
+  discount_amount: numeric?
+  discount_type: character varying?
+  tax_amount: numeric?
+  total_amount: numeric
+  payment_status: character varying?
+  sale_status: character varying?
+  notes: text?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[post_offices]
+  id: integer
+  thana_id: integer -> thanas
+  post_office_name: character varying
+  post_office_name_bn: character varying?
+  postal_code: character varying
+  post_office_type: character varying?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[product_categories]
+  id: integer
+  shop_id: uuid -> shops
+  category_name: character varying
+  parent_category_id: integer? -> product_categories
+  description: text?
+  image: character varying?
+  sort_order: integer?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[product_images]
+  id: integer
+  product_id: integer -> products
+  image_path: character varying
+  is_primary: boolean?
+  sort_order: integer?
+  created_at: timestamp with time zone?
+
+[product_variants]
+  id: integer
+  product_id: integer -> products
+  variant_name: character varying
+  variant_value: character varying
+  sku: character varying?
+  barcode: character varying?
+  additional_price: numeric?
+  stock_quantity: integer?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[products]
+  id: integer
+  shop_id: uuid -> shops
+  category_id: integer? -> product_categories
+  product_name: character varying
+  product_code: character varying?
+  sku: character varying?
+  barcode: character varying?
+  barcode_type: character varying?
+  description: text?
+  cost_price: numeric?
+  selling_price: numeric
+  discount_price: numeric?
+  discount_percent: numeric?
+  unit: character varying?
+  tax_rate: numeric?
+  is_taxable: boolean?
+  track_inventory: boolean?
+  low_stock_threshold: integer?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[report_definitions]
+  id: integer
+  report_name: character varying
+  report_code: character varying
+  description: text?
+  query_template: text
+  parameters: jsonb?
+  output_format: character varying
+  accessible_by: character varying
+  is_scheduled: boolean?
+  schedule_config: jsonb?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[review_reports]
+  id: integer
+  review_id: integer -> reviews
+  reported_by_type: character varying
+  reported_by_id: uuid
+  reason: character varying
+  description: text?
+  status: character varying?
+  reviewed_by: uuid? -> admins
+  reviewed_at: timestamp with time zone?
+  action_taken: text?
+  created_at: timestamp with time zone?
+
+[reviews]
+  id: integer
+  reviewer_type: character varying
+  reviewer_id: uuid
+  reviewed_type: character varying
+  reviewed_id: uuid
+  due_id: uuid? -> dues
+  rating: numeric
+  review_text: text?
+  is_anonymous: boolean?
+  status: character varying?
+  response_text: text?
+  responded_at: timestamp with time zone?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[saved_shops]
+  id: integer
+  user_id: uuid -> users
+  shop_id: uuid -> shops
+  nickname: character varying?
+  notes: text?
+  is_favorite: boolean?
+  created_at: timestamp with time zone?
+
+[scheduled_job_logs]
+  id: bigint
+  job_id: integer -> scheduled_jobs
+  started_at: timestamp with time zone
+  ended_at: timestamp with time zone?
+  status: character varying
+  records_processed: integer?
+  error_message: text?
+  execution_details: jsonb?
+  created_at: timestamp with time zone?
+
+[scheduled_jobs]
+  id: integer
+  job_name: character varying
+  job_type: character varying
+  cron_expression: character varying
+  description: text?
+  is_active: boolean?
+  last_run_at: timestamp with time zone?
+  last_run_status: character varying?
+  last_run_duration_ms: integer?
+  next_run_at: timestamp with time zone?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[schema_migrations]
+  id: integer
+  filename: character varying
+  executed_at: timestamp with time zone?
+  checksum: character varying?
+  execution_time_ms: integer?
+
+[score_verification_logs]
+  id: bigint
+  user_id: uuid -> users
+  verified_by_type: character varying
+  verified_by_id: uuid
+  score_at_verification: integer
+  tier_at_verification: character varying
+  credit_limit_shown: numeric
+  verification_method: character varying
+  ip_address: inet?
+  created_at: timestamp with time zone?
+
+[security_alerts]
+  id: bigint
+  entity_type: character varying
+  entity_id: uuid
+  alert_type: character varying
+  severity: character varying
+  description: text
+  metadata: jsonb?
+  ip_address: inet?
+  device_info: text?
+  is_resolved: boolean?
+  resolved_by: uuid? -> admins
+  resolved_at: timestamp with time zone?
+  resolution_notes: text?
+  notified_user: boolean?
+  notified_at: timestamp with time zone?
+  created_at: timestamp with time zone?
+
+[settlement_items]
+  id: integer
+  settlement_id: integer -> shop_settlements
+  payment_id: uuid -> payments
+  amount: numeric
+  created_at: timestamp with time zone?
+
+[shop_bank_accounts]
+  id: integer
+  shop_id: uuid -> shops
+  account_type: character varying
+  account_holder_name: character varying
+  account_number: character varying
+  bank_name: character varying?
+  branch_name: character varying?
+  routing_number: character varying?
+  is_primary: boolean?
+  is_verified: boolean?
+  verified_at: timestamp with time zone?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[shop_customers]
+  id: integer
+  shop_id: uuid -> shops
+  user_id: uuid -> users
+  custom_credit_limit: numeric?
+  total_due_given: numeric?
+  total_due_paid: numeric?
+  current_due_balance: numeric?
+  transaction_count: integer?
+  average_payment_days: numeric?
+  last_transaction_date: timestamp with time zone?
+  shop_rating_for_user: numeric?
+  notes: text?
+  is_blocked: boolean?
+  blocked_reason: text?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[shop_documents]
+  id: integer
+  shop_id: uuid -> shops
+  document_type: character varying
+  file_path: character varying
+  file_size: integer
+  mime_type: character varying
+  verification_status: character varying?
+  verified_by: uuid?
+  verified_at: timestamp with time zone?
+  rejection_reason: text?
+  created_at: timestamp with time zone?
+
+[shop_sessions]
+  id: character varying
+  shop_id: uuid -> shops
+  device_info: text?
+  ip_address: inet
+  user_agent: text?
+  is_active: boolean?
+  remember_me: boolean?
+  expires_at: timestamp with time zone
+  created_at: timestamp with time zone?
+  last_activity: timestamp with time zone?
+
+[shop_settings]
+  id: integer
+  shop_id: uuid -> shops
+  default_due_days: integer?
+  max_due_amount: numeric?
+  auto_reminder_enabled: boolean?
+  reminder_days_before: integer?
+  allow_partial_payment: boolean?
+  min_credit_score_required: integer?
+  notification_email: boolean?
+  notification_sms: boolean?
+  notification_push: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[shop_settlements]
+  id: integer
+  settlement_code: character varying
+  shop_id: uuid -> shops
+  shop_bank_account_id: integer -> shop_bank_accounts
+  total_amount: numeric
+  platform_fee: numeric
+  net_amount: numeric
+  payment_count: integer
+  settlement_period_start: date
+  settlement_period_end: date
+  status: character varying?
+  transaction_reference: character varying?
+  processed_at: timestamp with time zone?
+  failure_reason: text?
+  created_at: timestamp with time zone?
+
+[shop_staff]
+  id: uuid
+  shop_id: uuid -> shops
+  user_id: uuid? -> users
+  staff_name: character varying
+  staff_email: character varying
+  password_hash: character varying
+  staff_phone: character varying?
+  role: character varying?
+  permissions: jsonb
+  can_create_due: boolean?
+  can_receive_payment: boolean?
+  can_view_reports: boolean?
+  can_manage_inventory: boolean?
+  max_due_amount: numeric?
+  status: character varying?
+  last_login: timestamp with time zone?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[shop_staff_sessions]
+  id: character varying
+  staff_id: uuid -> shop_staff
+  shop_id: uuid -> shops
+  device_info: text?
+  ip_address: inet
+  user_agent: text?
+  is_active: boolean?
+  expires_at: timestamp with time zone
+  created_at: timestamp with time zone?
+  last_activity: timestamp with time zone?
+
+[shop_subscriptions]
+  id: integer
+  shop_id: uuid -> shops
+  plan_id: integer -> subscription_plans
+  billing_cycle: character varying?
+  start_date: date
+  end_date: date
+  status: character varying?
+  auto_renew: boolean?
+  payment_method: character varying?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[shop_types]
+  id: integer
+  type_name: character varying
+  description: text?
+  icon: character varying?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[shop_working_hours]
+  id: integer
+  shop_id: uuid -> shops
+  day_of_week: character varying
+  is_open: boolean?
+  open_time: time without time zone?
+  close_time: time without time zone?
+  break_start: time without time zone?
+  break_end: time without time zone?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[shops]
+  id: uuid
+  shop_code: character varying
+  owner_id: uuid -> users
+  shop_name: character varying
+  shop_email: character varying
+  password_hash: character varying
+  shop_phone: character varying
+  shop_type_id: integer -> shop_types
+  address_id: integer? -> addresses
+  tin_number: character varying?
+  trade_license_no: character varying?
+  shop_logo: character varying?
+  qr_code: character varying?
+  status: character varying?
+  rejection_reason: text?
+  approved_by: uuid?
+  approved_at: timestamp with time zone?
+  email_verified: boolean?
+  failed_login_attempts: integer?
+  lockout_until: timestamp with time zone?
+  last_login: timestamp with time zone?
+  last_login_ip: inet?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[subscription_plans]
+  id: integer
+  plan_name: character varying
+  plan_code: character varying
+  price_monthly: numeric
+  price_yearly: numeric?
+  max_customers: integer
+  max_products: integer?
+  features: jsonb
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[support_ticket_categories]
+  id: integer
+  category_name: character varying
+  description: text?
+  parent_category_id: integer? -> support_ticket_categories
+  applicable_to: character varying
+  priority_default: character varying?
+  sla_hours: integer?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[support_ticket_replies]
+  id: integer
+  ticket_id: uuid -> support_tickets
+  replied_by_type: character varying
+  replied_by_id: uuid?
+  message: text
+  attachments: jsonb?
+  is_internal: boolean?
+  created_at: timestamp with time zone?
+
+[support_tickets]
+  id: uuid
+  ticket_code: character varying
+  category_id: integer -> support_ticket_categories
+  submitted_by_type: character varying
+  submitted_by_id: uuid
+  subject: character varying
+  description: text
+  attachments: jsonb?
+  priority: character varying?
+  status: character varying?
+  assigned_to: uuid? -> admins
+  sla_deadline: timestamp with time zone?
+  first_response_at: timestamp with time zone?
+  resolved_at: timestamp with time zone?
+  satisfaction_rating: integer?
+  satisfaction_feedback: text?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[system_settings]
+  id: integer
+  setting_key: character varying
+  setting_value: text
+  setting_type: character varying?
+  category: character varying
+  description: text?
+  is_public: boolean?
+  is_editable: boolean?
+  updated_by: uuid? -> admins
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[thanas]
+  id: integer
+  district_id: integer -> districts
+  thana_name: character varying
+  thana_name_bn: character varying
+  thana_code: character varying?
+  thana_type: character varying
+  is_active: boolean?
+  created_at: timestamp with time zone?
+
+[transaction_logs]
+  id: bigint
+  entity_type: character varying
+  entity_id: uuid
+  action: character varying
+  old_status: character varying?
+  new_status: character varying?
+  old_amount: numeric?
+  new_amount: numeric?
+  changed_by_type: character varying
+  changed_by_id: uuid?
+  ip_address: inet?
+  description: text?
+  created_at: timestamp with time zone?
+
+[user_bank_accounts]
+  id: integer
+  user_id: uuid -> users
+  account_type: character varying
+  account_holder_name: character varying
+  account_number: character varying
+  bank_name: character varying?
+  branch_name: character varying?
+  routing_number: character varying?
+  is_primary: boolean?
+  is_verified: boolean?
+  verified_at: timestamp with time zone?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[user_credit_factors]
+  id: integer
+  user_id: uuid -> users
+  factor_id: integer -> credit_score_factors
+  factor_score: numeric
+  weighted_score: numeric
+  raw_value: numeric?
+  calculated_at: timestamp with time zone
+  created_at: timestamp with time zone?
+
+[user_devices]
+  id: integer
+  user_id: uuid -> users
+  device_name: character varying
+  device_type: character varying
+  device_os: character varying?
+  device_token: character varying?
+  push_token: character varying?
+  browser: character varying?
+  ip_address: inet?
+  is_trusted: boolean?
+  last_active_at: timestamp with time zone?
+  is_active: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[user_documents]
+  id: integer
+  user_id: uuid -> users
+  document_type: character varying
+  file_path: character varying
+  file_size: integer
+  mime_type: character varying
+  verification_status: character varying?
+  verified_by: uuid?
+  verified_at: timestamp with time zone?
+  rejection_reason: text?
+  created_at: timestamp with time zone?
+
+[user_preferences]
+  id: integer
+  user_id: uuid -> users
+  language: character varying?
+  currency: character?
+  notification_email: boolean?
+  notification_sms: boolean?
+  notification_push: boolean?
+  notification_due_reminder: boolean?
+  notification_payment_confirm: boolean?
+  notification_score_update: boolean?
+  notification_loan_updates: boolean?
+  notification_promotional: boolean?
+  dark_mode: boolean?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+
+[user_sessions]
+  id: character varying
+  user_id: uuid -> users
+  device_info: text?
+  ip_address: inet
+  user_agent: text?
+  is_active: boolean?
+  remember_me: boolean?
+  expires_at: timestamp with time zone
+  created_at: timestamp with time zone?
+  last_activity: timestamp with time zone?
+
+[users]
+  id: uuid
+  username: character varying
+  email: character varying
+  password_hash: character varying
+  phone: character varying
+  first_name: character varying
+  last_name: character varying
+  gender: character varying
+  date_of_birth: date
+  present_address_id: integer? -> addresses
+  permanent_address_id: integer? -> addresses
+  nid_number: character varying
+  profile_photo: character varying?
+  qr_code: character varying?
+  status: character varying?
+  referral_code: character varying?
+  referred_by: uuid? -> users
+  email_verified: boolean?
+  phone_verified: boolean?
+  nid_verified: boolean?
+  terms_accepted_at: timestamp with time zone?
+  failed_login_attempts: integer?
+  lockout_until: timestamp with time zone?
+  last_login: timestamp with time zone?
+  last_login_ip: inet?
+  deleted_at: timestamp with time zone?
+  created_at: timestamp with time zone?
+  updated_at: timestamp with time zone?
+  cover_photo: character varying?
+

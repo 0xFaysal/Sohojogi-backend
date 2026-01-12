@@ -6,10 +6,11 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('./auth.controller');
-const validate = require('../../middleware/validate');
-const { authenticate } = require('../../middleware/auth');
-const rateLimiter = require('../../middleware/rateLimiter');
+const validate = require('../../middlewares/validate');
+const { authenticate } = require('../../middlewares/auth');
+const rateLimiter = require('../../middlewares/rateLimiter');
 const authValidation = require('./auth.validation');
+const { nidUpload } = require('../../services/upload.service');
 
 // ===================
 // Public Routes
@@ -17,18 +18,36 @@ const authValidation = require('./auth.validation');
 
 /**
  * @route   POST /api/v1/auth/register
- * @desc    Register a new user account
+ * @desc    Complete user registration (single request with all data + NID files)
+ *          Accepts multipart/form-data with:
+ *          - Basic info: first_name, last_name, username, email, password, confirm_password, phone, date_of_birth
+ *          - Addresses: present_address (JSON), permanent_address (JSON), same_as_present
+ *          - NID: nid_number, nid_front (file), nid_back (file)
+ *          - terms_accepted
  */
 router.post(
     '/register',
     rateLimiter.authLimiter,
+    nidUpload, // Handle file uploads first
     validate(authValidation.register),
     authController.register
 );
 
 /**
+ * @route   POST /api/v1/auth/check-availability
+ * @desc    Check if email, phone, username, or NID already exists
+ * @note    Strict rate limiting to prevent account enumeration attacks
+ */
+router.post(
+    '/check-availability',
+    rateLimiter.strictLimiter, // Changed to strictLimiter (10 req/hour)
+    validate(authValidation.checkAvailability),
+    authController.checkAvailability
+);
+
+/**
  * @route   POST /api/v1/auth/login
- * @desc    Login with email/phone and password
+ * @desc    Login with email/phone/username and password
  */
 router.post(
     '/login',

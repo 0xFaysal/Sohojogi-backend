@@ -1,3 +1,6 @@
 node_modules
 logs
 .env
+uploads/nid/**
+uploads/profile/**
+uploads/temp/**

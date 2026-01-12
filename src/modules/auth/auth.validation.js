@@ -1,257 +1,395 @@
-/**
- * Auth Module - Validation Schemas
- * Using Joi for request validation
- */
-
-const Joi = require('joi');
+const Joi = require("joi");
 
 // Custom validators
 const phoneRegex = /^(?:\+?88)?01[3-9]\d{8}$/; // Bangladesh phone number
-const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+const passwordRegex =
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+const nidRegex = /^(\d{10}|\d{17})$/; // Bangladesh NID: 10 or 17 digits
+const usernameRegex = /^[a-zA-Z0-9_]+$/; // Alphanumeric with underscore
+
+// Address schema (reusable)
+const addressSchema = Joi.object({
+    division_id: Joi.number().integer().positive().required().messages({
+        "number.base": "Division must be selected",
+        "any.required": "Division is required",
+    }),
+    district_id: Joi.number().integer().positive().required().messages({
+        "number.base": "District must be selected",
+        "any.required": "District is required",
+    }),
+    thana_id: Joi.number().integer().positive().required().messages({
+        "number.base": "Thana/Upazila must be selected",
+        "any.required": "Thana/Upazila is required",
+    }),
+    post_office_id: Joi.number()
+        .integer()
+        .positive()
+        .optional()
+        .allow(null)
+        .messages({
+            "number.base": "Post Office must be selected",
+        }),
+    detailed_address: Joi.string().min(10).max(500).required().messages({
+        "string.min": "Detailed address must be at least 10 characters",
+        "string.max": "Detailed address cannot exceed 500 characters",
+        "any.required": "Detailed address is required",
+    }),
+});
+
+// Address schema that accepts JSON string (for form-data) or object
+const addressSchemaFlexible = Joi.alternatives()
+    .try(
+        // Accept JSON string and parse it
+        Joi.string().custom((value, helpers) => {
+            try {
+                const parsed = JSON.parse(value);
+                const {error, value: validated} =
+                    addressSchema.validate(parsed);
+                if (error) {
+                    return helpers.error("any.invalid", {
+                        message: error.details[0].message,
+                    });
+                }
+                return validated;
+            } catch (e) {
+                return helpers.error("string.invalidJson", {
+                    message: "Invalid JSON format for address",
+                });
+            }
+        }, "JSON string parsing"),
+        // Or accept object directly
+        addressSchema
+    )
+    .messages({
+        "alternatives.match": "Address must be a valid object or JSON string",
+        "string.invalidJson": "Invalid JSON format for address",
+    });
 
 const authValidation = {
-    // User Registration
+    // ==================================
+    // COMPLETE REGISTRATION (Single Request)
+    // Based on Project_idea.md - 3 Page Form
+    // ==================================
+
+    /**
+     * Complete User Registration
+     * All fields in one request:
+     * - Page 1: Basic Info (name, email, phone, password, DOB)
+     * - Page 2: Addresses (present & permanent)
+     * - Page 3: NID (number + front/back images via multer)
+     */
     register: Joi.object({
-        first_name: Joi.string()
-            .min(2)
-            .max(50)
-            .required()
-            .messages({
-                'string.min': 'First name must be at least 2 characters',
-                'string.max': 'First name cannot exceed 50 characters',
-                'any.required': 'First name is required'
-            }),
-        
-        last_name: Joi.string()
-            .min(2)
-            .max(50)
-            .required()
-            .messages({
-                'string.min': 'Last name must be at least 2 characters',
-                'string.max': 'Last name cannot exceed 50 characters',
-                'any.required': 'Last name is required'
-            }),
-        
-        email: Joi.string()
-            .email()
-            .max(100)
+        // ========== PAGE 1: BASIC INFO ==========
+        first_name: Joi.string().min(2).max(50).required().messages({
+            "string.min": "First name must be at least 2 characters",
+            "string.max": "First name cannot exceed 50 characters",
+            "any.required": "First name is required",
+        }),
+
+        last_name: Joi.string().min(2).max(50).required().messages({
+            "string.min": "Last name must be at least 2 characters",
+            "string.max": "Last name cannot exceed 50 characters",
+            "any.required": "Last name is required",
+        }),
+
+        username: Joi.string()
+            .pattern(usernameRegex)
+            .min(4)
+            .max(20)
             .lowercase()
             .required()
             .messages({
-                'string.email': 'Please provide a valid email address',
-                'any.required': 'Email is required'
+                "string.pattern.base":
+                    "Username can only contain letters, numbers, and underscores",
+                "string.min": "Username must be at least 4 characters",
+                "string.max": "Username cannot exceed 20 characters",
+                "any.required": "Username is required",
             }),
-        
-        phone: Joi.string()
-            .pattern(phoneRegex)
-            .required()
-            .messages({
-                'string.pattern.base': 'Please provide a valid Bangladesh phone number',
-                'any.required': 'Phone number is required'
-            }),
-        
+
+        email: Joi.string().email().max(100).lowercase().required().messages({
+            "string.email": "Please provide a valid email address",
+            "any.required": "Email is required",
+        }),
+
         password: Joi.string()
             .min(8)
             .max(128)
             .pattern(passwordRegex)
             .required()
             .messages({
-                'string.min': 'Password must be at least 8 characters',
-                'string.pattern.base': 'Password must contain at least one uppercase, one lowercase, one number, and one special character',
-                'any.required': 'Password is required'
+                "string.min": "Password must be at least 8 characters",
+                "string.pattern.base":
+                    "Password must contain at least one uppercase, one lowercase, one number, and one special character",
+                "any.required": "Password is required",
             }),
-        
+
         confirm_password: Joi.string()
-            .valid(Joi.ref('password'))
+            .valid(Joi.ref("password"))
             .required()
             .messages({
-                'any.only': 'Passwords do not match',
-                'any.required': 'Please confirm your password'
+                "any.only": "Passwords do not match",
+                "any.required": "Please confirm your password",
             }),
-        
-        username: Joi.string()
-            .alphanum()
-            .min(3)
-            .max(30)
-            .lowercase()
-            .optional()
-            .messages({
-                'string.alphanum': 'Username can only contain letters and numbers',
-                'string.min': 'Username must be at least 3 characters'
-            }),
-        
+
+        phone: Joi.string().pattern(phoneRegex).required().messages({
+            "string.pattern.base":
+                "Please provide a valid Bangladesh phone number (11 digits, starts with 01)",
+            "any.required": "Phone number is required",
+        }),
+
         date_of_birth: Joi.date()
-            .max('now')
-            .optional()
+            .max("now")
+            .required()
+            .custom((value, helpers) => {
+                const ageDiff = Date.now() - new Date(value).getTime();
+                const ageDate = new Date(ageDiff);
+                const age = Math.abs(ageDate.getUTCFullYear() - 1970);
+                if (age < 18) {
+                    return helpers.error("date.tooYoung");
+                }
+                return value;
+            })
             .messages({
-                'date.max': 'Date of birth cannot be in the future'
+                "date.max": "Date of birth cannot be in the future",
+                "date.tooYoung":
+                    "You must be at least 18 years old to register",
+                "any.required": "Date of birth is required",
             }),
-        
-        gender: Joi.string()
-            .valid('MALE', 'FEMALE', 'OTHER')
-            .optional(),
-        
-        referral_code: Joi.string()
-            .max(20)
-            .optional()
+
+        gender: Joi.string().valid("MALE", "FEMALE", "OTHER").optional(),
+
+        // ========== PAGE 2: ADDRESSES ==========
+        present_address: addressSchemaFlexible.required(),
+
+        same_as_present: Joi.alternatives()
+            .try(Joi.boolean(), Joi.string().valid("true", "false"))
+            .custom((value) => {
+                if (value === "true" || value === true) return true;
+                if (value === "false" || value === false) return false;
+                return false;
+            })
+            .default(false),
+
+        permanent_address: Joi.when("same_as_present", {
+            is: Joi.valid(true, "true"),
+            then: Joi.any().optional().strip(),
+            otherwise: addressSchemaFlexible.required(),
+        }),
+
+        // ========== PAGE 3: NID VERIFICATION ==========
+        nid_number: Joi.string().pattern(nidRegex).required().messages({
+            "string.pattern.base": "NID number must be 10 or 17 digits",
+            "any.required": "NID number is required",
+        }),
+        // Note: nid_front and nid_back files are handled by multer middleware
+
+        // ========== OPTIONAL FIELDS ==========
+        referral_code: Joi.string().max(20).optional(),
+
+        terms_accepted: Joi.boolean().valid(true).required().messages({
+            "any.only": "You must accept the terms and conditions",
+            "any.required": "Terms acceptance is required",
+        }),
     }),
 
-    // User Login
+    // ==================================
+    // USER LOGIN
+    // ==================================
     login: Joi.object({
-        identifier: Joi.string()
-            .required()
-            .messages({
-                'any.required': 'Email or phone number is required'
-            }),
-        
-        password: Joi.string()
-            .required()
-            .messages({
-                'any.required': 'Password is required'
-            }),
-        
-        remember_me: Joi.boolean()
-            .optional()
-            .default(false),
-        
+        identifier: Joi.string().required().messages({
+            "any.required": "Email, phone, or username is required",
+        }),
+
+        password: Joi.string().required().messages({
+            "any.required": "Password is required",
+        }),
+
+        remember_me: Joi.boolean().optional().default(false),
+
         device_info: Joi.object({
             device_id: Joi.string().optional(),
             device_name: Joi.string().optional(),
-            device_type: Joi.string().valid('MOBILE', 'TABLET', 'DESKTOP', 'OTHER').optional(),
+            device_type: Joi.string()
+                .valid("MOBILE", "TABLET", "DESKTOP", "OTHER")
+                .optional(),
             os: Joi.string().optional(),
             os_version: Joi.string().optional(),
-            app_version: Joi.string().optional()
-        }).optional()
+            app_version: Joi.string().optional(),
+        }).optional(),
     }),
 
-    // OTP Verification
+    // ==================================
+    // OTP VERIFICATION
+    // ==================================
     verifyOtp: Joi.object({
-        entity_type: Joi.string()
-            .valid('USER', 'SHOP', 'BANK')
-            .required(),
-        
-        entity_id: Joi.string()
-            .uuid()
-            .required()
-            .messages({
-                'string.guid': 'Invalid entity ID format'
-            }),
-        
-        otp_code: Joi.string()
-            .length(6)
-            .pattern(/^\d+$/)
-            .required()
-            .messages({
-                'string.length': 'OTP must be 6 digits',
-                'string.pattern.base': 'OTP must contain only numbers',
-                'any.required': 'OTP code is required'
-            }),
-        
+        entity_type: Joi.string().valid("USER", "SHOP", "BANK").required(),
+
+        // Either entity_id OR identifier is required
+        entity_id: Joi.string().uuid().messages({
+            "string.guid": "Invalid entity ID format",
+        }),
+
+        // For PASSWORD_RESET: can use email/phone instead of entity_id
+        identifier: Joi.string().messages({
+            "string.empty": "Identifier cannot be empty",
+        }),
+
+        otp_code: Joi.string().length(6).pattern(/^\d+$/).required().messages({
+            "string.length": "OTP must be 6 digits",
+            "string.pattern.base": "OTP must contain only numbers",
+            "any.required": "OTP code is required",
+        }),
+
         purpose: Joi.string()
-            .valid('REGISTRATION', 'LOGIN', 'PASSWORD_RESET', 'PHONE_CHANGE', 'TRANSACTION')
-            .required()
-    }),
-
-    // Resend OTP
-    resendOtp: Joi.object({
-        entity_type: Joi.string()
-            .valid('USER', 'SHOP', 'BANK')
+            .valid(
+                "REGISTRATION",
+                "LOGIN",
+                "PASSWORD_RESET",
+                "PHONE_CHANGE",
+                "TRANSACTION"
+            )
             .required(),
-        
-        entity_id: Joi.string()
-            .uuid()
-            .required(),
-        
-        purpose: Joi.string()
-            .valid('REGISTRATION', 'LOGIN', 'PASSWORD_RESET', 'PHONE_CHANGE', 'TRANSACTION')
-            .required(),
-        
-        channel: Joi.string()
-            .valid('SMS', 'EMAIL')
-            .default('SMS')
-    }),
-
-    // Refresh Token
-    refreshToken: Joi.object({
-        refresh_token: Joi.string()
-            .required()
-            .messages({
-                'any.required': 'Refresh token is required'
-            })
-    }),
-
-    // Forgot Password
-    forgotPassword: Joi.object({
-        identifier: Joi.string()
-            .required()
-            .messages({
-                'any.required': 'Email or phone number is required'
-            }),
-        
-        channel: Joi.string()
-            .valid('SMS', 'EMAIL')
-            .default('SMS')
-    }),
-
-    // Reset Password
-    resetPassword: Joi.object({
-        token: Joi.string()
-            .required()
-            .messages({
-                'any.required': 'Reset token is required'
-            }),
-        
-        new_password: Joi.string()
-            .min(8)
-            .max(128)
-            .pattern(passwordRegex)
-            .required()
-            .messages({
-                'string.pattern.base': 'Password must contain at least one uppercase, one lowercase, one number, and one special character'
-            }),
-        
-        confirm_password: Joi.string()
-            .valid(Joi.ref('new_password'))
-            .required()
-            .messages({
-                'any.only': 'Passwords do not match'
-            })
-    }),
-
-    // Change Password (authenticated)
-    changePassword: Joi.object({
-        current_password: Joi.string()
-            .required()
-            .messages({
-                'any.required': 'Current password is required'
-            }),
-        
-        new_password: Joi.string()
-            .min(8)
-            .max(128)
-            .pattern(passwordRegex)
-            .required()
-            .messages({
-                'string.pattern.base': 'Password must contain at least one uppercase, one lowercase, one number, and one special character'
-            }),
-        
-        confirm_password: Joi.string()
-            .valid(Joi.ref('new_password'))
-            .required()
-            .messages({
-                'any.only': 'Passwords do not match'
-            })
-    }),
-
-    // Logout
-    logout: Joi.object({
-        refresh_token: Joi.string()
-            .optional(),
-        
-        logout_all_devices: Joi.boolean()
-            .optional()
-            .default(false)
     })
+        .or("entity_id", "identifier")
+        .messages({
+            "object.missing": "Either entity_id or identifier is required",
+        }),
+
+    // ==================================
+    // RESEND OTP
+    // ==================================
+    resendOtp: Joi.object({
+        entity_type: Joi.string().valid("USER", "SHOP", "BANK").required(),
+
+        entity_id: Joi.string().uuid().required(),
+
+        purpose: Joi.string()
+            .valid(
+                "REGISTRATION",
+                "LOGIN",
+                "PASSWORD_RESET",
+                "PHONE_CHANGE",
+                "TRANSACTION"
+            )
+            .required(),
+
+        channel: Joi.string().valid("SMS", "EMAIL").default("SMS"),
+    }),
+
+    // ==================================
+    // REFRESH TOKEN
+    // ==================================
+    refreshToken: Joi.object({
+        refresh_token: Joi.string().required().messages({
+            "any.required": "Refresh token is required",
+        }),
+    }),
+
+    // ==================================
+    // FORGOT PASSWORD
+    // ==================================
+    forgotPassword: Joi.object({
+        identifier: Joi.string().required().messages({
+            "any.required": "Email or phone number is required",
+        }),
+
+        channel: Joi.string().valid("SMS", "EMAIL").default("EMAIL").optional(),
+    }),
+
+    // ==================================
+    // RESET PASSWORD
+    // SECURITY: Requires token + OTP + identifier
+    // ==================================
+    resetPassword: Joi.object({
+        identifier: Joi.string().required().messages({
+            "any.required": "Email or phone is required",
+        }),
+
+        token: Joi.string().required().messages({
+            "any.required": "Reset token is required",
+        }),
+
+        otp_code: Joi.string().length(6).pattern(/^\d+$/).required().messages({
+            "string.length": "OTP must be 6 digits",
+            "string.pattern.base": "OTP must contain only numbers",
+            "any.required": "OTP code is required",
+        }),
+
+        new_password: Joi.string()
+            .min(8)
+            .max(128)
+            .pattern(passwordRegex)
+            .required()
+            .messages({
+                "string.pattern.base":
+                    "Password must contain at least one uppercase, one lowercase, one number, and one special character",
+            }),
+
+        confirm_password: Joi.string()
+            .valid(Joi.ref("new_password"))
+            .required()
+            .messages({
+                "any.only": "Passwords do not match",
+            }),
+    }),
+
+    // ==================================
+    // CHANGE PASSWORD (Authenticated)
+    // ==================================
+    changePassword: Joi.object({
+        current_password: Joi.string().required().messages({
+            "any.required": "Current password is required",
+        }),
+
+        new_password: Joi.string()
+            .min(8)
+            .max(128)
+            .pattern(passwordRegex)
+            .required()
+            .messages({
+                "string.pattern.base":
+                    "Password must contain at least one uppercase, one lowercase, one number, and one special character",
+            }),
+
+        confirm_password: Joi.string()
+            .valid(Joi.ref("new_password"))
+            .required()
+            .messages({
+                "any.only": "Passwords do not match",
+            }),
+    }),
+
+    // ==================================
+    // LOGOUT
+    // ==================================
+    logout: Joi.object({
+        refresh_token: Joi.string().optional(),
+
+        logout_all_devices: Joi.boolean().optional().default(false),
+    }),
+
+    // ==================================
+    // CHECK AVAILABILITY
+    // ==================================
+    checkAvailability: Joi.object({
+        email: Joi.string().email().optional(),
+        phone: Joi.string()
+            .pattern(/^01[3-9]\d{8}$/)
+            .optional(),
+        username: Joi.string()
+            .min(3)
+            .max(30)
+            .pattern(/^[a-zA-Z0-9_]+$/)
+            .optional(),
+        nid_number: Joi.string()
+            .pattern(/^\d{10,17}$/)
+            .optional(),
+    })
+        .or("email", "phone", "username", "nid_number")
+        .messages({
+            "object.missing":
+                "At least one field (email, phone, username, or nid_number) is required",
+        }),
 };
 
 module.exports = authValidation;
