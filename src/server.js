@@ -3,10 +3,13 @@
 //    - your config from './config'
 //    - your logger from './utils/logger'
 //    - testConnection from './config/database'
+const http = require('http');
 const app = require('./app');
 const config = require('./config');
 const logger = require('./utils/logger');
 const { testConnection } = require('./config/database');
+const socketService = require('./services/socket.service');
+
 // 2. Create startup function (async)
 const startServer = async () => {
     try {
@@ -15,8 +18,15 @@ const startServer = async () => {
         await testConnection();
         logger.info('Database connected successfully ✓');
         
-        // 4. Start the HTTP server
-        const server = app.listen(config.app.port, () => {
+        // 4. Create HTTP server and initialize Socket.io
+        const server = http.createServer(app);
+        
+        // Initialize Socket.io
+        socketService.initialize(server);
+        logger.info('Socket.io initialized ✓');
+        
+        // 5. Start the HTTP server
+        server.listen(config.app.port, () => {
             logger.info(`
 ╔═══════════════════════════════════════════════════════════╗
 ║                                                           ║
@@ -25,6 +35,7 @@ const startServer = async () => {
 ║   Environment: ${config.app.env.padEnd(40)}║
 ║   Port: ${String(config.app.port).padEnd(47)}║
 ║   URL: ${config.app.url.padEnd(48)}║
+║   Socket.io: Enabled                                      ║
 ║                                                           ║
 ╚═══════════════════════════════════════════════════════════╝
             `);

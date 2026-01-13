@@ -603,4 +603,628 @@ emailService.sendBankWelcome = async function (
     });
 };
 
+/**
+ * ==========================================
+ * NOTIFICATION EMAIL TEMPLATES
+ * ==========================================
+ */
+
+/**
+ * Send generic notification email
+ */
+emailService.sendNotificationEmail = async function (to, notification, recipientName = 'User') {
+    const notificationStyles = {
+        TRANSACTION: { color: '#667eea', icon: '💳', bgColor: '#f0f3ff' },
+        PAYMENT: { color: '#27ae60', icon: '💰', bgColor: '#f0fff4' },
+        REMINDER: { color: '#f39c12', icon: '⏰', bgColor: '#fff9e6' },
+        SCORE: { color: '#9b59b6', icon: '📊', bgColor: '#f8f0ff' },
+        SECURITY: { color: '#e74c3c', icon: '🔒', bgColor: '#fff0f0' },
+        SYSTEM: { color: '#3498db', icon: '📢', bgColor: '#f0f8ff' },
+        PROMOTION: { color: '#1abc9c', icon: '🎁', bgColor: '#f0fffc' },
+        ACHIEVEMENT: { color: '#f1c40f', icon: '🏆', bgColor: '#fffcf0' },
+        DEFAULT: { color: '#667eea', icon: '🔔', bgColor: '#f8f9fa' }
+    };
+
+    const style = notificationStyles[notification.notification_type] || notificationStyles.DEFAULT;
+
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${notification.title}</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
+    <table role="presentation" style="width: 100%; border-collapse: collapse;">
+        <tr>
+            <td align="center" style="padding: 40px 0;">
+                <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    <!-- Header -->
+                    <tr>
+                        <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, ${style.color} 0%, ${style.color}cc 100%); border-radius: 8px 8px 0 0;">
+                            <span style="font-size: 48px;">${style.icon}</span>
+                            <h1 style="margin: 10px 0 0 0; color: #ffffff; font-size: 24px; font-weight: bold;">SOHOJOGI</h1>
+                        </td>
+                    </tr>
+                    
+                    <!-- Content -->
+                    <tr>
+                        <td style="padding: 40px;">
+                            <p style="margin: 0 0 10px 0; color: #666666; font-size: 16px;">Hi ${recipientName},</p>
+                            
+                            <div style="background-color: ${style.bgColor}; border-left: 4px solid ${style.color}; padding: 20px; margin: 20px 0; border-radius: 0 8px 8px 0;">
+                                <h2 style="margin: 0 0 10px 0; color: #333333; font-size: 20px;">${notification.title}</h2>
+                                <p style="margin: 0; color: #666666; font-size: 16px; line-height: 1.6;">${notification.message}</p>
+                            </div>
+                            
+                            ${notification.action_url ? `
+                            <div style="text-align: center; margin: 30px 0;">
+                                <a href="${notification.action_url}" style="display: inline-block; padding: 15px 40px; background: ${style.color}; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                                    ${notification.action_text || 'View Details'}
+                                </a>
+                            </div>
+                            ` : ''}
+                            
+                            <p style="margin: 30px 0 0 0; color: #999999; font-size: 14px; line-height: 1.5;">
+                                This notification was sent from your SOHOJOGI account. You can manage your notification preferences in your account settings.
+                            </p>
+                        </td>
+                    </tr>
+                    
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding: 30px 40px; background-color: #f8f9fa; border-radius: 0 0 8px 8px; text-align: center;">
+                            <p style="margin: 0; color: #999999; font-size: 12px;">
+                                © ${new Date().getFullYear()} SOHOJOGI. All rights reserved.
+                            </p>
+                            <p style="margin: 10px 0 0 0; color: #999999; font-size: 12px;">
+                                <a href="${config.app.frontendUrl || 'http://localhost:3000'}/settings/notifications" style="color: #667eea; text-decoration: none;">Manage Notification Settings</a>
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+    `;
+
+    const text = `
+Hi ${recipientName},
+
+${notification.title}
+
+${notification.message}
+
+${notification.action_url ? `View more: ${notification.action_url}` : ''}
+
+---
+© ${new Date().getFullYear()} SOHOJOGI
+    `;
+
+    return this.sendEmail({
+        to,
+        subject: `${style.icon} ${notification.title}`,
+        text,
+        html
+    });
+};
+
+/**
+ * Send payment reminder email
+ */
+emailService.sendPaymentReminderEmail = async function (to, reminderData, recipientName = 'User') {
+    const { shop_name, amount, due_date, due_code, days_until_due } = reminderData;
+    
+    const urgencyColor = days_until_due <= 1 ? '#e74c3c' : days_until_due <= 3 ? '#f39c12' : '#27ae60';
+    const urgencyText = days_until_due <= 1 ? 'Urgent!' : days_until_due <= 3 ? 'Due Soon' : 'Upcoming';
+
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Reminder - SOHOJOGI</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
+    <table role="presentation" style="width: 100%; border-collapse: collapse;">
+        <tr>
+            <td align="center" style="padding: 40px 0;">
+                <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    <!-- Header -->
+                    <tr>
+                        <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, ${urgencyColor} 0%, ${urgencyColor}cc 100%); border-radius: 8px 8px 0 0;">
+                            <span style="font-size: 48px;">⏰</span>
+                            <h1 style="margin: 10px 0 0 0; color: #ffffff; font-size: 24px; font-weight: bold;">Payment Reminder</h1>
+                            <span style="display: inline-block; padding: 5px 15px; background: rgba(255,255,255,0.2); border-radius: 20px; color: #ffffff; font-size: 14px; margin-top: 10px;">${urgencyText}</span>
+                        </td>
+                    </tr>
+                    
+                    <!-- Content -->
+                    <tr>
+                        <td style="padding: 40px;">
+                            <p style="margin: 0 0 20px 0; color: #666666; font-size: 16px;">Hi ${recipientName},</p>
+                            <p style="margin: 0 0 30px 0; color: #666666; font-size: 16px; line-height: 1.6;">
+                                This is a friendly reminder about your upcoming payment:
+                            </p>
+                            
+                            <!-- Payment Details Card -->
+                            <div style="background-color: #f8f9fa; border-radius: 12px; padding: 25px; margin: 20px 0;">
+                                <table style="width: 100%; border-collapse: collapse;">
+                                    <tr>
+                                        <td style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                                            <span style="color: #999; font-size: 14px;">Shop</span><br>
+                                            <span style="color: #333; font-size: 18px; font-weight: bold;">${shop_name}</span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                                            <span style="color: #999; font-size: 14px;">Due Code</span><br>
+                                            <span style="color: #333; font-size: 16px; font-family: monospace;">${due_code}</span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                                            <span style="color: #999; font-size: 14px;">Amount Due</span><br>
+                                            <span style="color: ${urgencyColor}; font-size: 28px; font-weight: bold;">৳${parseFloat(amount).toLocaleString()}</span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 10px 0;">
+                                            <span style="color: #999; font-size: 14px;">Due Date</span><br>
+                                            <span style="color: #333; font-size: 18px;">${new Date(due_date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                                            <span style="display: block; color: ${urgencyColor}; font-size: 14px; margin-top: 5px;">
+                                                ${days_until_due === 0 ? '⚠️ Due Today!' : days_until_due === 1 ? '⚠️ Due Tomorrow!' : `📅 ${days_until_due} days remaining`}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+
+                            <div style="text-align: center; margin: 30px 0;">
+                                <a href="${config.app.frontendUrl || 'http://localhost:3000'}/dashboard/user/dues" style="display: inline-block; padding: 15px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                                    View My Dues
+                                </a>
+                            </div>
+                            
+                            <p style="margin: 30px 0 0 0; color: #999999; font-size: 14px; line-height: 1.5;">
+                                💡 <strong>Tip:</strong> Paying on time helps improve your credit score!
+                            </p>
+                        </td>
+                    </tr>
+                    
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding: 30px 40px; background-color: #f8f9fa; border-radius: 0 0 8px 8px; text-align: center;">
+                            <p style="margin: 0; color: #999999; font-size: 12px;">
+                                © ${new Date().getFullYear()} SOHOJOGI. All rights reserved.
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+    `;
+
+    const text = `
+Payment Reminder
+
+Hi ${recipientName},
+
+You have an upcoming payment:
+
+Shop: ${shop_name}
+Due Code: ${due_code}
+Amount: ৳${parseFloat(amount).toLocaleString()}
+Due Date: ${new Date(due_date).toLocaleDateString()}
+Days Remaining: ${days_until_due}
+
+Paying on time helps improve your credit score!
+
+© ${new Date().getFullYear()} SOHOJOGI
+    `;
+
+    return this.sendEmail({
+        to,
+        subject: `⏰ Payment Reminder: ৳${parseFloat(amount).toLocaleString()} due ${days_until_due === 0 ? 'today' : days_until_due === 1 ? 'tomorrow' : `in ${days_until_due} days`}`,
+        text,
+        html
+    });
+};
+
+/**
+ * Send security alert email
+ */
+emailService.sendSecurityAlertEmail = async function (to, alertData, recipientName = 'User') {
+    const { alert_type, severity, description, ip_address, device_info, location } = alertData;
+    
+    const severityColors = {
+        HIGH: '#e74c3c',
+        MEDIUM: '#f39c12',
+        LOW: '#3498db'
+    };
+    
+    const color = severityColors[severity] || severityColors.MEDIUM;
+
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Alert - SOHOJOGI</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
+    <table role="presentation" style="width: 100%; border-collapse: collapse;">
+        <tr>
+            <td align="center" style="padding: 40px 0;">
+                <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    <!-- Header -->
+                    <tr>
+                        <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, ${color} 0%, ${color}cc 100%); border-radius: 8px 8px 0 0;">
+                            <span style="font-size: 48px;">🔒</span>
+                            <h1 style="margin: 10px 0 0 0; color: #ffffff; font-size: 24px; font-weight: bold;">Security Alert</h1>
+                            <span style="display: inline-block; padding: 5px 15px; background: rgba(255,255,255,0.2); border-radius: 20px; color: #ffffff; font-size: 14px; margin-top: 10px;">${severity} PRIORITY</span>
+                        </td>
+                    </tr>
+                    
+                    <!-- Content -->
+                    <tr>
+                        <td style="padding: 40px;">
+                            <p style="margin: 0 0 20px 0; color: #666666; font-size: 16px;">Hi ${recipientName},</p>
+                            <p style="margin: 0 0 20px 0; color: #666666; font-size: 16px; line-height: 1.6;">
+                                We detected unusual activity on your SOHOJOGI account:
+                            </p>
+                            
+                            <!-- Alert Details Card -->
+                            <div style="background-color: #fff0f0; border: 1px solid ${color}; border-radius: 12px; padding: 25px; margin: 20px 0;">
+                                <h3 style="margin: 0 0 15px 0; color: ${color}; font-size: 18px;">${alert_type.replace(/_/g, ' ')}</h3>
+                                <p style="margin: 0 0 20px 0; color: #666666; font-size: 16px; line-height: 1.6;">${description}</p>
+                                
+                                <table style="width: 100%; border-collapse: collapse;">
+                                    ${ip_address ? `
+                                    <tr>
+                                        <td style="padding: 8px 0; color: #999; font-size: 14px; width: 100px;">IP Address:</td>
+                                        <td style="padding: 8px 0; color: #333; font-size: 14px; font-family: monospace;">${ip_address}</td>
+                                    </tr>
+                                    ` : ''}
+                                    ${device_info ? `
+                                    <tr>
+                                        <td style="padding: 8px 0; color: #999; font-size: 14px;">Device:</td>
+                                        <td style="padding: 8px 0; color: #333; font-size: 14px;">${device_info}</td>
+                                    </tr>
+                                    ` : ''}
+                                    ${location ? `
+                                    <tr>
+                                        <td style="padding: 8px 0; color: #999; font-size: 14px;">Location:</td>
+                                        <td style="padding: 8px 0; color: #333; font-size: 14px;">${location}</td>
+                                    </tr>
+                                    ` : ''}
+                                    <tr>
+                                        <td style="padding: 8px 0; color: #999; font-size: 14px;">Time:</td>
+                                        <td style="padding: 8px 0; color: #333; font-size: 14px;">${new Date().toLocaleString()}</td>
+                                    </tr>
+                                </table>
+                            </div>
+
+                            <div style="background-color: #fff3cd; border: 1px solid #ffc107; border-radius: 6px; padding: 15px; margin: 20px 0;">
+                                <p style="margin: 0; color: #856404; font-size: 14px;">
+                                    <strong>⚠️ If this wasn't you:</strong><br>
+                                    • Change your password immediately<br>
+                                    • Enable two-factor authentication<br>
+                                    • Contact our support team
+                                </p>
+                            </div>
+
+                            <div style="text-align: center; margin: 30px 0;">
+                                <a href="${config.app.frontendUrl || 'http://localhost:3000'}/settings/security" style="display: inline-block; padding: 15px 40px; background: ${color}; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                                    Review Account Security
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding: 30px 40px; background-color: #f8f9fa; border-radius: 0 0 8px 8px; text-align: center;">
+                            <p style="margin: 0; color: #999999; font-size: 12px;">
+                                © ${new Date().getFullYear()} SOHOJOGI. All rights reserved.
+                            </p>
+                            <p style="margin: 10px 0 0 0; color: #999999; font-size: 12px;">
+                                If you have concerns, contact us at support@sohojogi.com
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+    `;
+
+    const text = `
+Security Alert - ${severity} PRIORITY
+
+Hi ${recipientName},
+
+We detected unusual activity on your SOHOJOGI account:
+
+Alert Type: ${alert_type}
+Description: ${description}
+${ip_address ? `IP Address: ${ip_address}` : ''}
+${device_info ? `Device: ${device_info}` : ''}
+${location ? `Location: ${location}` : ''}
+Time: ${new Date().toLocaleString()}
+
+If this wasn't you:
+- Change your password immediately
+- Enable two-factor authentication
+- Contact our support team
+
+© ${new Date().getFullYear()} SOHOJOGI
+    `;
+
+    return this.sendEmail({
+        to,
+        subject: `🔒 Security Alert: ${alert_type.replace(/_/g, ' ')}`,
+        text,
+        html
+    });
+};
+
+/**
+ * Send credit score change notification email
+ */
+emailService.sendScoreChangeEmail = async function (to, scoreData, recipientName = 'User') {
+    const { old_score, new_score, change_reason } = scoreData;
+    const scoreDiff = new_score - old_score;
+    const isIncrease = scoreDiff > 0;
+    
+    const color = isIncrease ? '#27ae60' : '#e74c3c';
+    const icon = isIncrease ? '📈' : '📉';
+
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Credit Score Update - SOHOJOGI</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
+    <table role="presentation" style="width: 100%; border-collapse: collapse;">
+        <tr>
+            <td align="center" style="padding: 40px 0;">
+                <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    <!-- Header -->
+                    <tr>
+                        <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, ${color} 0%, ${color}cc 100%); border-radius: 8px 8px 0 0;">
+                            <span style="font-size: 48px;">${icon}</span>
+                            <h1 style="margin: 10px 0 0 0; color: #ffffff; font-size: 24px; font-weight: bold;">Credit Score ${isIncrease ? 'Increased' : 'Decreased'}</h1>
+                        </td>
+                    </tr>
+                    
+                    <!-- Content -->
+                    <tr>
+                        <td style="padding: 40px;">
+                            <p style="margin: 0 0 20px 0; color: #666666; font-size: 16px;">Hi ${recipientName},</p>
+                            <p style="margin: 0 0 30px 0; color: #666666; font-size: 16px; line-height: 1.6;">
+                                ${isIncrease ? 'Great news! Your credit score has improved!' : 'Your credit score has changed. Here are the details:'}
+                            </p>
+                            
+                            <!-- Score Display -->
+                            <div style="text-align: center; margin: 30px 0;">
+                                <table style="width: 100%; max-width: 400px; margin: 0 auto; border-collapse: collapse;">
+                                    <tr>
+                                        <td style="text-align: center; padding: 20px;">
+                                            <span style="color: #999; font-size: 14px;">Previous Score</span><br>
+                                            <span style="color: #333; font-size: 42px; font-weight: bold;">${old_score}</span>
+                                        </td>
+                                        <td style="text-align: center; padding: 20px;">
+                                            <span style="font-size: 24px;">→</span>
+                                        </td>
+                                        <td style="text-align: center; padding: 20px;">
+                                            <span style="color: #999; font-size: 14px;">New Score</span><br>
+                                            <span style="color: ${color}; font-size: 42px; font-weight: bold;">${new_score}</span>
+                                        </td>
+                                    </tr>
+                                </table>
+                                
+                                <div style="display: inline-block; padding: 10px 25px; background-color: ${isIncrease ? '#f0fff4' : '#fff0f0'}; border-radius: 25px; margin-top: 20px;">
+                                    <span style="color: ${color}; font-size: 18px; font-weight: bold;">${isIncrease ? '+' : ''}${scoreDiff} points</span>
+                                </div>
+                            </div>
+                            
+                            ${change_reason ? `
+                            <div style="background-color: #f8f9fa; border-radius: 8px; padding: 20px; margin: 20px 0;">
+                                <p style="margin: 0; color: #666666; font-size: 14px;">
+                                    <strong>Reason:</strong> ${change_reason}
+                                </p>
+                            </div>
+                            ` : ''}
+
+                            <div style="text-align: center; margin: 30px 0;">
+                                <a href="${config.app.frontendUrl || 'http://localhost:3000'}/dashboard/user/credit-score" style="display: inline-block; padding: 15px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                                    View Score Details
+                                </a>
+                            </div>
+                            
+                            ${!isIncrease ? `
+                            <p style="margin: 30px 0 0 0; color: #999999; font-size: 14px; line-height: 1.5;">
+                                💡 <strong>Tips to improve your score:</strong><br>
+                                • Pay your dues on time<br>
+                                • Maintain regular transactions<br>
+                                • Keep your account information updated
+                            </p>
+                            ` : ''}
+                        </td>
+                    </tr>
+                    
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding: 30px 40px; background-color: #f8f9fa; border-radius: 0 0 8px 8px; text-align: center;">
+                            <p style="margin: 0; color: #999999; font-size: 12px;">
+                                © ${new Date().getFullYear()} SOHOJOGI. All rights reserved.
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+    `;
+
+    const text = `
+Credit Score ${isIncrease ? 'Increased' : 'Decreased'}
+
+Hi ${recipientName},
+
+Your credit score has changed:
+
+Previous Score: ${old_score}
+New Score: ${new_score}
+Change: ${isIncrease ? '+' : ''}${scoreDiff} points
+
+${change_reason ? `Reason: ${change_reason}` : ''}
+
+© ${new Date().getFullYear()} SOHOJOGI
+    `;
+
+    return this.sendEmail({
+        to,
+        subject: `${icon} Your Credit Score ${isIncrease ? 'Increased' : 'Decreased'}: ${old_score} → ${new_score}`,
+        text,
+        html
+    });
+};
+
+/**
+ * Send transaction notification email
+ */
+emailService.sendTransactionEmail = async function (to, transactionData, recipientName = 'User') {
+    const { transaction_type, amount, shop_name, status, due_code } = transactionData;
+    
+    const typeConfig = {
+        DUE_CREATED: { color: '#f39c12', icon: '📝', title: 'New Due Recorded' },
+        PAYMENT_RECEIVED: { color: '#27ae60', icon: '✅', title: 'Payment Confirmed' },
+        PAYMENT_PENDING: { color: '#3498db', icon: '⏳', title: 'Payment Pending' },
+        DUE_APPROVED: { color: '#27ae60', icon: '✓', title: 'Due Approved' },
+        DEFAULT: { color: '#667eea', icon: '💳', title: 'Transaction Update' }
+    };
+    
+    const config_data = typeConfig[transaction_type] || typeConfig.DEFAULT;
+
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${config_data.title} - SOHOJOGI</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
+    <table role="presentation" style="width: 100%; border-collapse: collapse;">
+        <tr>
+            <td align="center" style="padding: 40px 0;">
+                <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    <!-- Header -->
+                    <tr>
+                        <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, ${config_data.color} 0%, ${config_data.color}cc 100%); border-radius: 8px 8px 0 0;">
+                            <span style="font-size: 48px;">${config_data.icon}</span>
+                            <h1 style="margin: 10px 0 0 0; color: #ffffff; font-size: 24px; font-weight: bold;">${config_data.title}</h1>
+                        </td>
+                    </tr>
+                    
+                    <!-- Content -->
+                    <tr>
+                        <td style="padding: 40px;">
+                            <p style="margin: 0 0 20px 0; color: #666666; font-size: 16px;">Hi ${recipientName},</p>
+                            
+                            <!-- Transaction Details Card -->
+                            <div style="background-color: #f8f9fa; border-radius: 12px; padding: 25px; margin: 20px 0;">
+                                <table style="width: 100%; border-collapse: collapse;">
+                                    <tr>
+                                        <td style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                                            <span style="color: #999; font-size: 14px;">Shop</span><br>
+                                            <span style="color: #333; font-size: 18px; font-weight: bold;">${shop_name}</span>
+                                        </td>
+                                    </tr>
+                                    ${due_code ? `
+                                    <tr>
+                                        <td style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                                            <span style="color: #999; font-size: 14px;">Due Code</span><br>
+                                            <span style="color: #333; font-size: 16px; font-family: monospace;">${due_code}</span>
+                                        </td>
+                                    </tr>
+                                    ` : ''}
+                                    <tr>
+                                        <td style="padding: 10px 0; border-bottom: 1px solid #eee;">
+                                            <span style="color: #999; font-size: 14px;">Amount</span><br>
+                                            <span style="color: ${config_data.color}; font-size: 28px; font-weight: bold;">৳${parseFloat(amount).toLocaleString()}</span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding: 10px 0;">
+                                            <span style="color: #999; font-size: 14px;">Status</span><br>
+                                            <span style="display: inline-block; padding: 5px 15px; background-color: ${config_data.color}20; color: ${config_data.color}; border-radius: 20px; font-size: 14px; font-weight: bold;">${status || transaction_type.replace(/_/g, ' ')}</span>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+
+                            <div style="text-align: center; margin: 30px 0;">
+                                <a href="${config.app.frontendUrl || 'http://localhost:3000'}/dashboard/user/transactions" style="display: inline-block; padding: 15px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                                    View Transactions
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding: 30px 40px; background-color: #f8f9fa; border-radius: 0 0 8px 8px; text-align: center;">
+                            <p style="margin: 0; color: #999999; font-size: 12px;">
+                                © ${new Date().getFullYear()} SOHOJOGI. All rights reserved.
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+    `;
+
+    const text = `
+${config_data.title}
+
+Hi ${recipientName},
+
+Transaction Details:
+Shop: ${shop_name}
+${due_code ? `Due Code: ${due_code}` : ''}
+Amount: ৳${parseFloat(amount).toLocaleString()}
+Status: ${status || transaction_type.replace(/_/g, ' ')}
+
+© ${new Date().getFullYear()} SOHOJOGI
+    `;
+
+    return this.sendEmail({
+        to,
+        subject: `${config_data.icon} ${config_data.title}: ৳${parseFloat(amount).toLocaleString()} - ${shop_name}`,
+        text,
+        html
+    });
+};
+
 module.exports = emailService;

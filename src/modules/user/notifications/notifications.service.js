@@ -19,6 +19,8 @@
 const { db } = require('../../../config/database');
 const logger = require('../../../utils/logger');
 const ApiError = require('../../../utils/ApiError');
+const socketService = require('../../../services/socket.service');
+const emailService = require('../../../services/email.service');
 
 // Notification types enum
 const NOTIFICATION_TYPES = {
@@ -732,21 +734,381 @@ class NotificationsService {
 
   /**
    * Create a notification (used by other services)
+   * Supports real-time Socket.io delivery and email notifications
    */
   async createNotification(recipientType, recipientId, notificationType, title, message, data = null, channel = 'IN_APP') {
     try {
+      // Insert notification into database
       const notification = await db.one(
         `INSERT INTO notifications (
           recipient_type, recipient_id, notification_type,
           title, message, data, channel, delivery_status, sent_at
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'SENT', NOW())
-        RETURNING notification_id, notification_type, title, channel, created_at`,
+        RETURNING notification_id, notification_type, title, message, data, channel, created_at`,
         [recipientType, recipientId, notificationType, title, message, data ? JSON.stringify(data) : null, channel]
       );
 
+      // Send real-time notification via Socket.io
+      this._sendRealTimeNotification(recipientType, recipientId, notification);
+
+      // Send email notification if channel is EMAIL or preferences allow
+      if (channel === 'EMAIL' || channel === 'ALL') {
+        await this._sendEmailNotification(recipientType, recipientId, notification);
+      }
+
+      logger.info(`📨 Notification created: ${notificationType} for ${recipientType}_${recipientId}`);
       return notification;
     } catch (error) {
       logger.error('Error creating notification:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create notification with all channels (real-time + email)
+   */
+  async createMultiChannelNotification(recipientType, recipientId, notificationType, title, message, data = null, options = {}) {
+    try {
+      const { sendEmail = true, sendPush = true, priority = 'NORMAL' } = options;
+
+      // Insert notification into database
+      const notification = await db.one(
+        `INSERT INTO notifications (
+          recipient_type, recipient_id, notification_type,
+          title, message, data, channel, delivery_status, sent_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, 'ALL', 'SENT', NOW())
+        RETURNING notification_id, notification_type, title, message, data, channel, created_at`,
+        [recipientType, recipientId, notificationType, title, message, data ? JSON.stringify(data) : null]
+      );
+
+      // Send real-time notification via Socket.io
+      this._sendRealTimeNotification(recipientType, recipientId, notification);
+
+      // Send email notification
+      if (sendEmail) {
+        await this._sendEmailNotification(recipientType, recipientId, notification);
+      }
+
+      // TODO: Send push notification (Firebase/APNS)
+      // if (sendPush) {
+      //   await this._sendPushNotification(recipientType, recipientId, notification);
+      // }
+
+      logger.info(`📨 Multi-channel notification created: ${notificationType} for ${recipientType}_${recipientId}`);
+      return notification;
+    } catch (error) {
+      logger.error('Error creating multi-channel notification:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Send real-time notification via Socket.io
+   */
+  _sendRealTimeNotification(recipientType, recipientId, notification) {
+    try {
+      socketService.emitNotification(recipientType, recipientId, notification);
+      logger.debug(`🔌 Real-time notification sent to ${recipientType}_${recipientId}`);
+    } catch (error) {
+      logger.error('Error sending real-time notification:', error);
+      // Don't throw - notification is already saved in DB
+    }
+  }
+
+  /**
+   * Send email notification
+   */
+  async _sendEmailNotification(recipientType, recipientId, notification) {
+    try {
+      // Get recipient's email
+      let email, name;
+
+      if (recipientType === 'USER') {
+        const user = await db.oneOrNone(
+          'SELECT email, full_name as name FROM users WHERE id = $1',
+          [recipientId]
+        );
+        if (user) {
+          email = user.email;
+          name = user.name;
+        }
+      } else if (recipientType === 'SHOP') {
+        const shop = await db.oneOrNone(
+          'SELECT contact_email as email, shop_name as name FROM shops WHERE id = $1',
+          [recipientId]
+        );
+        if (shop) {
+          email = shop.email;
+          name = shop.name;
+        }
+      }
+
+      if (!email) {
+        logger.warn(`No email found for ${recipientType}_${recipientId}`);
+        return;
+      }
+
+      // Check notification preferences
+      const shouldSend = await this._checkEmailPreference(recipientType, recipientId, notification.notification_type);
+      if (!shouldSend) {
+        logger.debug(`Email notification disabled for ${recipientType}_${recipientId}`);
+        return;
+      }
+
+      // Send email based on notification type
+      await emailService.sendNotificationEmail(email, notification, name);
+      logger.info(`📧 Email notification sent to ${email}`);
+    } catch (error) {
+      logger.error('Error sending email notification:', error);
+      // Don't throw - notification is already saved in DB
+    }
+  }
+
+  /**
+   * Check if user has email notifications enabled for this type
+   */
+  async _checkEmailPreference(recipientType, recipientId, notificationType) {
+    try {
+      if (recipientType !== 'USER') return true; // Always send for shops/admins
+
+      const preferences = await db.oneOrNone(
+        'SELECT notification_preferences FROM user_preferences WHERE user_id = $1',
+        [recipientId]
+      );
+
+      if (!preferences || !preferences.notification_preferences) {
+        return true; // Default to enabled
+      }
+
+      const prefs = preferences.notification_preferences;
+      
+      // Check global email toggle
+      if (prefs.email_enabled === false) return false;
+
+      // Check category-specific preference
+      const category = this._getNotificationCategory(notificationType);
+      if (prefs.categories && prefs.categories[category]) {
+        return prefs.categories[category].email !== false;
+      }
+
+      return true;
+    } catch (error) {
+      logger.error('Error checking email preference:', error);
+      return true; // Default to enabled on error
+    }
+  }
+
+  /**
+   * Get notification category from type
+   */
+  _getNotificationCategory(notificationType) {
+    if (notificationType.startsWith('TRANSACTION')) return 'transactions';
+    if (notificationType.startsWith('PAYMENT')) return 'payments';
+    if (notificationType.startsWith('SCORE') || notificationType.startsWith('TIER')) return 'credit_score';
+    if (notificationType.startsWith('LOAN')) return 'loans';
+    if (['NEW_DEVICE_LOGIN', 'PASSWORD_CHANGED', 'ACCOUNT_LOCKED', 'SUSPICIOUS_ACTIVITY'].includes(notificationType)) return 'security';
+    if (notificationType === 'PROMOTIONAL') return 'promotions';
+    if (notificationType === 'ANNOUNCEMENT') return 'announcements';
+    return 'general';
+  }
+
+  /**
+   * Send payment reminder notification (with email)
+   */
+  async sendPaymentReminderNotification(userId, reminderData) {
+    try {
+      const { due_id, shop_name, amount, due_date, due_code, days_until_due } = reminderData;
+      
+      const title = days_until_due <= 1 
+        ? `⚠️ Urgent: Payment Due ${days_until_due === 0 ? 'Today' : 'Tomorrow'}`
+        : `Payment Reminder: ${days_until_due} days left`;
+      
+      const message = `Payment of ৳${parseFloat(amount).toLocaleString()} to ${shop_name} is due ${days_until_due === 0 ? 'today' : days_until_due === 1 ? 'tomorrow' : `in ${days_until_due} days`}.`;
+
+      // Create notification
+      const notification = await this.createNotification(
+        'USER',
+        userId,
+        'PAYMENT_REMINDER',
+        title,
+        message,
+        { due_id, due_code, shop_name, amount, due_date, days_until_due },
+        'ALL'
+      );
+
+      // Emit real-time reminder
+      socketService.emitPaymentReminder(userId, reminderData);
+
+      // Send reminder email
+      const user = await db.oneOrNone(
+        'SELECT email, full_name FROM users WHERE id = $1',
+        [userId]
+      );
+      
+      if (user && user.email) {
+        await emailService.sendPaymentReminderEmail(user.email, reminderData, user.full_name);
+      }
+
+      return notification;
+    } catch (error) {
+      logger.error('Error sending payment reminder:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Send credit score change notification (with email)
+   */
+  async sendScoreChangeNotification(userId, scoreData) {
+    try {
+      const { old_score, new_score, change_reason } = scoreData;
+      const isIncrease = new_score > old_score;
+      const diff = Math.abs(new_score - old_score);
+      
+      const title = isIncrease 
+        ? `📈 Credit Score Increased by ${diff} points!`
+        : `📉 Credit Score Decreased by ${diff} points`;
+      
+      const message = isIncrease
+        ? `Great job! Your credit score increased from ${old_score} to ${new_score}.`
+        : `Your credit score changed from ${old_score} to ${new_score}. ${change_reason || ''}`;
+
+      // Create notification
+      const notification = await this.createNotification(
+        'USER',
+        userId,
+        isIncrease ? 'SCORE_INCREASED' : 'SCORE_DECREASED',
+        title,
+        message,
+        { old_score, new_score, change_reason },
+        'ALL'
+      );
+
+      // Emit real-time score update
+      socketService.emitScoreUpdate(userId, { ...scoreData, increased: isIncrease });
+
+      // Send email
+      const user = await db.oneOrNone(
+        'SELECT email, full_name FROM users WHERE id = $1',
+        [userId]
+      );
+      
+      if (user && user.email) {
+        await emailService.sendScoreChangeEmail(user.email, scoreData, user.full_name);
+      }
+
+      return notification;
+    } catch (error) {
+      logger.error('Error sending score change notification:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create and send security alert (with email)
+   */
+  async createSecurityAlert(userId, alertType, severity, description, metadata = {}) {
+    try {
+      const { ip_address, device_info, location } = metadata;
+
+      // Insert security alert
+      const alert = await db.one(
+        `INSERT INTO security_alerts (
+          entity_type, entity_id, alert_type, severity, description,
+          metadata, ip_address, device_info
+        ) VALUES ('USER', $1, $2, $3, $4, $5, $6, $7)
+        RETURNING alert_id, alert_type, severity, description, ip_address, device_info, created_at`,
+        [userId, alertType, severity, description, JSON.stringify(metadata), ip_address, device_info]
+      );
+
+      // Create notification
+      const notification = await this.createNotification(
+        'USER',
+        userId,
+        alertType,
+        `🔒 Security Alert: ${alertType.replace(/_/g, ' ')}`,
+        description,
+        { alert_id: alert.alert_id, severity, ip_address, device_info },
+        'ALL'
+      );
+
+      // Emit real-time security alert
+      socketService.emitSecurityAlert(userId, alert);
+
+      // Send security alert email
+      const user = await db.oneOrNone(
+        'SELECT email, full_name FROM users WHERE id = $1',
+        [userId]
+      );
+      
+      if (user && user.email) {
+        await emailService.sendSecurityAlertEmail(
+          user.email,
+          { alert_type: alertType, severity, description, ip_address, device_info, location },
+          user.full_name
+        );
+      }
+
+      return { alert, notification };
+    } catch (error) {
+      logger.error('Error creating security alert:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Send transaction notification (with email)
+   */
+  async sendTransactionNotification(userId, transactionData) {
+    try {
+      const { transaction_type, amount, shop_name, status, due_code, due_id } = transactionData;
+      
+      const titles = {
+        DUE_CREATED: `📝 New Due: ৳${parseFloat(amount).toLocaleString()}`,
+        PAYMENT_RECEIVED: `✅ Payment Confirmed: ৳${parseFloat(amount).toLocaleString()}`,
+        TRANSACTION_PENDING: `⏳ Pending Approval: ৳${parseFloat(amount).toLocaleString()}`,
+        TRANSACTION_APPROVED: `✓ Transaction Approved`
+      };
+      
+      const messages = {
+        DUE_CREATED: `${shop_name} recorded a new due of ৳${parseFloat(amount).toLocaleString()}.`,
+        PAYMENT_RECEIVED: `Your payment of ৳${parseFloat(amount).toLocaleString()} to ${shop_name} has been confirmed.`,
+        TRANSACTION_PENDING: `${shop_name} wants to record ৳${parseFloat(amount).toLocaleString()}. Please approve or reject.`,
+        TRANSACTION_APPROVED: `You approved the transaction of ৳${parseFloat(amount).toLocaleString()} from ${shop_name}.`
+      };
+
+      const title = titles[transaction_type] || `Transaction Update: ৳${parseFloat(amount).toLocaleString()}`;
+      const message = messages[transaction_type] || `Transaction of ৳${parseFloat(amount).toLocaleString()} with ${shop_name}`;
+
+      // Create notification
+      const notification = await this.createNotification(
+        'USER',
+        userId,
+        transaction_type,
+        title,
+        message,
+        { due_id, due_code, shop_name, amount, status },
+        'ALL'
+      );
+
+      // Emit real-time transaction notification
+      if (transaction_type === 'TRANSACTION_PENDING') {
+        socketService.emitTransactionPending(userId, transactionData);
+      }
+
+      // Send email
+      const user = await db.oneOrNone(
+        'SELECT email, full_name FROM users WHERE id = $1',
+        [userId]
+      );
+      
+      if (user && user.email) {
+        await emailService.sendTransactionEmail(user.email, transactionData, user.full_name);
+      }
+
+      return notification;
+    } catch (error) {
+      logger.error('Error sending transaction notification:', error);
       throw error;
     }
   }
