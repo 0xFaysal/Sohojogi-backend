@@ -12,6 +12,9 @@ const {sanitizeInput} = require("./middlewares/sanitize.middleware");
 const {userRoutes} = require("./modules/auth/user");
 const {profileRoutes} = require("./modules/user/profile");
 const {routes: creditScoreRoutes} = require("./modules/user/credit-score");
+const {routes: shopDiscoveryRoutes} = require("./modules/user/shop-discovery");
+const {routes: transactionsRoutes} = require("./modules/user/transactions");
+const {routes: notificationsRoutes} = require("./modules/user/notifications");
 const {locationRoutes} = require("./modules/location");
 const {shopRoutes} = require("./modules/auth/shop");
 const {bankRoutes} = require("./modules/auth/bank");
@@ -77,6 +80,18 @@ app.use(`/api/${config.app.apiVersion}/user/profile`, profileRoutes);
 
 // User Credit Score routes (credit score, disputes, tier benefits)
 app.use(`/api/${config.app.apiVersion}/user/credit`, creditScoreRoutes);
+
+// User Shop Discovery routes (browse, search, favorites, reviews)
+app.use(`/api/${config.app.apiVersion}/user/shops`, shopDiscoveryRoutes);
+
+// User Transactions routes (dues, payments, disputes)
+app.use(`/api/${config.app.apiVersion}/user/transactions`, transactionsRoutes);
+
+// User Notifications routes (alerts, preferences, reminders)
+app.use(
+    `/api/${config.app.apiVersion}/user/notifications`,
+    notificationsRoutes
+);
 
 // Shop routes (registration, login, staff management)
 app.use(`/api/${config.app.apiVersion}/shop`, shopRoutes);
