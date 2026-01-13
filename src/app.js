@@ -10,6 +10,8 @@ const {sanitizeInput} = require("./middlewares/sanitize.middleware");
 
 // Import routes
 const {userRoutes} = require("./modules/auth/user");
+const {profileRoutes} = require("./modules/user/profile");
+const {routes: creditScoreRoutes} = require("./modules/user/credit-score");
 const {locationRoutes} = require("./modules/location");
 const {shopRoutes} = require("./modules/auth/shop");
 const {bankRoutes} = require("./modules/auth/bank");
@@ -69,6 +71,12 @@ app.get("/health", (req, res) => {
 
 // User Auth routes
 app.use(`/api/${config.app.apiVersion}/user`, userRoutes);
+
+// User Profile routes (profile management, preferences, devices, sessions)
+app.use(`/api/${config.app.apiVersion}/user/profile`, profileRoutes);
+
+// User Credit Score routes (credit score, disputes, tier benefits)
+app.use(`/api/${config.app.apiVersion}/user/credit`, creditScoreRoutes);
 
 // Shop routes (registration, login, staff management)
 app.use(`/api/${config.app.apiVersion}/shop`, shopRoutes);

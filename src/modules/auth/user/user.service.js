@@ -1172,24 +1172,7 @@ class UserService {
         };
     }
 
-    /**
-     * Get current user profile
-     */
-    static async getMe(userId) {
-        const user = await db.oneOrNone(
-            `SELECT id, first_name, last_name, email, phone, username, date_of_birth, gender,
-                    profile_photo, cover_photo, status, email_verified, phone_verified,
-                    referral_code, created_at
-             FROM users WHERE id = $1`,
-            [userId]
-        );
-
-        if (!user) {
-            throw ApiError.notFound("User not found");
-        }
-
-        return user;
-    }
+   
 }
 
 module.exports = UserService;

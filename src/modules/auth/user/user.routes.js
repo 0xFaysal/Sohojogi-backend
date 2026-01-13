@@ -135,34 +135,4 @@ router.post(
     userController.changePassword
 );
 
-/**
- * @route   GET /api/v1/user/me
- * @desc    Get current user profile
- */
-router.get(
-    '/me',
-    authenticate,
-    userController.getMe
-);
-
-/**
- * @route   GET /api/v1/user/sessions
- * @desc    Get all active sessions
- */
-router.get(
-    '/sessions',
-    authenticate,
-    userController.getSessions
-);
-
-/**
- * @route   DELETE /api/v1/user/sessions/:sessionId
- * @desc    Revoke a specific session
- */
-router.delete(
-    '/sessions/:sessionId',
-    authenticate,
-    userController.revokeSession
-);
-
 module.exports = router;

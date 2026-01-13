@@ -28,8 +28,9 @@ class OtpService {
             PASSWORD_RESET: "PASSWORD_RESET",
             PHONE_CHANGE: "PHONE_VERIFY",
             EMAIL_CHANGE: "EMAIL_VERIFY",
+            ACCOUNT_DELETION: "EMAIL_VERIFY",
             "2FA": "LOGIN_2FA",
-            "LOGIN_2FA": "LOGIN_2FA"
+            LOGIN_2FA: "LOGIN_2FA",
         };
         return mapping[purpose] || "EMAIL_VERIFY";
     }

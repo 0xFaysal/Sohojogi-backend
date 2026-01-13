@@ -221,16 +221,7 @@ const changePassword = asyncHandler(async (req, res) => {
     return new ApiResponse(200, result.message, null).send(res);
 });
 
-/**
- * @route   GET /api/v1/user/me
- * @desc    Get current user profile
- * @access  Private
- */
-const getMe = asyncHandler(async (req, res) => {
-    const user = await UserService.getMe(req.user.id);
 
-    return new ApiResponse(200, "User profile retrieved", {user}).send(res);
-});
 
 /**
  * @route   GET /api/v1/user/sessions
