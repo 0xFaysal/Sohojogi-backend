@@ -34,50 +34,35 @@ const shopController = {
     }),
 
     /**
-     * @route   POST /api/v1/shop/verify-email
-     * @desc    Verify shop email with OTP
-     * @access  Public
-     */
-    verifyEmail: asyncHandler(async (req, res) => {
-        const {shop_id, otp_code} = req.body;
-        const result = await ShopService.verifyEmail(shop_id, otp_code);
-        return new ApiResponse(200, "Email verified", result).send(res);
-    }),
-
-    /**
      * @route   POST /api/v1/shop/verify-otp
-     * @desc    Generic OTP verification for shop
+     * @desc    Unified OTP verification for shop (Login & Registration)
      * @access  Public
      */
     verifyOtp: asyncHandler(async (req, res) => {
         const {shop_id, otp_code, purpose} = req.body;
+        // Map generic names to service method
+        const identifier = shop_id || req.body.identifier;
+        const otp = otp_code || req.body.otp;
 
-        if (purpose === "REGISTRATION") {
-            const result = await ShopService.verifyEmail(shop_id, otp_code);
-            return new ApiResponse(200, "Email verified", result).send(res);
-        }
+        const ip = req.ip || req.connection.remoteAddress;
+        const userAgent = req.headers["user-agent"];
 
-        // For LOGIN purpose, redirect to verify2FA
-        if (purpose === "LOGIN") {
-            const ip = req.ip || req.connection.remoteAddress;
-            const userAgent = req.headers["user-agent"];
-            const result = await ShopService.verify2FA(
-                {shop_id, otp_code},
-                ip,
-                userAgent
-            );
+        const result = await ShopService.verifyOtp(
+            {identifier, otp, purpose},
+            ip,
+            userAgent
+        );
 
+        if (result.refresh_token) {
             res.cookie("shop_refresh_token", result.refresh_token, {
                 httpOnly: true,
                 secure: process.env.NODE_ENV === "production",
                 sameSite: "strict",
                 maxAge: 8 * 60 * 60 * 1000,
             });
-
-            return new ApiResponse(200, "Login successful", result).send(res);
         }
 
-        throw new Error("Invalid OTP purpose");
+        return new ApiResponse(200, result.message, result).send(res);
     }),
 
     /**
@@ -86,11 +71,10 @@ const shopController = {
      * @access  Public
      */
     resendOtp: asyncHandler(async (req, res) => {
-        const {shop_id} = req.body;
-        const result = await ShopService.resendOtp(shop_id);
-        return new ApiResponse(200, "OTP resent successfully", result).send(
-            res
-        );
+        const {shop_id, purpose} = req.body;
+        const identifier = shop_id || req.body.identifier;
+        const result = await ShopService.resendOtp(identifier, purpose);
+        return new ApiResponse(200, "OTP sent", result).send(res);
     }),
 
     /**
@@ -102,17 +86,6 @@ const shopController = {
         const {shop_id} = req.params;
         const result = await ShopService.checkRegistrationStatus(shop_id);
         return new ApiResponse(200, "Shop status retrieved", result).send(res);
-    }),
-
-    /**
-     * @route   POST /api/v1/shop/resend-otp
-     * @desc    Resend OTP to shop
-     * @access  Public
-     */
-    resendOtp: asyncHandler(async (req, res) => {
-        const {shop_id, purpose} = req.body;
-        const result = await ShopService.resendOtp(shop_id, purpose);
-        return new ApiResponse(200, "OTP sent", result).send(res);
     }),
 
     /**
@@ -140,18 +113,7 @@ const shopController = {
     }),
 
     /**
-     * @route   POST /api/v1/shop/change-password
-     * @desc    Change password (authenticated)
-     * @access  Private (Shop)
-     */
-    changePassword: asyncHandler(async (req, res) => {
-        const shopId = req.shop.shop_id;
-        const result = await ShopService.changePassword(shopId, req.body);
-        return new ApiResponse(200, "Password changed", result).send(res);
-    }),
-
-    /**
-     * @route   POST /api/v1/shop/refresh
+     * @route   POST /api/v1/shop/refresh-token
      * @desc    Refresh access token
      * @access  Public (with valid refresh token)
      */
@@ -173,13 +135,25 @@ const shopController = {
      * @access  Private (Shop)
      */
     logout: asyncHandler(async (req, res) => {
-        const shopId = req.shop.shop_id;
-        const sessionToken = req.headers.authorization?.split(" ")[1];
+        const shopId = req.shop.id;
+        const refreshToken =
+            req.cookies.shop_refresh_token || req.body.refresh_token;
 
-        await ShopService.logout(shopId, sessionToken);
+        await ShopService.logout(shopId, refreshToken);
 
         res.clearCookie("shop_refresh_token");
         return new ApiResponse(200, "Logged out successfully", null).send(res);
+    }),
+
+    /**
+     * @route   POST /api/v1/shop/change-password
+     * @desc    Change password (authenticated)
+     * @access  Private (Shop)
+     */
+    changePassword: asyncHandler(async (req, res) => {
+        const shopId = req.shop.id;
+        const result = await ShopService.changePassword(shopId, req.body);
+        return new ApiResponse(200, "Password changed", result).send(res);
     }),
 
     /**
@@ -188,9 +162,32 @@ const shopController = {
      * @access  Private (Shop)
      */
     getProfile: asyncHandler(async (req, res) => {
-        const shopId = req.shop.shop_id;
+        const shopId = req.shop.id;
         const result = await ShopService.getProfile(shopId);
         return new ApiResponse(200, "Profile retrieved", result).send(res);
+    }),
+
+    /**
+     * @route   GET /api/v1/shop/sessions
+     * @desc    Get shop's active sessions
+     * @access  Private (Shop)
+     */
+    getSessions: asyncHandler(async (req, res) => {
+        const shopId = req.shop.id;
+        const result = await ShopService.getSessions(shopId);
+        return new ApiResponse(200, "Sessions retrieved", result).send(res);
+    }),
+
+    /**
+     * @route   DELETE /api/v1/shop/sessions/:sessionId
+     * @desc    Revoke a specific session
+     * @access  Private (Shop)
+     */
+    revokeSession: asyncHandler(async (req, res) => {
+        const {sessionId} = req.params;
+        const shopId = req.shop.id;
+        const result = await ShopService.revokeSession(shopId, sessionId);
+        return new ApiResponse(200, "Session revoked", result).send(res);
     }),
 };
 

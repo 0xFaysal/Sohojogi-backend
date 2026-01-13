@@ -207,39 +207,40 @@ const userValidation = {
         remember_me: Joi.boolean().optional().default(false),
 
         device_info: Joi.object({
-            device_id: Joi.string().optional(),
+            device_id: Joi.string().optional(), // Deprecated - not in schema
             device_name: Joi.string().optional(),
             device_type: Joi.string()
                 .valid("MOBILE", "TABLET", "DESKTOP", "OTHER")
                 .optional(),
-            os: Joi.string().optional(),
+            device_os: Joi.string().optional(),
+            os: Joi.string().optional(), // Alias for device_os
             os_version: Joi.string().optional(),
             app_version: Joi.string().optional(),
+            browser: Joi.string().optional(),
+            device_token: Joi.string().optional(), // For device identification
+            push_token: Joi.string().optional(), // For push notifications
         }).optional(),
     }),
 
     // ==================================
     // OTP VERIFICATION
+    // Standardized: identifier (user_id), otp, purpose
     // ==================================
     verifyOtp: Joi.object({
-        entity_type: Joi.string().valid("USER", "SHOP", "BANK").required(),
-
-        // Either entity_id OR identifier is required
-        entity_id: Joi.string().uuid().messages({
-            "string.guid": "Invalid entity ID format",
+        // Standardized naming
+        identifier: Joi.string().required().messages({
+            "any.required": "User ID (identifier) is required",
         }),
 
-        // For PASSWORD_RESET: can use email/phone instead of entity_id
-        identifier: Joi.string().messages({
-            "string.empty": "Identifier cannot be empty",
-        }),
-
-        otp_code: Joi.string().length(6).pattern(/^\d+$/).required().messages({
+        otp: Joi.string().length(6).pattern(/^\d+$/).required().messages({
             "string.length": "OTP must be 6 digits",
             "string.pattern.base": "OTP must contain only numbers",
             "any.required": "OTP code is required",
         }),
 
+        // Also accept legacy otp_code for backwards compatibility
+        otp_code: Joi.string().length(6).pattern(/^\d+$/),
+
         purpose: Joi.string()
             .valid(
                 "REGISTRATION",
@@ -249,19 +250,28 @@ const userValidation = {
                 "TRANSACTION"
             )
             .required(),
-    })
-        .or("entity_id", "identifier")
-        .messages({
-            "object.missing": "Either entity_id or identifier is required",
-        }),
+
+        // Device info for session creation on successful login
+        device_info: Joi.object({
+            device_name: Joi.string().optional(),
+            device_type: Joi.string()
+                .valid("MOBILE", "TABLET", "DESKTOP", "OTHER")
+                .optional(),
+            device_os: Joi.string().optional(),
+            browser: Joi.string().optional(),
+            device_token: Joi.string().optional(),
+            push_token: Joi.string().optional(),
+        }).optional(),
+    }),
 
     // ==================================
     // RESEND OTP
+    // Standardized: identifier, purpose, channel
     // ==================================
     resendOtp: Joi.object({
-        entity_type: Joi.string().valid("USER", "SHOP", "BANK").required(),
-
-        entity_id: Joi.string().uuid().required(),
+        identifier: Joi.string().required().messages({
+            "any.required": "User ID (identifier) is required",
+        }),
 
         purpose: Joi.string()
             .valid(
@@ -273,7 +283,7 @@ const userValidation = {
             )
             .required(),
 
-        channel: Joi.string().valid("SMS", "EMAIL").default("SMS"),
+        channel: Joi.string().valid("SMS", "EMAIL").default("EMAIL"),
     }),
 
     // ==================================

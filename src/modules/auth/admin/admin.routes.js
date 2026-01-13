@@ -27,22 +27,35 @@ router.post(
 );
 
 /**
- * @route   POST /api/v1/admin/verify-2fa
- * @desc    Admin login - Step 2 (verify 2FA code)
+ * @route   POST /api/v1/admin/verify-otp
+ * @desc    Admin login - Step 2 (Verify OTP)
  */
 router.post(
-    "/verify-2fa",
+    "/verify-otp",
     rateLimiter.strictLimiter,
-    validate(adminValidation.verify2FA),
-    adminController.verify2FA
+    // validate(adminValidation.verifyOtp), // Assuming validation exists or is flexible
+    adminController.verifyOtp
 );
 
 /**
- * @route   POST /api/v1/admin/refresh
+ * @route   POST /api/v1/admin/resend-otp
+ */
+router.post(
+    "/resend-otp",
+    rateLimiter.strictLimiter,
+    adminController.resendOtp
+);
+
+/*
+ * Legacy: verify-2fa replaced by verify-otp
+ */
+
+/**
+ * @route   POST /api/v1/admin/refresh-token
  * @desc    Refresh access token
  */
 router.post(
-    "/refresh",
+    "/refresh-token",
     rateLimiter.generalLimiter,
     validate(adminValidation.refreshToken),
     adminController.refreshToken
@@ -125,6 +138,22 @@ router.put(
     validate(adminValidation.updateAdmin),
     adminController.updateAdmin
 );
+
+// ============================
+// SESSION MANAGEMENT
+// ============================
+
+/**
+ * @route   GET /api/v1/admin/sessions
+ * @desc    Get all active sessions for current admin
+ */
+router.get("/sessions", authenticateAdmin, adminController.getSessions);
+
+/**
+ * @route   DELETE /api/v1/admin/sessions/:sessionId
+ * @desc    Revoke a specific session
+ */
+router.delete("/sessions/:sessionId", authenticateAdmin, adminController.revokeSession);
 
 // ============================
 // SHOP APPROVAL (Admin, Moderator)

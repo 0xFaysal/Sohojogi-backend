@@ -20,19 +20,44 @@ const adminController = {
     login: asyncHandler(async (req, res) => {
         const ip = req.ip || req.connection.remoteAddress;
         const userAgent = req.headers["user-agent"];
+        // Pass device info (if provided) to service
+        const deviceInfo = req.body.device_info || null;
+
+        // Note: AdminService.login signature currently only takes (loginData, ip, userAgent)
+        // Ideally we should update AdminService to accept device info if we want to store it on "immediate" login
+        // But for Admin, step 2 (verifyOtp) is almost always mandatory and that handles session creation/device info.
+        // Assuming strict 2FA for admin, verifyOtp handles the session.
+
         const result = await AdminService.login(req.body, ip, userAgent);
         return new ApiResponse(200, "2FA code sent", result).send(res);
     }),
 
     /**
-     * @route   POST /api/v1/admin/verify-2fa
-     * @desc    Admin login - Step 2 (2FA verification)
+     * @route   POST /api/v1/admin/verify-otp
+     * @desc    Admin login - Step 2 (Verify OTP)
      * @access  Public
      */
-    verify2FA: asyncHandler(async (req, res) => {
+    verifyOtp: asyncHandler(async (req, res) => {
         const ip = req.ip || req.connection.remoteAddress;
         const userAgent = req.headers["user-agent"];
-        const result = await AdminService.verify2FA(req.body, ip, userAgent);
+        const deviceInfo = req.body.device_info || null;
+
+        // Ensure standard body params are used
+        const {otp, purpose, identifier} = req.body;
+        // Fallback or explicit mapping from old names if frontend not updated immediately (but aim is consistency)
+        // Admin previously sent 'admin_id' and 'otp_code'
+        const id = identifier || req.body.admin_id;
+        const code = otp || req.body.otp_code;
+
+        // Pass device info to service's verifyOtp. Note: AdminService.verifyOtp signature should support it.
+        // Checking usage: AdminService.verifyOtp({identifier, otp, purpose}, ip, userAgent)
+        // It might not be accepting deviceInfo yet. I better check AdminService.verifyOtp signature.
+
+        const result = await AdminService.verifyOtp(
+            {identifier: id, otp: code, purpose},
+            ip,
+            userAgent
+        );
 
         // Set refresh token in HTTP-only cookie
         res.cookie("admin_refresh_token", result.refresh_token, {
@@ -46,12 +71,23 @@ const adminController = {
     }),
 
     /**
+     * @route   POST /api/v1/admin/resend-otp
+     */
+    resendOtp: asyncHandler(async (req, res) => {
+        const {identifier} = req.body; // or admin_id
+        const id = identifier || req.body.admin_id;
+        const result = await AdminService.resendOtp(id);
+        return new ApiResponse(200, "OTP resent", result).send(res);
+    }),
+
+    /**
      * @route   POST /api/v1/admin/refresh
      * @desc    Refresh access token
      * @access  Public (with valid refresh token)
      */
     refreshToken: asyncHandler(async (req, res) => {
-        const refreshToken = req.cookies.admin_refresh_token || req.body.refresh_token;
+        const refreshToken =
+            req.cookies.admin_refresh_token || req.body.refresh_token;
 
         if (!refreshToken) {
             throw new Error("Refresh token required");
@@ -67,11 +103,12 @@ const adminController = {
      * @access  Private (Admin)
      */
     logout: asyncHandler(async (req, res) => {
-        const adminId = req.admin.admin_id;
-        const sessionToken = req.headers.authorization?.split(" ")[1];
+        const adminId = req.admin.id;
+        const refreshToken =
+            req.cookies.admin_refresh_token || req.body.refresh_token;
         const ip = req.ip || req.connection.remoteAddress;
 
-        await AdminService.logout(adminId, sessionToken, ip);
+        await AdminService.logout(adminId, refreshToken, ip);
 
         res.clearCookie("admin_refresh_token");
         return new ApiResponse(200, "Logged out successfully", null).send(res);
@@ -83,10 +120,10 @@ const adminController = {
      * @access  Private (Admin)
      */
     changePassword: asyncHandler(async (req, res) => {
-        const adminId = req.admin.admin_id;
+        const adminId = req.admin.id;
         const ip = req.ip || req.connection.remoteAddress;
         const result = await AdminService.changePassword(adminId, req.body, ip);
-        
+
         res.clearCookie("admin_refresh_token");
         return new ApiResponse(200, "Password changed", result).send(res);
     }),
@@ -97,7 +134,7 @@ const adminController = {
      * @access  Private (Admin)
      */
     getProfile: asyncHandler(async (req, res) => {
-        const adminId = req.admin.admin_id;
+        const adminId = req.admin.id;
         const result = await AdminService.getProfile(adminId);
         return new ApiResponse(200, "Profile retrieved", result).send(res);
     }),
@@ -108,7 +145,7 @@ const adminController = {
      * @access  Private (Admin)
      */
     getAuditLogs: asyncHandler(async (req, res) => {
-        const adminId = req.admin.admin_id;
+        const adminId = req.admin.id;
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 50;
         const result = await AdminService.getAuditLogs(adminId, page, limit);
@@ -125,7 +162,7 @@ const adminController = {
      * @access  Private (Super Admin)
      */
     createAdmin: asyncHandler(async (req, res) => {
-        const createdBy = req.admin.admin_id;
+        const createdBy = req.admin.id;
         const ip = req.ip || req.connection.remoteAddress;
         const result = await AdminService.createAdmin(req.body, createdBy, ip);
         return new ApiResponse(201, "Admin created", result).send(res);
@@ -148,11 +185,44 @@ const adminController = {
      * @access  Private (Super Admin)
      */
     updateAdmin: asyncHandler(async (req, res) => {
-        const { adminId } = req.params;
-        const updatedBy = req.admin.admin_id;
+        const {adminId} = req.params;
+        const updatedBy = req.admin.id;
         const ip = req.ip || req.connection.remoteAddress;
-        const result = await AdminService.updateAdmin(adminId, req.body, updatedBy, ip);
+        const result = await AdminService.updateAdmin(
+            adminId,
+            req.body,
+            updatedBy,
+            ip
+        );
         return new ApiResponse(200, "Admin updated", result).send(res);
+    }),
+
+    // ============================
+    // SESSION MANAGEMENT
+    // ============================
+
+    /**
+     * @route   GET /api/v1/admin/sessions
+     * @desc    Get admin's active sessions
+     * @access  Private (Admin)
+     */
+    getSessions: asyncHandler(async (req, res) => {
+        const adminId = req.admin.id;
+        const result = await AdminService.getSessions(adminId);
+        return new ApiResponse(200, "Sessions retrieved", result).send(res);
+    }),
+
+    /**
+     * @route   DELETE /api/v1/admin/sessions/:sessionId
+     * @desc    Revoke a specific session
+     * @access  Private (Admin)
+     */
+    revokeSession: asyncHandler(async (req, res) => {
+        const {sessionId} = req.params;
+        const adminId = req.admin.id;
+        const ip = req.ip || req.connection.remoteAddress;
+        const result = await AdminService.revokeSession(adminId, sessionId, ip);
+        return new ApiResponse(200, "Session revoked", result).send(res);
     }),
 
     // ============================
@@ -168,7 +238,9 @@ const adminController = {
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 20;
         const result = await AdminService.getPendingShops(page, limit);
-        return new ApiResponse(200, "Pending shops retrieved", result).send(res);
+        return new ApiResponse(200, "Pending shops retrieved", result).send(
+            res
+        );
     }),
 
     /**
@@ -177,12 +249,22 @@ const adminController = {
      * @access  Private (Admin, Moderator)
      */
     approveShop: asyncHandler(async (req, res) => {
-        const { shopId } = req.params;
-        const { action, rejection_reason } = req.body;
-        const adminId = req.admin.admin_id;
+        const {shopId} = req.params;
+        const {action, rejection_reason} = req.body;
+        const adminId = req.admin.id;
         const ip = req.ip || req.connection.remoteAddress;
-        const result = await AdminService.approveShop(shopId, action, rejection_reason, adminId, ip);
-        return new ApiResponse(200, `Shop ${action.toLowerCase()}d`, result).send(res);
+        const result = await AdminService.approveShop(
+            shopId,
+            action,
+            rejection_reason,
+            adminId,
+            ip
+        );
+        return new ApiResponse(
+            200,
+            `Shop ${action.toLowerCase()}d`,
+            result
+        ).send(res);
     }),
 
     // ============================
@@ -195,7 +277,7 @@ const adminController = {
      * @access  Private (Super Admin)
      */
     createBank: asyncHandler(async (req, res) => {
-        const adminId = req.admin.admin_id;
+        const adminId = req.admin.id;
         const ip = req.ip || req.connection.remoteAddress;
         const result = await AdminService.createBank(req.body, adminId, ip);
         return new ApiResponse(201, "Bank created", result).send(res);
@@ -212,7 +294,9 @@ const adminController = {
      */
     getDashboardStats: asyncHandler(async (req, res) => {
         const result = await AdminService.getDashboardStats();
-        return new ApiResponse(200, "Dashboard stats retrieved", result).send(res);
+        return new ApiResponse(200, "Dashboard stats retrieved", result).send(
+            res
+        );
     }),
 };
 

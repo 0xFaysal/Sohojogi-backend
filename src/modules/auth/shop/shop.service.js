@@ -474,7 +474,7 @@ class ShopService {
         // Find shop by email or phone
         const shop = await db.oneOrNone(
             `SELECT id, shop_name, shop_email as business_email, shop_phone as business_phone, password_hash,
-                    status, email_verified as is_email_verified, failed_login_attempts, locked_until
+                    status, email_verified as is_email_verified, failed_login_attempts, lockout_until
              FROM shops 
              WHERE (shop_email = $1 OR shop_phone = $1)`,
             [identifier.toLowerCase()]
@@ -485,9 +485,9 @@ class ShopService {
         }
 
         // Check if account is locked
-        if (shop.locked_until && new Date(shop.locked_until) > new Date()) {
+        if (shop.lockout_until && new Date(shop.lockout_until) > new Date()) {
             const remainingMinutes = Math.ceil(
-                (new Date(shop.locked_until) - new Date()) / 60000
+                (new Date(shop.lockout_until) - new Date()) / 60000
             );
             throw ApiError.forbidden(
                 `Account is locked. Try again in ${remainingMinutes} minutes.`
@@ -504,10 +504,10 @@ class ShopService {
             await db.none(
                 `UPDATE shops 
                  SET failed_login_attempts = failed_login_attempts + 1,
-                     locked_until = CASE 
+                     lockout_until = CASE 
                          WHEN failed_login_attempts + 1 >= $2 
                          THEN NOW() + INTERVAL '${SHOP_LOCKOUT_MINUTES} minutes'
-                         ELSE locked_until 
+                         ELSE lockout_until 
                      END
                  WHERE id = $1`,
                 [shop.id, SHOP_MAX_FAILED_ATTEMPTS]
@@ -544,7 +544,7 @@ class ShopService {
 
         // Reset failed attempts on successful password
         await db.none(
-            "UPDATE shops SET failed_login_attempts = 0, locked_until = NULL WHERE id = $1",
+            "UPDATE shops SET failed_login_attempts = 0, lockout_until = NULL WHERE id = $1",
             [shop.id]
         );
 
@@ -569,151 +569,176 @@ class ShopService {
     }
 
     /**
-     * Shop Login - Step 2: Verify 2FA and create session
+     * Common Verify OTP (Registration & Login)
+     * Replaces verify2FA and verifyEmail
      */
-    static async verify2FA(verifyData, ip, userAgent) {
-        const {shop_id, otp_code} = verifyData;
+    static async verifyOtp(verifyData, ip, userAgent) {
+        const {identifier, otp, purpose} = verifyData; // identifier can be shop_id
 
-        // Get shop
-        const shop = await db.oneOrNone(
-            `SELECT id, shop_name, shop_email as business_email, status, owner_id
-             FROM shops WHERE id = $1 AND status = 'ACTIVE'`,
-            [shop_id]
-        );
-
-        if (!shop) {
-            throw ApiError.notFound("Shop not found or not active");
+        if (!identifier || !otp || !purpose) {
+            throw ApiError.badRequest("Identifier, OTP, and Purpose are required");
         }
 
         // Verify OTP using shared service
         await OtpService.verifyOtp({
             entityType: "SHOP",
-            entityId: shop_id,
-            otpCode: otp_code,
-            purpose: "LOGIN",
+            entityId: identifier,
+            otpCode: otp,
+            purpose: purpose,
         });
 
-        // Create session
-        const sessionToken = TokenService.generateRandomToken(32);
-        const expiresAt = new Date(
-            Date.now() + SHOP_SESSION_HOURS * 60 * 60 * 1000
-        );
+        // HANDLE LOGIC BASED ON PURPOSE
 
-        await db.none(
-            `INSERT INTO shop_sessions (shop_id, session_token, ip_address, user_agent, expires_at)
-             VALUES ($1, $2, $3, $4, $5)`,
-            [shop_id, this.hashToken(sessionToken), ip, userAgent, expiresAt]
-        );
+        // CASE 1: REGISTRATION -> Update Status -> NO Login
+        if (purpose === 'REGISTRATION') {
+            const shop = await db.oneOrNone(
+                `SELECT id, shop_name, shop_email, status 
+                 FROM shops WHERE id = $1`,
+                [identifier]
+            );
 
-        // Generate tokens
-        const tokenPayload = {
-            shop_id: shop.id,
-            owner_id: shop.owner_id,
-            shop_name: shop.shop_name,
-        };
+            if (!shop) throw ApiError.notFound("Shop not found");
 
-        const accessToken = this.generateAccessToken(tokenPayload);
-        const refreshToken = this.generateRefreshToken(tokenPayload);
+            // Update status to EMAIL_VERIFIED (or PENDING if you prefer just verifying email)
+            // But usually after email verification, it waits for admin.
+            // So we set email_verified = true, and status stays SUBMITTED or moves to PENDING
+            await db.none(
+                `UPDATE shops 
+                 SET email_verified = true, 
+                     status = CASE WHEN status = 'SUBMITTED' THEN 'EMAIL_VERIFIED' ELSE status END
+                 WHERE id = $1`,
+                [identifier]
+            );
 
-        // Update last login
-        await db.none(
-            "UPDATE shops SET last_login = NOW(), login_count = COALESCE(login_count, 0) + 1 WHERE id = $1",
-            [shop_id]
-        );
+            return {
+                verified: true,
+                message: "Email verified successfully. Your shop is now awaiting admin approval.",
+                shop_status: "EMAIL_VERIFIED"
+            };
+        }
 
-        logger.info(`Shop logged in: ${shop_id}`);
+        // CASE 2: LOGIN -> Generate Tokens
+        if (purpose === 'LOGIN') {
+             // Get shop
+            const shop = await db.oneOrNone(
+                `SELECT id, shop_name, shop_email as business_email, status, owner_id
+                FROM shops WHERE id = $1 AND status = 'ACTIVE'`,
+                [identifier]
+            );
 
-        return {
-            message: "Login successful",
-            access_token: accessToken,
-            refresh_token: refreshToken,
-            token_type: "Bearer",
-            expires_in: 1800, // 30 minutes
-            shop: {
+            if (!shop) {
+                throw ApiError.notFound("Shop not found or not active");
+            }
+
+            // Create session
+            const sessionToken = TokenService.generateRandomToken(32);
+            const expiresAt = new Date(
+                Date.now() + SHOP_SESSION_HOURS * 60 * 60 * 1000
+            );
+
+            await db.none(
+                `INSERT INTO shop_sessions (shop_id, session_token, ip_address, user_agent, expires_at)
+                VALUES ($1, $2, $3, $4, $5)`,
+                [shop.id, sessionToken, ip, userAgent, expiresAt]
+            );
+
+            // Generate JWT tokens
+            const accessToken = this.generateAccessToken({
                 id: shop.id,
+                role: "SHOP_OWNER",
                 shop_name: shop.shop_name,
-                business_email: shop.business_email,
-            },
-        };
-    }
+            });
+            const refreshToken = this.generateRefreshToken({
+                id: shop.id,
+                session_token: sessionToken,
+            });
 
-    // ============================
-    // SHOP EMAIL VERIFICATION
-    // ============================
-
-    /**
-     * Verify shop email with OTP
-     */
-    static async verifyEmail(shopId, otpCode) {
-        const shop = await db.oneOrNone(
-            "SELECT id, business_email, is_email_verified FROM shops WHERE id = $1",
-            [shopId]
-        );
-
-        if (!shop) {
-            throw ApiError.notFound("Shop not found");
+            return {
+                verified: true,
+                message: "Login successful",
+                shop: {
+                    id: shop.id,
+                    name: shop.shop_name,
+                    email: shop.business_email,
+                },
+                access_token: accessToken,
+                refresh_token: refreshToken,
+                expires_in: 1800, // 30m
+            };
         }
 
-        if (shop.is_email_verified) {
-            throw ApiError.badRequest("Email already verified");
-        }
-
-        // Verify OTP using shared service
-        // Registration OTPs are stored with 'REGISTRATION' purpose
-        await OtpService.verifyOtp({
-            entityType: "SHOP",
-            entityId: shopId,
-            otpCode: otpCode,
-            purpose: "REGISTRATION",
-        });
-
-        // Update shop status
-        await db.none(
-            "UPDATE shops SET is_email_verified = true, status = 'PENDING' WHERE id = $1",
-            [shopId]
-        );
-
-        logger.info(`Shop email verified: ${shopId}`);
-
-        return {
-            message:
-                "Email verified successfully. Please wait for admin approval.",
-            status: "PENDING_APPROVAL",
-        };
+        throw ApiError.badRequest("Invalid OTP Purpose");
     }
 
     /**
-     * Resend OTP to shop
+     * Resend OTP
      */
-    static async resendOtp(shopId, purpose) {
+    static async resendOtp(shopId, purpose = "LOGIN") {
         const shop = await db.oneOrNone(
-            "SELECT id, shop_name, shop_email as business_email, is_email_verified, status FROM shops WHERE id = $1",
-            [shopId]
+             `SELECT id, shop_name, shop_email as business_email FROM shops WHERE id = $1`,
+             [shopId]
         );
+        
+        if(!shop) throw ApiError.notFound("Shop not found");
 
-        if (!shop) {
-            throw ApiError.notFound("Shop not found");
-        }
-
-        // Validate purpose
-        if (purpose === "REGISTRATION" && shop.is_email_verified) {
-            throw ApiError.badRequest("Email already verified");
-        }
-
-        // Send OTP using shared service
         const sendResult = await OtpService.sendOtp({
             entityType: "SHOP",
-            entityId: shopId,
+            entityId: shop.id,
             sentTo: shop.business_email,
-            purpose: purpose || "REGISTRATION",
+            purpose: purpose,
             channel: "EMAIL",
             name: shop.shop_name,
         });
 
         return {
-            message: "OTP sent successfully",
-            expires_in: sendResult.expires_in,
+            sent: true,
+            message: "OTP resent to email",
+            expires_in: sendResult.expires_in
         };
+    }
+
+    /**
+     * Logout - Invalidate session by refresh token
+     */
+    static async logout(shopId, refreshToken) {
+        if (refreshToken) {
+            // Invalidate all sessions for security (or specific session if tracked)
+            await db.none(
+                "UPDATE shop_sessions SET is_active = FALSE WHERE shop_id = $1",
+                [shopId]
+            );
+        }
+        return { message: "Logged out successfully" };
+    }
+
+    /**
+     * Get all active sessions for a shop
+     */
+    static async getSessions(shopId) {
+        const sessions = await db.manyOrNone(
+            `SELECT id, device_info, ip_address, user_agent, created_at, last_activity
+             FROM shop_sessions
+             WHERE shop_id = $1 AND is_active = TRUE AND expires_at > NOW()
+             ORDER BY last_activity DESC`,
+            [shopId]
+        );
+        return { sessions };
+    }
+
+    /**
+     * Revoke a specific session
+     */
+    static async revokeSession(shopId, sessionId) {
+        const result = await db.result(
+            "DELETE FROM shop_sessions WHERE id = $1 AND shop_id = $2",
+            [sessionId, shopId]
+        );
+
+        if (result.rowCount === 0) {
+            throw ApiError.notFound("Session not found");
+        }
+
+        return { message: "Session revoked successfully" };
     }
 
     // ============================
@@ -725,7 +750,7 @@ class ShopService {
      */
     static async forgotPassword(email) {
         const shop = await db.oneOrNone(
-            "SELECT id, shop_name, business_email, status FROM shops WHERE business_email = $1",
+            "SELECT id, shop_name, shop_email, status FROM shops WHERE shop_email = $1",
             [email.toLowerCase()]
         );
 
@@ -760,14 +785,14 @@ class ShopService {
         const otpCode = await OtpService.createOtp({
             entityType: "SHOP",
             entityId: shop.id,
-            sentTo: shop.business_email,
+            sentTo: shop.shop_email,
             purpose: "PASSWORD_RESET",
             channel: "EMAIL",
         });
 
         // Send reset email with token and OTP
         await emailService.sendPasswordReset(
-            shop.business_email,
+            shop.shop_email,
             resetToken,
             otpCode,
             shop.shop_name
@@ -910,24 +935,6 @@ class ShopService {
     }
 
     // ============================
-    // LOGOUT
-    // ============================
-
-    /**
-     * Logout shop
-     */
-    static async logout(shopId, sessionToken) {
-        await db.none(
-            "DELETE FROM shop_sessions WHERE shop_id = $1 AND session_token = $2",
-            [shopId, this.hashToken(sessionToken)]
-        );
-
-        return {
-            message: "Logged out successfully",
-        };
-    }
-
-    // ============================
     // SHOP PROFILE
     // ============================
 
@@ -936,12 +943,13 @@ class ShopService {
      */
     static async getProfile(shopId) {
         const shop = await db.oneOrNone(
-            `SELECT s.id, s.shop_name, s.business_email, s.business_phone,
-                    s.description, s.status, s.is_email_verified,
-                    s.credit_score, s.total_due_given, s.total_due_received,
-                    s.total_customers, s.created_at, s.last_login,
-                    st.name as shop_type,
-                    u.first_name as owner_first_name, u.last_name as owner_last_name
+            `SELECT s.id, s.shop_code, s.shop_name, 
+                    s.shop_email AS business_email, s.shop_phone AS business_phone,
+                    s.status, s.email_verified as is_email_verified,
+                    s.tin_number, s.trade_license_no,
+                    s.created_at, s.last_login, s.approved_at,
+                    st.type_name AS shop_type,
+                    u.first_name AS owner_first_name, u.last_name AS owner_last_name
              FROM shops s
              JOIN shop_types st ON st.id = s.shop_type_id
              JOIN users u ON u.id = s.owner_id
@@ -956,23 +964,20 @@ class ShopService {
         return {
             shop: {
                 id: shop.id,
+                shop_code: shop.shop_code,
                 shop_name: shop.shop_name,
                 shop_type: shop.shop_type,
                 business_email: shop.business_email,
                 business_phone: shop.business_phone,
-                description: shop.description,
                 status: shop.status,
                 is_email_verified: shop.is_email_verified,
-                credit_score: shop.credit_score,
-                stats: {
-                    total_due_given: shop.total_due_given,
-                    total_due_received: shop.total_due_received,
-                    total_customers: shop.total_customers,
-                },
+                tin_number: shop.tin_number,
+                trade_license_no: shop.trade_license_no,
                 owner: {
                     name: `${shop.owner_first_name} ${shop.owner_last_name}`,
                 },
                 created_at: shop.created_at,
+                approved_at: shop.approved_at,
                 last_login: shop.last_login,
             },
         };

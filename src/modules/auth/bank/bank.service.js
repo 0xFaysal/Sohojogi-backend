@@ -66,11 +66,13 @@ class BankService {
         const {identifier, password, device_info} = loginData;
 
         // Find bank by email or phone
+        // Fixed: matching schema column names (bank_email, bank_phone)
+        // Selecting 'bank_email as business_email' to maintain code compatibility
         const bank = await db.oneOrNone(
-            `SELECT id, bank_name, business_email, business_phone, password_hash,
-                    status, failed_login_attempts, locked_until
+            `SELECT id, bank_name, bank_email as business_email, bank_phone as business_phone, password_hash,
+                    status, failed_login_attempts, lockout_until
              FROM banks 
-             WHERE (business_email = $1 OR business_phone = $1)`,
+             WHERE (bank_email = $1 OR bank_phone = $1)`,
             [identifier.toLowerCase()]
         );
 
@@ -79,9 +81,9 @@ class BankService {
         }
 
         // Check if account is locked
-        if (bank.locked_until && new Date(bank.locked_until) > new Date()) {
+        if (bank.lockout_until && new Date(bank.lockout_until) > new Date()) {
             const remainingMinutes = Math.ceil(
-                (new Date(bank.locked_until) - new Date()) / 60000
+                (new Date(bank.lockout_until) - new Date()) / 60000
             );
             throw ApiError.forbidden(
                 `Account is locked. Try again in ${remainingMinutes} minutes.`
@@ -98,10 +100,10 @@ class BankService {
             await db.none(
                 `UPDATE banks 
                  SET failed_login_attempts = failed_login_attempts + 1,
-                     locked_until = CASE 
+                     lockout_until = CASE 
                          WHEN failed_login_attempts + 1 >= $2 
                          THEN NOW() + INTERVAL '${BANK_LOCKOUT_MINUTES} minutes'
-                         ELSE locked_until 
+                         ELSE lockout_until 
                      END
                  WHERE id = $1`,
                 [bank.id, BANK_MAX_FAILED_ATTEMPTS]
@@ -122,7 +124,7 @@ class BankService {
 
         // Reset failed attempts on successful password
         await db.none(
-            "UPDATE banks SET failed_login_attempts = 0, locked_until = NULL WHERE id = $1",
+            "UPDATE banks SET failed_login_attempts = 0, lockout_until = NULL WHERE id = $1",
             [bank.id]
         );
 
@@ -147,14 +149,15 @@ class BankService {
     }
 
     /**
-     * Bank Login - Step 2: Verify 2FA and create session
+     * Bank Login - Step 2: Verify OTP
+     * Renamed verify2FA to verifyOtp
      */
-    static async verify2FA(verifyData, ip, userAgent) {
-        const {bank_id, otp_code} = verifyData;
+    static async verifyOtp(verifyData, ip, userAgent) {
+        const {identifier, otp, purpose} = verifyData; // using identifier instead of bank_id
+        const bank_id = identifier || verifyData.bank_id;
 
-        // Get bank
         const bank = await db.oneOrNone(
-            `SELECT id, bank_name, business_email, status
+            `SELECT id, bank_name, bank_email as business_email, status
              FROM banks WHERE id = $1 AND status = 'ACTIVE'`,
             [bank_id]
         );
@@ -167,20 +170,21 @@ class BankService {
         await OtpService.verifyOtp({
             entityType: "BANK",
             entityId: bank_id,
-            otpCode: otp_code,
-            purpose: "LOGIN_2FA",
+            otpCode: otp,
+            purpose: purpose || "LOGIN_2FA",
         });
 
         // Create session
         const sessionToken = TokenService.generateRandomToken(32);
+        const hashedSessionToken = this.hashToken(sessionToken);
         const expiresAt = new Date(
             Date.now() + BANK_SESSION_HOURS * 60 * 60 * 1000
         );
 
         await db.none(
-            `INSERT INTO bank_sessions (bank_id, session_token, ip_address, user_agent, expires_at)
+            `INSERT INTO bank_sessions (id, bank_id, ip_address, user_agent, expires_at)
              VALUES ($1, $2, $3, $4, $5)`,
-            [bank_id, this.hashToken(sessionToken), ip, userAgent, expiresAt]
+            [hashedSessionToken, bank_id, ip, userAgent, expiresAt]
         );
 
         // Generate tokens
@@ -204,6 +208,7 @@ class BankService {
         logger.info(`Bank logged in: ${bank_id}`);
 
         return {
+            verified: true,
             message: "Login successful",
             access_token: accessToken,
             refresh_token: refreshToken,
@@ -222,13 +227,13 @@ class BankService {
     // ============================
 
     /**
-     * Log security events for audit trail
+     * Updated to use audit_trails table as bank_audit_logs does not exist in schema
      */
     static async logSecurityEvent(bankId, eventType, ip, details = null) {
         try {
             await db.none(
-                `INSERT INTO bank_audit_logs (bank_id, event_type, ip_address, details)
-                 VALUES ($1, $2, $3, $4)`,
+                `INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, ip_address, reason, created_at)
+                 VALUES ('BANK', $1, $2, 'BANK', $1, $3, $4, NOW())`,
                 [
                     bankId,
                     eventType,
@@ -251,7 +256,7 @@ class BankService {
      */
     static async forgotPassword(email) {
         const bank = await db.oneOrNone(
-            "SELECT id, bank_name, business_email, status FROM banks WHERE business_email = $1",
+            "SELECT id, bank_name, bank_email, status FROM banks WHERE bank_email = $1",
             [email.toLowerCase()]
         );
 
@@ -287,14 +292,14 @@ class BankService {
         const otpCode = await OtpService.createOtp({
             entityType: "BANK",
             entityId: bank.id,
-            sentTo: bank.business_email,
+            sentTo: bank.bank_email,
             purpose: "PASSWORD_RESET",
             channel: "EMAIL",
         });
 
         // Send reset email with token and OTP
         await emailService.sendPasswordReset(
-            bank.business_email,
+            bank.bank_email,
             resetToken,
             otpCode,
             bank.bank_name
@@ -442,10 +447,11 @@ class BankService {
     // LOGOUT
     // ============================
 
-    static async logout(bankId, sessionToken, ip) {
+    static async logout(bankId, refreshToken, ip) {
+        // Invalidate all sessions for this bank
         await db.none(
-            "DELETE FROM bank_sessions WHERE bank_id = $1 AND session_token = $2",
-            [bankId, this.hashToken(sessionToken)]
+            "UPDATE bank_sessions SET is_active = FALSE WHERE bank_id = $1",
+            [bankId]
         );
 
         await this.logSecurityEvent(bankId, "LOGOUT", ip);
@@ -461,7 +467,7 @@ class BankService {
 
     static async getProfile(bankId) {
         const bank = await db.oneOrNone(
-            `SELECT id, bank_name, bank_code, business_email, business_phone,
+            `SELECT id, bank_name, bank_code, bank_email, bank_phone,
                     website, description, status, logo_url,
                     min_loan_amount, max_loan_amount, interest_rate,
                     processing_fee, late_payment_fee, min_credit_score,
@@ -480,8 +486,8 @@ class BankService {
                 id: bank.id,
                 bank_name: bank.bank_name,
                 bank_code: bank.bank_code,
-                business_email: bank.business_email,
-                business_phone: bank.business_phone,
+                bank_email: bank.bank_email,
+                bank_phone: bank.bank_phone,
                 website: bank.website,
                 description: bank.description,
                 status: bank.status,
@@ -555,10 +561,11 @@ class BankService {
     /**
      * Terminate all sessions except current
      */
-    static async terminateAllSessions(bankId, currentSessionToken, ip) {
+    static async terminateAllSessions(bankId, refreshToken, ip) {
+        // Invalidate all sessions
         await db.none(
-            "DELETE FROM bank_sessions WHERE bank_id = $1 AND session_token != $2",
-            [bankId, this.hashToken(currentSessionToken)]
+            "UPDATE bank_sessions SET is_active = FALSE WHERE bank_id = $1",
+            [bankId]
         );
 
         await this.logSecurityEvent(bankId, "ALL_SESSIONS_TERMINATED", ip);
@@ -574,7 +581,7 @@ class BankService {
 
     static async resendOtp(bankId, purpose) {
         const bank = await db.oneOrNone(
-            "SELECT id, bank_name, business_email, status FROM banks WHERE id = $1",
+            "SELECT id, bank_name, bank_email as business_email, status FROM banks WHERE id = $1",
             [bankId]
         );
 

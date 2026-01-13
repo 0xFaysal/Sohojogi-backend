@@ -42,12 +42,11 @@ class OtpService {
         const otpType = this.purposeToOtpType(purpose);
         
         // 1. Invalidate previous OTPs for this purpose
-        // using otp_type to identify previous similar OTPs
         await dbConn.none(
             `UPDATE otp_verifications 
              SET is_used = TRUE 
-             WHERE entity_type = $1 AND entity_id = $2 AND otp_type = $3 AND is_used = FALSE`,
-            [entityType, entityId, otpType]
+             WHERE entity_type = $1 AND entity_id = $2 AND purpose = $3 AND is_used = FALSE`,
+            [entityType, entityId, purpose]
         );
 
         // 2. Generate new OTP
@@ -57,15 +56,16 @@ class OtpService {
         let finalExpiry = expiryMinutes;
         if (!finalExpiry) {
             finalExpiry = parseInt(process.env.OTP_EXPIRY_MINUTES) || 10;
-            if (otpType === 'LOGIN_2FA') finalExpiry = 5; 
+            if (purpose === 'LOGIN' || purpose === 'LOGIN_2FA') finalExpiry = 5; 
         }
 
         // 3. Insert new OTP
+        // Fixed: Added purpose column insert and fixed parameter count
         await dbConn.none(
             `INSERT INTO otp_verifications (
-                entity_type, entity_id, otp_code, otp_type, sent_to, expires_at
-            ) VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '${finalExpiry} minutes')`,
-            [entityType, entityId, otpCode, otpType, sentTo]
+                entity_type, entity_id, otp_code, otp_type, sent_to, expires_at, purpose, channel
+            ) VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '${finalExpiry} minutes', $6, $7)`,
+            [entityType, entityId, otpCode, otpType, sentTo, purpose, channel || 'EMAIL']
         );
 
         return otpCode;
@@ -132,18 +132,18 @@ class OtpService {
         const otpType = this.purposeToOtpType(purpose);
 
         // Find valid OTP
-        // Using otp_id if that is the PK, usually id is safer guess if uncertain, but relying on schema.md
+        // Fixed: SELECT id instead of otp_id
         const otpRecord = await db.oneOrNone(
-            `SELECT otp_id, otp_code, attempts, expires_at, otp_type,
+            `SELECT id, otp_code, attempts, expires_at, otp_type,
                     (expires_at < NOW()) as is_expired
              FROM otp_verifications
              WHERE entity_type = $1 
                AND entity_id = $2 
-               AND otp_type = $3
+               AND (purpose = $3 OR otp_type = $4) -- Flexible check
                AND is_used = FALSE
              ORDER BY created_at DESC
              LIMIT 1`,
-            [entityType, entityId, otpType]
+            [entityType, entityId, purpose, otpType]
         );
 
         if (!otpRecord) {

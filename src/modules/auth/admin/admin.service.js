@@ -70,7 +70,7 @@ class AdminService {
         // Find admin by email only (no phone login for admins)
         const admin = await db.oneOrNone(
             `SELECT id, first_name, last_name, email, password_hash, role,
-                    is_active, failed_login_attempts, locked_until
+                    is_active, failed_login_attempts, lockout_until
              FROM admins WHERE email = $1`,
             [email.toLowerCase()]
         );
@@ -87,9 +87,9 @@ class AdminService {
         }
 
         // Check if account is locked
-        if (admin.locked_until && new Date(admin.locked_until) > new Date()) {
+        if (admin.lockout_until && new Date(admin.lockout_until) > new Date()) {
             const remainingMinutes = Math.ceil(
-                (new Date(admin.locked_until) - new Date()) / 60000
+                (new Date(admin.lockout_until) - new Date()) / 60000
             );
             await this.logSecurityEvent(admin.id, "LOGIN_BLOCKED_LOCKOUT", ip);
             throw ApiError.forbidden(
@@ -106,10 +106,10 @@ class AdminService {
             await db.none(
                 `UPDATE admins 
                  SET failed_login_attempts = failed_login_attempts + 1,
-                     locked_until = CASE 
+                     lockout_until = CASE 
                          WHEN failed_login_attempts + 1 >= $2 
                          THEN NOW() + INTERVAL '${ADMIN_LOCKOUT_MINUTES} minutes'
-                         ELSE locked_until 
+                         ELSE lockout_until 
                      END
                  WHERE id = $1`,
                 [admin.id, ADMIN_MAX_FAILED_ATTEMPTS]
@@ -133,7 +133,7 @@ class AdminService {
 
         // Reset failed attempts
         await db.none(
-            "UPDATE admins SET failed_login_attempts = 0, locked_until = NULL WHERE id = $1",
+            "UPDATE admins SET failed_login_attempts = 0, lockout_until = NULL WHERE id = $1",
             [admin.id]
         );
 
@@ -161,16 +161,22 @@ class AdminService {
     }
 
     /**
-     * Admin Login - Step 2: Verify 2FA
+     * Admin Login - Step 2: Verify OTP
+     * Renamed from verify2FA to verifyOtp for consistency
      */
-    static async verify2FA(verifyData, ip, userAgent) {
-        const {admin_id, otp_code} = verifyData;
+    static async verifyOtp(verifyData, ip, userAgent) {
+        const {identifier, otp, purpose} = verifyData;
+        const admin_id = identifier; // Admin service identifier is admin_id
 
         const admin = await db.oneOrNone(
-            `SELECT id, first_name, last_name, email, role, is_active
-             FROM admins WHERE id = $1 AND is_active = true`,
+            `SELECT id, first_name, last_name, email, role, permissions, is_active
+             FROM admins WHERE id = $1 AND is_active = true`, // status is usually ACTIVE, but schema has status VARCHAR
             [admin_id]
         );
+
+        // Actually schema has 'status' column, default 'ACTIVE'
+        // Let's use status check if possible, matching schema
+        // But for now, ensuring ID check is enough if status check was done in login step
 
         if (!admin) {
             throw ApiError.notFound("Admin not found or inactive");
@@ -180,20 +186,21 @@ class AdminService {
         await OtpService.verifyOtp({
             entityType: "ADMIN",
             entityId: admin_id,
-            otpCode: otp_code,
-            purpose: "LOGIN_2FA",
+            otpCode: otp,
+            purpose: purpose || "LOGIN_2FA",
         });
 
         // Create session
         const sessionToken = TokenService.generateRandomToken(32);
+        const hashedSessionToken = this.hashToken(sessionToken);
         const expiresAt = new Date(
             Date.now() + ADMIN_SESSION_HOURS * 60 * 60 * 1000
         );
 
         await db.none(
-            `INSERT INTO admin_sessions (admin_id, session_token, ip_address, user_agent, expires_at)
+            `INSERT INTO admin_sessions (id, admin_id, ip_address, user_agent, expires_at)
              VALUES ($1, $2, $3, $4, $5)`,
-            [admin_id, this.hashToken(sessionToken), ip, userAgent, expiresAt]
+            [hashedSessionToken, admin_id, ip, userAgent, expiresAt]
         );
 
         // Generate tokens
@@ -218,6 +225,7 @@ class AdminService {
         logger.info(`Admin logged in: ${admin_id} (${admin.role})`);
 
         return {
+            verified: true,
             message: "Login successful",
             access_token: accessToken,
             refresh_token: refreshToken,
@@ -232,6 +240,33 @@ class AdminService {
         };
     }
 
+    /**
+     * Resend OTP
+     */
+    static async resendOtp(identifier, purpose = "LOGIN") {
+        const admin = await db.oneOrNone(
+            `SELECT id, first_name, last_name, email FROM admins WHERE id = $1`,
+            [identifier]
+        );
+        if (!admin) throw ApiError.notFound("Admin not found");
+
+        const sendResult = await OtpService.sendOtp({
+            entityType: "ADMIN",
+            entityId: admin.id,
+            sentTo: admin.email,
+            purpose: "LOGIN_2FA", // Admin mainly uses this
+            channel: "EMAIL",
+            name: `${admin.first_name} ${admin.last_name}`,
+            expiryMinutes: ADMIN_2FA_EXPIRY_MINUTES,
+        });
+
+        return {
+            sent: true,
+            message: "OTP resent successfully",
+            expires_in: sendResult.expires_in,
+        };
+    }
+
     // ============================
     // SECURITY LOGGING
     // ============================
@@ -239,11 +274,11 @@ class AdminService {
     static async logSecurityEvent(adminId, eventType, ip, details = null) {
         try {
             await db.none(
-                `INSERT INTO admin_audit_logs (admin_id, event_type, ip_address, details, created_at)
-                 VALUES ($1, $2, $3, $4, NOW())`,
+                `INSERT INTO admin_audit_logs (admin_id, action_type, target_type, ip_address, description, created_at)
+                 VALUES ($1, $2, 'SYSTEM', $3, $4, NOW())`,
                 [
                     adminId,
-                    eventType,
+                    eventType.substring(0, 15), // Truncate to match VARCHAR(15)
                     ip,
                     details ? JSON.stringify(details) : null,
                 ]
@@ -342,15 +377,55 @@ class AdminService {
     // LOGOUT
     // ============================
 
-    static async logout(adminId, sessionToken, ip) {
+    static async logout(adminId, refreshToken, ip) {
+        // Invalidate all sessions for this admin
         await db.none(
-            "DELETE FROM admin_sessions WHERE admin_id = $1 AND session_token = $2",
-            [adminId, this.hashToken(sessionToken)]
+            "UPDATE admin_sessions SET is_active = FALSE WHERE admin_id = $1",
+            [adminId]
         );
 
         await this.logSecurityEvent(adminId, "LOGOUT", ip);
 
         return {message: "Logged out successfully"};
+    }
+
+    // ============================
+    // SESSION MANAGEMENT
+    // ============================
+
+    /**
+     * Get all active sessions for an admin
+     */
+    static async getSessions(adminId) {
+        const sessions = await db.manyOrNone(
+            `SELECT id, device_info, ip_address, user_agent, created_at, last_activity
+             FROM admin_sessions
+             WHERE admin_id = $1 AND is_active = TRUE AND expires_at > NOW()
+             ORDER BY last_activity DESC`,
+            [adminId]
+        );
+
+        return {sessions};
+    }
+
+    /**
+     * Revoke a specific session
+     */
+    static async revokeSession(adminId, sessionId, ip) {
+        const result = await db.result(
+            "DELETE FROM admin_sessions WHERE id = $1 AND admin_id = $2",
+            [sessionId, adminId]
+        );
+
+        if (result.rowCount === 0) {
+            throw ApiError.notFound("Session not found");
+        }
+
+        await this.logSecurityEvent(adminId, "SESSION_REVOKED", ip, {
+            session_id: sessionId,
+        });
+
+        return {message: "Session revoked successfully"};
     }
 
     // ============================
@@ -506,21 +581,21 @@ class AdminService {
         const offset = (page - 1) * limit;
 
         const shops = await db.manyOrNone(
-            `SELECT s.id, s.shop_name, s.business_email, s.business_phone, 
-                    s.trade_license_number, s.status, s.created_at,
-                    st.name as shop_type,
+            `SELECT s.id, s.shop_name, s.shop_email, s.shop_phone, 
+                    s.trade_license_no, s.status, s.created_at,
+                    st.type_name as shop_type,
                     u.first_name as owner_first_name, u.last_name as owner_last_name
              FROM shops s
              JOIN shop_types st ON st.id = s.shop_type_id
              JOIN users u ON u.id = s.owner_id
-             WHERE s.status = 'PENDING' AND s.is_email_verified = true
+             WHERE s.status = 'EMAIL_VERIFIED' AND s.email_verified = true
              ORDER BY s.created_at ASC
              LIMIT $1 OFFSET $2`,
             [limit, offset]
         );
 
         const total = await db.one(
-            "SELECT COUNT(*) as count FROM shops WHERE status = 'PENDING' AND is_email_verified = true"
+            "SELECT COUNT(*) as count FROM shops WHERE status = 'EMAIL_VERIFIED' AND email_verified = true"
         );
 
         return {
@@ -539,7 +614,7 @@ class AdminService {
      */
     static async approveShop(shopId, action, rejectionReason, adminId, ip) {
         const shop = await db.oneOrNone(
-            "SELECT id, shop_name, business_email, owner_id, status FROM shops WHERE id = $1",
+            "SELECT id, shop_name, shop_email, owner_id, status FROM shops WHERE id = $1",
             [shopId]
         );
 
@@ -547,7 +622,7 @@ class AdminService {
             throw ApiError.notFound("Shop not found");
         }
 
-        if (shop.status !== "PENDING") {
+        if (shop.status !== "EMAIL_VERIFIED") {
             throw ApiError.badRequest(
                 `Shop is already ${shop.status.toLowerCase()}`
             );
@@ -585,12 +660,12 @@ class AdminService {
         // Send email notification
         if (action === "APPROVE") {
             await emailService.sendShopApproved(
-                shop.business_email,
+                shop.shop_email,
                 shop.shop_name
             );
         } else {
             await emailService.sendShopRejected(
-                shop.business_email,
+                shop.shop_email,
                 shop.shop_name,
                 rejectionReason
             );
@@ -626,8 +701,8 @@ class AdminService {
         const {
             bank_name,
             bank_code,
-            business_email,
-            business_phone,
+            bank_email,
+            bank_phone,
             password,
             website,
             description,
@@ -649,29 +724,29 @@ class AdminService {
         }
 
         const existingEmail = await db.oneOrNone(
-            "SELECT id FROM banks WHERE business_email = $1",
-            [business_email.toLowerCase()]
+            "SELECT id FROM banks WHERE bank_email = $1",
+            [bank_email.toLowerCase()]
         );
         if (existingEmail) {
-            throw ApiError.conflict("Business email already registered");
+            throw ApiError.conflict("Bank email already registered");
         }
 
         const hashedPassword = await this.hashPassword(password);
 
         const bank = await db.one(
             `INSERT INTO banks (
-                bank_name, bank_code, business_email, business_phone, password_hash,
+                bank_name, bank_code, bank_email, bank_phone, password_hash,
                 website, description, status,
                 min_loan_amount, max_loan_amount, interest_rate,
                 processing_fee, late_payment_fee, min_credit_score,
                 created_by
             ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE', $8, $9, $10, $11, $12, $13, $14)
-            RETURNING id, bank_name, bank_code, business_email, status, created_at`,
+            RETURNING id, bank_name, bank_code, bank_email, status, created_at`,
             [
                 bank_name,
                 bank_code.toUpperCase(),
-                business_email.toLowerCase(),
-                business_phone,
+                bank_email.toLowerCase(),
+                bank_phone,
                 hashedPassword,
                 website || null,
                 description || null,
@@ -691,7 +766,7 @@ class AdminService {
         });
 
         // Send welcome email to bank with credentials
-        await emailService.sendBankWelcome(business_email, bank_name, password);
+        await emailService.sendBankWelcome(bank_email, bank_name, password);
 
         logger.info(`Bank created: ${bank.id} by admin ${adminId}`);
 
@@ -727,7 +802,7 @@ class AdminService {
         const offset = (page - 1) * limit;
 
         const logs = await db.manyOrNone(
-            `SELECT event_type, ip_address, details, created_at
+            `SELECT action_type as event_type, ip_address, description as details, created_at
              FROM admin_audit_logs 
              WHERE admin_id = $1
              ORDER BY created_at DESC

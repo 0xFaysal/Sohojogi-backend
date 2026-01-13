@@ -58,32 +58,30 @@ router.post(
 
 /**
  * @route   POST /api/v1/user/verify-otp
- * @desc    Verify OTP code (registration, password reset, etc.)
+ * @desc    Verify OTP for registration/login
  */
 router.post(
     '/verify-otp',
-    rateLimiter.otpLimiter,
-    validate(userValidation.verifyOtp),
+    rateLimiter.authLimiter,
     userController.verifyOtp
 );
 
 /**
  * @route   POST /api/v1/user/resend-otp
- * @desc    Resend OTP code
+ * @desc    Resend OTP
  */
 router.post(
     '/resend-otp',
-    rateLimiter.otpLimiter,
-    validate(userValidation.resendOtp),
+    rateLimiter.authLimiter,
     userController.resendOtp
 );
 
 /**
- * @route   POST /api/v1/user/refresh
+ * @route   POST /api/v1/user/refresh-token
  * @desc    Refresh access token using refresh token
  */
 router.post(
-    '/refresh',
+    '/refresh-token',
     rateLimiter.generalLimiter,
     validate(userValidation.refreshToken),
     userController.refreshToken

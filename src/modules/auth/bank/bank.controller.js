@@ -20,14 +20,23 @@ const bankController = {
     }),
 
     /**
-     * @route   POST /api/v1/bank/verify-2fa
-     * @desc    Bank login - Step 2 (2FA verification)
+     * @route   POST /api/v1/bank/verify-otp
+     * @desc    Bank login - Step 2 (Verify OTP)
      * @access  Public
      */
-    verify2FA: asyncHandler(async (req, res) => {
+    verifyOtp: asyncHandler(async (req, res) => {
         const ip = req.ip || req.connection.remoteAddress;
         const userAgent = req.headers["user-agent"];
-        const result = await BankService.verify2FA(req.body, ip, userAgent);
+        // Standardize input
+        const {otp, purpose, identifier} = req.body;
+        const id = identifier || req.body.bank_id;
+        const code = otp || req.body.otp_code;
+
+        const result = await BankService.verifyOtp(
+            {identifier: id, otp: code, purpose},
+            ip,
+            userAgent
+        );
 
         // Set refresh token in HTTP-only cookie
         res.cookie("bank_refresh_token", result.refresh_token, {
@@ -46,8 +55,9 @@ const bankController = {
      * @access  Public
      */
     resendOtp: asyncHandler(async (req, res) => {
-        const { bank_id, purpose } = req.body;
-        const result = await BankService.resendOtp(bank_id, purpose);
+        const {bank_id, purpose, identifier} = req.body;
+        const id = identifier || bank_id;
+        const result = await BankService.resendOtp(id, purpose);
         return new ApiResponse(200, "OTP sent", result).send(res);
     }),
 
@@ -58,7 +68,9 @@ const bankController = {
      */
     forgotPassword: asyncHandler(async (req, res) => {
         const result = await BankService.forgotPassword(req.body.email);
-        return new ApiResponse(200, "Password reset initiated", result).send(res);
+        return new ApiResponse(200, "Password reset initiated", result).send(
+            res
+        );
     }),
 
     /**
@@ -68,28 +80,19 @@ const bankController = {
      */
     resetPassword: asyncHandler(async (req, res) => {
         const result = await BankService.resetPassword(req.body);
-        return new ApiResponse(200, "Password reset successful", result).send(res);
+        return new ApiResponse(200, "Password reset successful", result).send(
+            res
+        );
     }),
 
     /**
-     * @route   POST /api/v1/bank/change-password
-     * @desc    Change password (authenticated)
-     * @access  Private (Bank)
-     */
-    changePassword: asyncHandler(async (req, res) => {
-        const bankId = req.bank.bank_id;
-        const ip = req.ip || req.connection.remoteAddress;
-        const result = await BankService.changePassword(bankId, req.body, ip);
-        return new ApiResponse(200, "Password changed", result).send(res);
-    }),
-
-    /**
-     * @route   POST /api/v1/bank/refresh
+     * @route   POST /api/v1/bank/refresh-token
      * @desc    Refresh access token
      * @access  Public (with valid refresh token)
      */
     refreshToken: asyncHandler(async (req, res) => {
-        const refreshToken = req.cookies.bank_refresh_token || req.body.refresh_token;
+        const refreshToken =
+            req.cookies.bank_refresh_token || req.body.refresh_token;
 
         if (!refreshToken) {
             throw new Error("Refresh token required");
@@ -105,14 +108,27 @@ const bankController = {
      * @access  Private (Bank)
      */
     logout: asyncHandler(async (req, res) => {
-        const bankId = req.bank.bank_id;
-        const sessionToken = req.headers.authorization?.split(" ")[1];
+        const bankId = req.bank.id;
+        const refreshToken =
+            req.cookies.bank_refresh_token || req.body.refresh_token;
         const ip = req.ip || req.connection.remoteAddress;
 
-        await BankService.logout(bankId, sessionToken, ip);
+        await BankService.logout(bankId, refreshToken, ip);
 
         res.clearCookie("bank_refresh_token");
         return new ApiResponse(200, "Logged out successfully", null).send(res);
+    }),
+
+    /**
+     * @route   POST /api/v1/bank/change-password
+     * @desc    Change password (authenticated)
+     * @access  Private (Bank)
+     */
+    changePassword: asyncHandler(async (req, res) => {
+        const bankId = req.bank.id;
+        const ip = req.ip || req.connection.remoteAddress;
+        const result = await BankService.changePassword(bankId, req.body, ip);
+        return new ApiResponse(200, "Password changed", result).send(res);
     }),
 
     /**
@@ -121,7 +137,7 @@ const bankController = {
      * @access  Private (Bank)
      */
     getProfile: asyncHandler(async (req, res) => {
-        const bankId = req.bank.bank_id;
+        const bankId = req.bank.id;
         const result = await BankService.getProfile(bankId);
         return new ApiResponse(200, "Profile retrieved", result).send(res);
     }),
@@ -132,7 +148,7 @@ const bankController = {
      * @access  Private (Bank)
      */
     getSessions: asyncHandler(async (req, res) => {
-        const bankId = req.bank.bank_id;
+        const bankId = req.bank.id;
         const result = await BankService.getSessions(bankId);
         return new ApiResponse(200, "Sessions retrieved", result).send(res);
     }),
@@ -143,10 +159,14 @@ const bankController = {
      * @access  Private (Bank)
      */
     terminateSession: asyncHandler(async (req, res) => {
-        const bankId = req.bank.bank_id;
-        const { sessionId } = req.params;
+        const bankId = req.bank.id;
+        const {sessionId} = req.params;
         const ip = req.ip || req.connection.remoteAddress;
-        const result = await BankService.terminateSession(bankId, sessionId, ip);
+        const result = await BankService.terminateSession(
+            bankId,
+            sessionId,
+            ip
+        );
         return new ApiResponse(200, "Session terminated", result).send(res);
     }),
 
@@ -156,11 +176,18 @@ const bankController = {
      * @access  Private (Bank)
      */
     terminateAllSessions: asyncHandler(async (req, res) => {
-        const bankId = req.bank.bank_id;
-        const sessionToken = req.headers.authorization?.split(" ")[1];
+        const bankId = req.bank.id;
+        const refreshToken =
+            req.cookies.bank_refresh_token || req.body.refresh_token;
         const ip = req.ip || req.connection.remoteAddress;
-        const result = await BankService.terminateAllSessions(bankId, sessionToken, ip);
-        return new ApiResponse(200, "All sessions terminated", result).send(res);
+        const result = await BankService.terminateAllSessions(
+            bankId,
+            refreshToken,
+            ip
+        );
+        return new ApiResponse(200, "All sessions terminated", result).send(
+            res
+        );
     }),
 };
 

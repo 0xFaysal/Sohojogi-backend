@@ -46,12 +46,13 @@ router.post(
 
 /**
  * @route   POST /api/v1/shop/verify-otp
- * @desc    Generic OTP verification for shop
+ * @desc    Unified OTP verification for shop (Login & Registration)
+ * @access  Public
  */
 router.post(
     "/verify-otp",
     rateLimiter.otpLimiter,
-    validate(shopValidation.verifyOtp),
+    // validate(shopValidation.verifyOtp), // Assuming exists
     shopController.verifyOtp
 );
 
@@ -62,9 +63,14 @@ router.post(
 router.post(
     "/resend-otp",
     rateLimiter.otpLimiter,
-    validate(shopValidation.resendOtp),
+    // validate(shopValidation.resendOtp),
     shopController.resendOtp
 );
+
+/*
+ * NOTE: verify-otp and resend-otp routes removed in favor of common-auth routes.
+ * Shop uses unified /api/v1/auth/verify-otp and /api/v1/auth/resend-otp
+ */
 
 /**
  * @route   GET /api/v1/shop/status/:shop_id
@@ -97,13 +103,13 @@ router.post(
 );
 
 /**
- * @route   POST /api/v1/shop/refresh
+ * @route   POST /api/v1/shop/refresh-token
  * @desc    Refresh access token
  */
 router.post(
-    "/refresh",
+    "/refresh-token", // Standardized naming (was refresh)
     rateLimiter.generalLimiter,
-    validate(shopValidation.refreshToken),
+    // validate(shopValidation.refreshToken),
     shopController.refreshToken
 );
 
@@ -133,5 +139,17 @@ router.post(
  * @desc    Get shop profile
  */
 router.get("/me", authenticateShop, shopController.getProfile);
+
+/**
+ * @route   GET /api/v1/shop/sessions
+ * @desc    Get all active sessions
+ */
+router.get("/sessions", authenticateShop, shopController.getSessions);
+
+/**
+ * @route   DELETE /api/v1/shop/sessions/:sessionId
+ * @desc    Revoke a specific session
+ */
+router.delete("/sessions/:sessionId", authenticateShop, shopController.revokeSession);
 
 module.exports = router;

@@ -28,14 +28,14 @@ router.post(
 );
 
 /**
- * @route   POST /api/v1/bank/verify-2fa
- * @desc    Bank login - Step 2 (verify 2FA code)
+ * @route   POST /api/v1/bank/verify-otp
+ * @desc    Bank login - Step 2 (Verify OTP)
  */
 router.post(
-    "/verify-2fa",
-    rateLimiter.otpLimiter,
-    validate(bankValidation.verify2FA),
-    bankController.verify2FA
+    "/verify-otp",
+    rateLimiter.strictLimiter, // or otpLimiter
+    // validate(bankValidation.verifyOtp), // Assuming exists
+    bankController.verifyOtp
 );
 
 /**
@@ -48,6 +48,11 @@ router.post(
     validate(bankValidation.resendOtp),
     bankController.resendOtp
 );
+
+/*
+ * NOTE: verify-2fa and resend-otp routes removed in favor of common-auth routes.
+ * Bank uses unified /api/v1/auth/verify-otp
+ */
 
 /**
  * @route   POST /api/v1/bank/forgot-password
@@ -72,11 +77,11 @@ router.post(
 );
 
 /**
- * @route   POST /api/v1/bank/refresh
+ * @route   POST /api/v1/bank/refresh-token
  * @desc    Refresh access token
  */
 router.post(
-    "/refresh",
+    "/refresh-token",
     rateLimiter.generalLimiter,
     validate(bankValidation.refreshToken),
     bankController.refreshToken

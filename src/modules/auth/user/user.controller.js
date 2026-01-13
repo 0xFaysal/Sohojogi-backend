@@ -50,15 +50,40 @@ const verifyOtp = asyncHandler(async (req, res) => {
     const userAgent = req.get("User-Agent") || "Unknown";
     const deviceInfo = req.body.device_info || null;
 
-    const result = await UserService.verifyOtp(req.body, {
-        ipAddress,
-        userAgent,
-        deviceInfo,
-    });
+    // Standardize input mapping
+    const {otp, otp_code, identifier, purpose} = req.body;
+    const code = otp || otp_code;
+
+    if (!code || !identifier || !purpose) {
+        throw new Error("Missing required fields: identifier, otp, purpose");
+    }
+
+    const result = await UserService.verifyOtp(
+        {
+            entity_type: "USER",
+            identifier,
+            otp_code: code,
+            purpose,
+        },
+        {
+            ipAddress,
+            userAgent,
+            deviceInfo,
+        }
+    );
 
     const message = result.user
         ? "Account verified successfully"
         : "OTP verified successfully";
+
+    if (result.refresh_token) {
+        res.cookie("refresh_token", result.refresh_token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+            maxAge: 7 * 24 * 60 * 60 * 1000,
+        });
+    }
 
     return new ApiResponse(200, message, result).send(res);
 });
@@ -69,7 +94,8 @@ const verifyOtp = asyncHandler(async (req, res) => {
  * @access  Public
  */
 const resendOtp = asyncHandler(async (req, res) => {
-    const result = await UserService.resendOtp(req.body);
+    const {identifier, purpose} = req.body;
+    const result = await UserService.resendOtp({identifier, purpose});
 
     return new ApiResponse(200, result.message, result).send(res);
 });
@@ -82,19 +108,34 @@ const resendOtp = asyncHandler(async (req, res) => {
 const login = asyncHandler(async (req, res) => {
     const ipAddress = req.ip || req.connection.remoteAddress;
     const userAgent = req.get("User-Agent") || "Unknown";
+    const deviceInfo = req.body.device_info || null;
+
     console.log("Login attempt from IP:", ipAddress, "User-Agent:", userAgent);
     console.log("Login data:", req.body);
-    const result = await UserService.login(req.body, {ipAddress, userAgent});
 
-    // Set refresh token in HTTP-only cookie (optional, for web clients)
-    res.cookie("refresh_token", result.refresh_token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict",
-        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    // Pass deviceInfo to service for immediate login scenarios (no 2FA)
+    const result = await UserService.login(req.body, {
+        ipAddress,
+        userAgent,
+        deviceInfo,
     });
 
-    return new ApiResponse(200, "Login successful", result).send(res);
+    // If login successful immediately (no 2FA or tokens generated)
+    if (result.refresh_token) {
+        // Set refresh token in HTTP-only cookie (optional, for web clients)
+        res.cookie("refresh_token", result.refresh_token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "strict",
+            maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        });
+        return new ApiResponse(200, "Login successful", result).send(res);
+    }
+
+    // If 2FA OTP was sent
+    return new ApiResponse(200, result.message || "2FA code sent", result).send(
+        res
+    );
 });
 
 /**
@@ -221,10 +262,14 @@ const revokeSession = asyncHandler(async (req, res) => {
     const {sessionId} = req.params;
     const {db} = require("../../../config/database");
 
-    await db.none(
+    const result = await db.result(
         "UPDATE user_sessions SET is_active = FALSE WHERE id = $1 AND user_id = $2",
         [sessionId, req.user.id]
     );
+
+    if (result.rowCount === 0) {
+        return new ApiResponse(404, "Session not found", null).send(res);
+    }
 
     return new ApiResponse(200, "Session revoked", null).send(res);
 });

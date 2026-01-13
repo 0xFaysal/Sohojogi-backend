@@ -9,7 +9,23 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
 
 ---
 
-## 1. User Module (`/user`)
+## 1. Auth Consistency - Overview
+
+Every entity (`User`, `Shop`, `Admin`, `Bank`) now follows the same consistent 2-step Login flow and standardized route naming.
+
+1.  **Step 1:** `POST /api/v1/{entity}/login`
+    *   Body: `{ "identifier": "...", "password": "..." }`
+    *   Response: `{ "message": "2FA code sent", "requires_2fa": true }` (No Tokens)
+2.  **Step 2:** `POST /api/v1/{entity}/verify-otp`
+    *   Body: `{ "identifier": "...", "otp": "...", "purpose": "LOGIN" }` (Purpose is optional for some, but recommended)
+    *   Response: `{ "message": "Login successful", "access_token": "...", ... }`
+3.  **Resend:** `POST /api/v1/{entity}/resend-otp`
+
+---
+
+## 2. User Module (`/user`)
+
+#### 1. Register User
 
 ### A. Public Routes
 
@@ -71,11 +87,11 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
       }
     }
     ```
-    *Response includes `access_token`, `refresh_token`, `session_id`. If `PENDING_VERIFICATION`, returns error and sends OTP.*
+
+    *Response: 200 OK. `{ "otp_sent": true, "user_id": "...", "message": "2FA code sent..." }`*
+    *NEXT STEP: Call `/auth/verify-otp` with `role: "USER"`, `purpose: "LOGIN"`, and the received OTP.*
 
 #### 4. Verify OTP
-
-*Used for Registration verification (email), Password Reset, etc.*
 
 - **Method:** `POST`
 - **URL:** `{{base_url}}/user/verify-otp`
@@ -83,13 +99,11 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
 
     ```json
     {
-      "entity_type": "USER",
-      "entity_id": "user-uuid-here",
+      "identifier": "user-uuid-or-email",
       "otp_code": "123456",
       "purpose": "REGISTRATION" 
     }
     ```
-    *Note: `purpose` can be `REGISTRATION` or `PASSWORD_RESET`. For Password Reset, `entity_id` is optional if `identifier` is provided.*
 
 #### 5. Resend OTP
 
@@ -99,14 +113,18 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
 
     ```json
     {
-      "entity_type": "USER", 
-      "entity_id": "user-uuid-here",
+      "identifier": "user-uuid-or-email",
       "purpose": "REGISTRATION",
       "channel": "EMAIL"
     }
     ```
 
 #### 6. Refresh Token
+
+- **Method:** `POST`
+- **URL:** `{{base_url}}/user/refresh`
+- **Body:** `raw (JSON)`
+
 
 - **Method:** `POST`
 - **URL:** `{{base_url}}/user/refresh`
@@ -132,6 +150,7 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
       "channel": "EMAIL"
     }
     ```
+
     *Response: Success message (OTP sent to email).*
 
 #### 8. Reset Password
@@ -234,6 +253,7 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
       }
     }
     ```
+
     *Response: `requires_2fa: true`, `shop_id`: "UUID", `message`: "2FA code sent..."*
 
 #### 4. Verify 2FA (Step 2)
@@ -250,6 +270,7 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
       "otp_code": "123456"
     }
     ```
+
     *Response: `access_token`, `refresh_token`, `shop` profile.*
 
 #### 5. Forgot Password
@@ -309,6 +330,7 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
       "device_info": {}
     }
     ```
+
     *Response: `requires_2fa: true`, `admin_id`: "UUID", `message`: "2FA code sent..."*
 
 #### 2. Verify 2FA (Step 2)
@@ -325,6 +347,7 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
       "otp_code": "123456"
     }
     ```
+
     *Response: `access_token`, `refresh_token`, `admin` profile.*
 
 ### B. Protected Admin Routes
@@ -370,6 +393,7 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
       "device_info": {}
     }
     ```
+
     *Response: `requires_2fa: true`, `bank_id`: "UUID", `message`: "2FA code sent..."*
 
 #### 2. Verify 2FA (Step 2)
@@ -386,6 +410,7 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
       "otp_code": "123456"
     }
     ```
+
     *Response: `access_token`, `refresh_token`, `bank` profile.*
 
 #### 3. Forgot Password
@@ -412,7 +437,8 @@ This guide provides a comprehensive reference for testing the Sohojogi Authentic
       "otp_code": "123456",
       "new_password": "NewBankPass@123"
     }
-    ``` 
+    ```
+
     *(Note: Bank service might infer email from token/otp or require it)*
 
 ### B. Protected Bank Routes

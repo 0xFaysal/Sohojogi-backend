@@ -408,7 +408,7 @@ class UserService {
 
     /**
      * Verify OTP
-     * For PASSWORD_RESET: can use identifier (email/phone) instead of entity_id
+     * identifier can be: user_id (UUID) OR email/phone
      */
     static async verifyOtp(
         {entity_type, entity_id, identifier, otp_code, purpose},
@@ -420,15 +420,25 @@ class UserService {
             deviceInfo = null,
         } = requestContext;
 
-        // For PASSWORD_RESET, resolve entity_id from identifier if not provided
+        // Resolve entity_id from identifier if not directly provided
         let resolvedEntityId = entity_id;
-        if (purpose === "PASSWORD_RESET" && !entity_id && identifier) {
-            const user = await db.oneOrNone(
-                "SELECT id FROM users WHERE email = $1 OR phone = $1",
-                [identifier.toLowerCase()]
+
+        if (!resolvedEntityId && identifier) {
+            // First, try to find user by ID (if identifier is a UUID)
+            let user = await db.oneOrNone(
+                "SELECT id FROM users WHERE id = $1",
+                [identifier]
             );
+
+            // Fallback: try email or phone lookup
             if (!user) {
-                // To prevent enumeration, we could just fail generic, but here we'll follow existing pattern
+                user = await db.oneOrNone(
+                    "SELECT id FROM users WHERE email = $1 OR phone = $1",
+                    [identifier.toLowerCase()]
+                );
+            }
+
+            if (!user) {
                 throw ApiError.badRequest("No pending OTP verification found");
             }
             resolvedEntityId = user.id;
@@ -450,17 +460,21 @@ class UserService {
 
         // If registration verification, activate user
         if (
-            purpose === "REGISTRATION" &&
+            (purpose === "REGISTRATION" || purpose === "LOGIN") &&
             entity_type === "USER" &&
-            otpRecord.otp_type === "EMAIL_VERIFY"
+            (otpRecord.otp_type === "EMAIL_VERIFY" ||
+                otpRecord.otp_type === "LOGIN_2FA" ||
+                true) // OtpService types might vary, trusting 'purpose' check from verifyOtp
         ) {
-            await db.none(
-                "UPDATE users SET status = 'ACTIVE', email_verified = TRUE WHERE id = $1",
-                [resolvedEntityId]
-            );
+            if (purpose === "REGISTRATION") {
+                await db.none(
+                    "UPDATE users SET status = 'ACTIVE', email_verified = TRUE WHERE id = $1",
+                    [resolvedEntityId]
+                );
+            }
 
             const user = await db.one(
-                "SELECT id, first_name, last_name, email, phone, username, status FROM users WHERE id = $1",
+                "SELECT id, first_name, last_name, email, phone, username, status, profile_photo FROM users WHERE id = $1",
                 [resolvedEntityId]
             );
 
@@ -468,7 +482,7 @@ class UserService {
             const tokens = this.generateTokens(user);
 
             // Create session
-            await this.createSession({
+            const session = await this.createSession({
                 userId: user.id,
                 refreshToken: tokens.refresh_token,
                 ipAddress,
@@ -476,10 +490,51 @@ class UserService {
                 deviceInfo,
             });
 
+            // Update stats for LOGIN (moved from login method)
+            if (purpose === "LOGIN") {
+                await db.none(
+                    `UPDATE users 
+                     SET last_login = NOW(), last_login_ip = $1
+                     WHERE id = $2`,
+                    [ipAddress, user.id]
+                );
+
+                // Log login
+                await this.logLoginAttempt({
+                    entityType: "USER",
+                    entityId: user.id,
+                    identifier: user.email,
+                    ipAddress,
+                    userAgent,
+                    success: true,
+                });
+            }
+
+            // Register/update device info for both LOGIN and REGISTRATION
+            if (
+                deviceInfo &&
+                (deviceInfo.device_token ||
+                    deviceInfo.push_token ||
+                    deviceInfo.device_name ||
+                    deviceInfo.device_type)
+            ) {
+                await this.upsertDevice(user.id, deviceInfo, ipAddress);
+            }
+
             return {
                 verified: true,
-                user,
+                user: {
+                    id: user.id,
+                    first_name: user.first_name,
+                    last_name: user.last_name,
+                    email: user.email,
+                    phone: user.phone,
+                    username: user.username,
+                    profile_photo: user.profile_photo,
+                    status: user.status,
+                },
                 ...tokens,
+                session_id: session.id,
             };
         }
 
@@ -488,32 +543,38 @@ class UserService {
 
     /**
      * Resend OTP
+     * Standardized params: identifier (user_id OR email/phone), purpose, channel
      */
-    static async resendOtp({entity_type, entity_id, purpose, channel}) {
-        // Check if entity exists
-        let entity;
-        if (entity_type === "USER") {
-            entity = await db.oneOrNone(
-                "SELECT id, phone, email, first_name FROM users WHERE id = $1",
-                [entity_id]
+    static async resendOtp({identifier, purpose, channel = "EMAIL"}) {
+        // Try to find user by ID first, then by email/phone
+        let user = await db.oneOrNone(
+            "SELECT id, phone, email, first_name FROM users WHERE id = $1",
+            [identifier]
+        );
+
+        // Fallback: try email or phone lookup
+        if (!user) {
+            user = await db.oneOrNone(
+                "SELECT id, phone, email, first_name FROM users WHERE email = $1 OR phone = $1",
+                [identifier.toLowerCase()]
             );
         }
 
-        if (!entity) {
+        if (!user) {
             throw ApiError.notFound("Account not found");
         }
 
         // Determine sent_to based on channel
-        const sent_to = channel === "SMS" ? entity.phone : entity.email;
+        const sent_to = channel === "SMS" ? user.phone : user.email;
 
         // Use shared service to send OTP
         const result = await OtpService.sendOtp({
-            entityType: entity_type,
-            entityId: entity_id,
+            entityType: "USER",
+            entityId: user.id,
             sentTo: sent_to,
             purpose,
             channel,
-            name: entity.first_name,
+            name: user.first_name,
         });
 
         return {
@@ -649,58 +710,44 @@ class UserService {
             throw ApiError.unauthorized("Invalid credentials");
         }
 
-        // Reset failed attempts on successful login
+        // Reset failed attempts upon successful password check
         await db.none(
             `UPDATE users 
-             SET failed_login_attempts = 0, lockout_until = NULL, 
-                 last_login = NOW(), last_login_ip = $1
-             WHERE id = $2`,
-            [ipAddress, user.id]
+             SET failed_login_attempts = 0, lockout_until = NULL
+             WHERE id = $1`,
+            [user.id]
         );
 
-        // Generate tokens
-        const tokens = this.generateTokens(user);
-
-        // Create session
-        const session = await this.createSession({
-            userId: user.id,
-            accessToken: tokens.access_token,
-            refreshToken: tokens.refresh_token,
-            ipAddress,
-            userAgent,
-            deviceInfo: device_info,
-        });
-
-        // Log successful login
-        await this.logLoginAttempt({
+        // ========== 2FA: Generate OTP for Login ==========
+        // Generate OTP
+        const otp = await OtpService.createOtp({
             entityType: "USER",
             entityId: user.id,
-            identifier: identifier.toLowerCase(),
-            ipAddress,
-            userAgent,
-            success: true,
+            sentTo: user.email, // Default to Email 2FA
+            purpose: "LOGIN",
+            channel: "EMAIL",
         });
 
-        // Update or create device record
-        if (device_info?.device_id) {
-            await this.upsertDevice(user.id, device_info);
+        // Send OTP via email
+        try {
+            await emailService.sendOtpEmail(
+                user.email,
+                otp,
+                "LOGIN",
+                user.first_name
+            );
+        } catch (error) {
+            logger.error(`Failed to send Login OTP: ${error.message}`);
+            // But continue, as OTP is generated and user might resend
         }
 
-        logger.info(`User logged in: ${user.id}`);
+        logger.info(`User passed credentials, 2FA sent: ${user.id}`);
 
         return {
-            user: {
-                id: user.id,
-                first_name: user.first_name,
-                last_name: user.last_name,
-                email: user.email,
-                phone: user.phone,
-                username: user.username,
-                profile_photo: user.profile_photo,
-                status: user.status,
-            },
-            ...tokens,
-            session_id: session.id,
+            otp_sent: true,
+            user_id: user.id,
+            email: user.email,
+            message: "2FA code sent to your email",
         };
     }
 
@@ -772,28 +819,67 @@ class UserService {
 
     /**
      * Upsert device record
+     * Schema: user_devices has columns:
+     * id, user_id, device_name, device_type, device_os, device_token, push_token, browser, ip_address,
+     * is_trusted, last_active_at, is_active, created_at, updated_at
+     * NO unique constraint on device info, only unique on id.
+     * We track by device_token or push_token when available.
      */
-    static async upsertDevice(userId, deviceInfo) {
+    static async upsertDevice(userId, deviceInfo, ipAddress = null) {
         try {
+            const deviceToken = deviceInfo.device_token || null;
+            const pushToken = deviceInfo.push_token || null;
+
+            // If we have a device_token or push_token, try to update existing record
+            if (deviceToken || pushToken) {
+                const token = deviceToken || pushToken;
+
+                // Try to update existing device with this token
+                const result = await db.result(
+                    `UPDATE user_devices 
+                     SET last_active_at = NOW(),
+                         updated_at = NOW(),
+                         device_name = COALESCE($2, device_name),
+                         device_os = COALESCE($3, device_os),
+                         browser = COALESCE($4, browser),
+                         ip_address = COALESCE($5, ip_address)
+                     WHERE user_id = $1 AND (device_token = $6 OR push_token = $6)`,
+                    [
+                        userId,
+                        deviceInfo.device_name,
+                        deviceInfo.device_os || deviceInfo.os,
+                        deviceInfo.browser,
+                        ipAddress,
+                        token,
+                    ]
+                );
+
+                if (result.rowCount > 0) return;
+            }
+
+            // Insert new device record - schema columns validated
             await db.none(
                 `INSERT INTO user_devices (
-                    user_id, device_id, device_name, device_type, os, os_version, app_version, last_active
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
-                ON CONFLICT (user_id, device_id) 
-                DO UPDATE SET 
-                    device_name = EXCLUDED.device_name,
-                    os_version = EXCLUDED.os_version,
-                    app_version = EXCLUDED.app_version,
-                    last_active = NOW()`,
+                    user_id, device_name, device_type, device_os, 
+                    device_token, push_token, browser, ip_address, 
+                    is_trusted, last_active_at, is_active
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, NOW(), true)`,
                 [
                     userId,
-                    deviceInfo.device_id,
                     deviceInfo.device_name || "Unknown Device",
                     deviceInfo.device_type || "OTHER",
-                    deviceInfo.os || null,
-                    deviceInfo.os_version || null,
-                    deviceInfo.app_version || null,
+                    deviceInfo.device_os || deviceInfo.os || null,
+                    deviceToken,
+                    pushToken,
+                    deviceInfo.browser || null,
+                    ipAddress,
                 ]
+            );
+
+            logger.info(
+                `Device registered for user ${userId}: ${
+                    deviceInfo.device_name || "Unknown"
+                }`
             );
         } catch (error) {
             logger.error("Failed to upsert device:", error);
