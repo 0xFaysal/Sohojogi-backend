@@ -4,14 +4,14 @@
  * Note: Admins are pre-created by SUPER_ADMIN only
  */
 
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const crypto = require("crypto");
-const { db } = require("../../../config/database");
+const {db} = require("../../../config/database");
 const config = require("../../../config");
 const ApiError = require("../../../utils/ApiError");
 const logger = require("../../../utils/logger");
 const emailService = require("../../../services/email.service");
+const OtpService = require("../../../services/otp.service");
+const TokenService = require("../../../services/token.service");
+const PasswordService = require("../../../services/password.service");
 
 // Security constants - Strictest for admins per Project_idea.md
 const ADMIN_2FA_EXPIRY_MINUTES = 2; // 2 min (strictest)
@@ -31,37 +31,30 @@ class AdminService {
     // UTILITY METHODS
     // ============================
 
-    static generateOtp() {
-        return Math.floor(100000 + Math.random() * 900000).toString();
-    }
-
     static async hashPassword(password) {
-        const saltRounds = 14; // Higher for admins
-        return bcrypt.hash(password, saltRounds);
+        return PasswordService.hashPassword(password, 14); // Higher security for admins
     }
 
     static async comparePassword(password, hash) {
-        return bcrypt.compare(password, hash);
+        return PasswordService.comparePassword(password, hash);
     }
 
     static generateAccessToken(payload) {
-        return jwt.sign(
-            { ...payload, entity_type: "ADMIN" },
-            config.jwt.accessSecret,
-            { expiresIn: "10m" } // Shortest expiry for admins
+        return TokenService.generateAccessToken(
+            {...payload, entity_type: "ADMIN"},
+            "10m"
         );
     }
 
     static generateRefreshToken(payload) {
-        return jwt.sign(
-            { ...payload, entity_type: "ADMIN" },
-            config.jwt.refreshSecret,
-            { expiresIn: `${ADMIN_SESSION_HOURS}h` }
+        return TokenService.generateRefreshToken(
+            {...payload, entity_type: "ADMIN"},
+            `${ADMIN_SESSION_HOURS}h`
         );
     }
 
     static hashToken(token) {
-        return crypto.createHash("sha256").update(token).digest("hex");
+        return TokenService.hashToken(token);
     }
 
     // ============================
@@ -72,7 +65,7 @@ class AdminService {
      * Admin Login - Step 1: Validate credentials
      */
     static async login(loginData, ip, userAgent) {
-        const { email, password, device_info } = loginData;
+        const {email, password, device_info} = loginData;
 
         // Find admin by email only (no phone login for admins)
         const admin = await db.oneOrNone(
@@ -84,7 +77,12 @@ class AdminService {
 
         if (!admin) {
             // Log failed attempt for security monitoring
-            await this.logSecurityEvent(null, "LOGIN_FAILED_UNKNOWN_EMAIL", ip, { email });
+            await this.logSecurityEvent(
+                null,
+                "LOGIN_FAILED_UNKNOWN_EMAIL",
+                ip,
+                {email}
+            );
             throw ApiError.unauthorized("Invalid credentials");
         }
 
@@ -100,7 +98,10 @@ class AdminService {
         }
 
         // Verify password
-        const isValidPassword = await this.comparePassword(password, admin.password_hash);
+        const isValidPassword = await this.comparePassword(
+            password,
+            admin.password_hash
+        );
         if (!isValidPassword) {
             await db.none(
                 `UPDATE admins 
@@ -114,14 +115,20 @@ class AdminService {
                 [admin.id, ADMIN_MAX_FAILED_ATTEMPTS]
             );
 
-            await this.logSecurityEvent(admin.id, "LOGIN_FAILED_WRONG_PASSWORD", ip);
+            await this.logSecurityEvent(
+                admin.id,
+                "LOGIN_FAILED_WRONG_PASSWORD",
+                ip
+            );
             throw ApiError.unauthorized("Invalid credentials");
         }
 
         // Check if admin is active
         if (!admin.is_active) {
             await this.logSecurityEvent(admin.id, "LOGIN_BLOCKED_INACTIVE", ip);
-            throw ApiError.forbidden("Account is deactivated. Contact super admin.");
+            throw ApiError.forbidden(
+                "Account is deactivated. Contact super admin."
+            );
         }
 
         // Reset failed attempts
@@ -130,20 +137,16 @@ class AdminService {
             [admin.id]
         );
 
-        // Generate and send 2FA OTP
-        const otpCode = this.generateOtp();
-        const otpExpiry = new Date(Date.now() + ADMIN_2FA_EXPIRY_MINUTES * 60 * 1000);
-
-        await db.none(
-            `INSERT INTO admin_otps (admin_id, otp_code, otp_type, expires_at)
-             VALUES ($1, $2, 'LOGIN_2FA', $3)
-             ON CONFLICT (admin_id, otp_type) 
-             DO UPDATE SET otp_code = $2, expires_at = $3, attempts = 0, created_at = NOW()`,
-            [admin.id, otpCode, otpExpiry]
-        );
-
-        // Send OTP email
-        await emailService.sendOtp(admin.email, otpCode, "ADMIN_LOGIN", `${admin.first_name} ${admin.last_name}`);
+        // Generate and send 2FA OTP using OtpService (Strict 2 min expiry)
+        const sendResult = await OtpService.sendOtp({
+            entityType: "ADMIN",
+            entityId: admin.id,
+            sentTo: admin.email,
+            purpose: "LOGIN_2FA",
+            channel: "EMAIL",
+            name: `${admin.first_name} ${admin.last_name}`,
+            expiryMinutes: ADMIN_2FA_EXPIRY_MINUTES,
+        });
 
         await this.logSecurityEvent(admin.id, "LOGIN_2FA_SENT", ip);
 
@@ -153,7 +156,7 @@ class AdminService {
             message: "2FA code sent to your email",
             admin_id: admin.id,
             requires_2fa: true,
-            otp_expires_in: ADMIN_2FA_EXPIRY_MINUTES * 60,
+            otp_expires_in: sendResult.expires_in,
         };
     }
 
@@ -161,7 +164,7 @@ class AdminService {
      * Admin Login - Step 2: Verify 2FA
      */
     static async verify2FA(verifyData, ip, userAgent) {
-        const { admin_id, otp_code } = verifyData;
+        const {admin_id, otp_code} = verifyData;
 
         const admin = await db.oneOrNone(
             `SELECT id, first_name, last_name, email, role, is_active
@@ -173,42 +176,19 @@ class AdminService {
             throw ApiError.notFound("Admin not found or inactive");
         }
 
-        // Verify OTP
-        const otp = await db.oneOrNone(
-            `SELECT id, otp_code, attempts, expires_at
-             FROM admin_otps 
-             WHERE admin_id = $1 AND otp_type = 'LOGIN_2FA' AND is_used = false
-             ORDER BY created_at DESC LIMIT 1`,
-            [admin_id]
-        );
-
-        if (!otp) {
-            throw ApiError.badRequest("No pending 2FA verification. Please login again.");
-        }
-
-        if (otp.attempts >= 3) {
-            await this.logSecurityEvent(admin_id, "2FA_MAX_ATTEMPTS", ip);
-            throw ApiError.forbidden("Too many attempts. Please login again.");
-        }
-
-        if (new Date(otp.expires_at) < new Date()) {
-            throw ApiError.badRequest("2FA code expired. Please login again.");
-        }
-
-        if (otp.otp_code !== otp_code) {
-            await db.none(
-                "UPDATE admin_otps SET attempts = attempts + 1 WHERE id = $1",
-                [otp.id]
-            );
-            throw ApiError.badRequest("Invalid 2FA code");
-        }
-
-        // Mark OTP as used
-        await db.none("UPDATE admin_otps SET is_used = true WHERE id = $1", [otp.id]);
+        // Verify OTP using shared service
+        await OtpService.verifyOtp({
+            entityType: "ADMIN",
+            entityId: admin_id,
+            otpCode: otp_code,
+            purpose: "LOGIN_2FA",
+        });
 
         // Create session
-        const sessionToken = crypto.randomBytes(32).toString("hex");
-        const expiresAt = new Date(Date.now() + ADMIN_SESSION_HOURS * 60 * 60 * 1000);
+        const sessionToken = TokenService.generateRandomToken(32);
+        const expiresAt = new Date(
+            Date.now() + ADMIN_SESSION_HOURS * 60 * 60 * 1000
+        );
 
         await db.none(
             `INSERT INTO admin_sessions (admin_id, session_token, ip_address, user_agent, expires_at)
@@ -261,7 +241,12 @@ class AdminService {
             await db.none(
                 `INSERT INTO admin_audit_logs (admin_id, event_type, ip_address, details, created_at)
                  VALUES ($1, $2, $3, $4, NOW())`,
-                [adminId, eventType, ip, details ? JSON.stringify(details) : null]
+                [
+                    adminId,
+                    eventType,
+                    ip,
+                    details ? JSON.stringify(details) : null,
+                ]
             );
         } catch (error) {
             logger.error("Failed to log admin security event:", error);
@@ -273,7 +258,7 @@ class AdminService {
     // ============================
 
     static async changePassword(adminId, passwordData, ip) {
-        const { current_password, new_password } = passwordData;
+        const {current_password, new_password} = passwordData;
 
         const admin = await db.oneOrNone(
             "SELECT id, password_hash FROM admins WHERE id = $1",
@@ -284,7 +269,10 @@ class AdminService {
             throw ApiError.notFound("Admin not found");
         }
 
-        const isValidPassword = await this.comparePassword(current_password, admin.password_hash);
+        const isValidPassword = await this.comparePassword(
+            current_password,
+            admin.password_hash
+        );
         if (!isValidPassword) {
             throw ApiError.unauthorized("Current password is incorrect");
         }
@@ -297,7 +285,9 @@ class AdminService {
                 adminId,
             ]);
             // Invalidate all sessions for security
-            await t.none("DELETE FROM admin_sessions WHERE admin_id = $1", [adminId]);
+            await t.none("DELETE FROM admin_sessions WHERE admin_id = $1", [
+                adminId,
+            ]);
         });
 
         await this.logSecurityEvent(adminId, "PASSWORD_CHANGED", ip);
@@ -314,44 +304,38 @@ class AdminService {
     // ============================
 
     static async refreshToken(refreshToken) {
-        try {
-            const decoded = jwt.verify(refreshToken, config.jwt.refreshSecret);
+        // Verify using shared service
+        const decoded = TokenService.verifyRefreshToken(refreshToken);
 
-            if (decoded.entity_type !== "ADMIN") {
-                throw ApiError.unauthorized("Invalid token type");
-            }
-
-            const admin = await db.oneOrNone(
-                "SELECT id, first_name, last_name, email, role, is_active FROM admins WHERE id = $1",
-                [decoded.admin_id]
-            );
-
-            if (!admin) {
-                throw ApiError.unauthorized("Admin not found");
-            }
-
-            if (!admin.is_active) {
-                throw ApiError.forbidden("Admin account is deactivated");
-            }
-
-            const accessToken = this.generateAccessToken({
-                admin_id: admin.id,
-                email: admin.email,
-                role: admin.role,
-                name: `${admin.first_name} ${admin.last_name}`,
-            });
-
-            return {
-                access_token: accessToken,
-                token_type: "Bearer",
-                expires_in: 600, // 10 minutes
-            };
-        } catch (error) {
-            if (error.name === "TokenExpiredError") {
-                throw ApiError.unauthorized("Session expired. Please login again.");
-            }
-            throw ApiError.unauthorized("Invalid session");
+        if (decoded.entity_type !== "ADMIN") {
+            throw ApiError.unauthorized("Invalid token type");
         }
+
+        const admin = await db.oneOrNone(
+            "SELECT id, first_name, last_name, email, role, is_active FROM admins WHERE id = $1",
+            [decoded.admin_id]
+        );
+
+        if (!admin) {
+            throw ApiError.unauthorized("Admin not found");
+        }
+
+        if (!admin.is_active) {
+            throw ApiError.forbidden("Admin account is deactivated");
+        }
+
+        const accessToken = this.generateAccessToken({
+            admin_id: admin.id,
+            email: admin.email,
+            role: admin.role,
+            name: `${admin.first_name} ${admin.last_name}`,
+        });
+
+        return {
+            access_token: accessToken,
+            token_type: "Bearer",
+            expires_in: 600, // 10 minutes
+        };
     }
 
     // ============================
@@ -366,7 +350,7 @@ class AdminService {
 
         await this.logSecurityEvent(adminId, "LOGOUT", ip);
 
-        return { message: "Logged out successfully" };
+        return {message: "Logged out successfully"};
     }
 
     // ============================
@@ -377,7 +361,7 @@ class AdminService {
      * Create new admin (SUPER_ADMIN only)
      */
     static async createAdmin(adminData, createdBy, ip) {
-        const { first_name, last_name, email, phone, role, password } = adminData;
+        const {first_name, last_name, email, phone, role, password} = adminData;
 
         // Check if email exists
         const existing = await db.oneOrNone(
@@ -395,12 +379,25 @@ class AdminService {
             `INSERT INTO admins (first_name, last_name, email, phone, role, password_hash, created_by)
              VALUES ($1, $2, $3, $4, $5, $6, $7)
              RETURNING id, first_name, last_name, email, role, created_at`,
-            [first_name, last_name, email.toLowerCase(), phone, role, hashedPassword, createdBy]
+            [
+                first_name,
+                last_name,
+                email.toLowerCase(),
+                phone,
+                role,
+                hashedPassword,
+                createdBy,
+            ]
         );
 
-        await this.logSecurityEvent(createdBy, "ADMIN_CREATED", ip, { new_admin_id: newAdmin.id, role });
+        await this.logSecurityEvent(createdBy, "ADMIN_CREATED", ip, {
+            new_admin_id: newAdmin.id,
+            role,
+        });
 
-        logger.info(`New admin created: ${newAdmin.id} (${role}) by ${createdBy}`);
+        logger.info(
+            `New admin created: ${newAdmin.id} (${role}) by ${createdBy}`
+        );
 
         return {
             message: "Admin created successfully",
@@ -422,7 +419,7 @@ class AdminService {
              FROM admins ORDER BY created_at DESC`
         );
 
-        return { admins };
+        return {admins};
     }
 
     /**
@@ -439,8 +436,13 @@ class AdminService {
         }
 
         // Prevent modifying self's role or active status
-        if (adminId === updatedBy && (updateData.role || updateData.is_active !== undefined)) {
-            throw ApiError.forbidden("Cannot modify your own role or active status");
+        if (
+            adminId === updatedBy &&
+            (updateData.role || updateData.is_active !== undefined)
+        ) {
+            throw ApiError.forbidden(
+                "Cannot modify your own role or active status"
+            );
         }
 
         const updates = [];
@@ -482,7 +484,10 @@ class AdminService {
             values
         );
 
-        await this.logSecurityEvent(updatedBy, "ADMIN_UPDATED", ip, { target_admin_id: adminId, updates: updateData });
+        await this.logSecurityEvent(updatedBy, "ADMIN_UPDATED", ip, {
+            target_admin_id: adminId,
+            updates: updateData,
+        });
 
         return {
             message: "Admin updated successfully",
@@ -543,7 +548,9 @@ class AdminService {
         }
 
         if (shop.status !== "PENDING") {
-            throw ApiError.badRequest(`Shop is already ${shop.status.toLowerCase()}`);
+            throw ApiError.badRequest(
+                `Shop is already ${shop.status.toLowerCase()}`
+            );
         }
 
         const newStatus = action === "APPROVE" ? "ACTIVE" : "REJECTED";
@@ -565,7 +572,9 @@ class AdminService {
                  VALUES ($1, 'SHOP_STATUS', $2, $3)`,
                 [
                     shop.owner_id,
-                    action === "APPROVE" ? "Shop Approved!" : "Shop Registration Rejected",
+                    action === "APPROVE"
+                        ? "Shop Approved!"
+                        : "Shop Registration Rejected",
                     action === "APPROVE"
                         ? `Your shop "${shop.shop_name}" has been approved. You can now login and start using SOHOJOGI!`
                         : `Your shop "${shop.shop_name}" registration was rejected. Reason: ${rejectionReason}`,
@@ -575,14 +584,26 @@ class AdminService {
 
         // Send email notification
         if (action === "APPROVE") {
-            await emailService.sendShopApproved(shop.business_email, shop.shop_name);
+            await emailService.sendShopApproved(
+                shop.business_email,
+                shop.shop_name
+            );
         } else {
-            await emailService.sendShopRejected(shop.business_email, shop.shop_name, rejectionReason);
+            await emailService.sendShopRejected(
+                shop.business_email,
+                shop.shop_name,
+                rejectionReason
+            );
         }
 
-        await this.logSecurityEvent(adminId, `SHOP_${action}D`, ip, { shop_id: shopId, shop_name: shop.shop_name });
+        await this.logSecurityEvent(adminId, `SHOP_${action}D`, ip, {
+            shop_id: shopId,
+            shop_name: shop.shop_name,
+        });
 
-        logger.info(`Shop ${action.toLowerCase()}d: ${shopId} by admin ${adminId}`);
+        logger.info(
+            `Shop ${action.toLowerCase()}d: ${shopId} by admin ${adminId}`
+        );
 
         return {
             message: `Shop ${action.toLowerCase()}d successfully`,
@@ -664,7 +685,10 @@ class AdminService {
             ]
         );
 
-        await this.logSecurityEvent(adminId, "BANK_CREATED", ip, { bank_id: bank.id, bank_name });
+        await this.logSecurityEvent(adminId, "BANK_CREATED", ip, {
+            bank_id: bank.id,
+            bank_name,
+        });
 
         // Send welcome email to bank with credentials
         await emailService.sendBankWelcome(business_email, bank_name, password);
@@ -693,7 +717,7 @@ class AdminService {
             throw ApiError.notFound("Admin not found");
         }
 
-        return { admin };
+        return {admin};
     }
 
     /**
@@ -742,7 +766,7 @@ class AdminService {
                 (SELECT COUNT(*) FROM loan_applications WHERE status = 'PENDING') as pending_loans
         `);
 
-        return { stats };
+        return {stats};
     }
 }
 

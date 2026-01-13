@@ -3,14 +3,14 @@
  * Handles authentication operations: register, login, token management, etc.
  */
 
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
-const crypto = require('crypto');
-const { db } = require('../../../config/database');
-const config = require('../../../config');
-const ApiError = require('../../../utils/ApiError');
-const logger = require('../../../utils/logger');
+const {db} = require("../../../config/database");
+const config = require("../../../config");
+const ApiError = require("../../../utils/ApiError");
+const logger = require("../../../utils/logger");
 const emailService = require("../../../services/email.service");
+const OtpService = require("../../../services/otp.service");
+const TokenService = require("../../../services/token.service");
+const PasswordService = require("../../../services/password.service");
 
 class UserService {
     /**
@@ -83,93 +83,56 @@ class UserService {
      */
     static generateReferralCode(name) {
         const prefix = name.substring(0, 3).toUpperCase();
-        const random = crypto.randomBytes(3).toString("hex").toUpperCase();
+        const random = TokenService.generateRandomToken(3).toUpperCase(); // 3 bytes = 6 hex chars
         return `${prefix}${random}`;
     }
 
     /**
-     * Generate OTP code (6 digits)
-     */
-    static generateOtp() {
-        return Math.floor(100000 + Math.random() * 900000).toString();
-    }
-
-    /**
-     * Hash password using bcrypt
+     * Hash password using shared service
      */
     static async hashPassword(password) {
-        const saltRounds = parseInt(config.bcrypt.saltRounds) || 12;
-        return bcrypt.hash(password, saltRounds);
+        return PasswordService.hashPassword(password);
     }
 
     /**
-     * Compare password with hash
+     * Compare password with hash using shared service
      */
     static async comparePassword(password, hash) {
-        return bcrypt.compare(password, hash);
+        return PasswordService.comparePassword(password, hash);
     }
 
     /**
-     * Map purpose to otp_type for database compatibility
-     * purpose: REGISTRATION, LOGIN, PASSWORD_RESET, PHONE_CHANGE, EMAIL_CHANGE, 2FA
-     * otp_type: EMAIL_VERIFY, PHONE_VERIFY, LOGIN_2FA, PASSWORD_RESET
-     */
-    static purposeToOtpType(purpose) {
-        const mapping = {
-            REGISTRATION: "PHONE_VERIFY",
-            LOGIN: "LOGIN_2FA",
-            PASSWORD_RESET: "PASSWORD_RESET",
-            PHONE_CHANGE: "PHONE_VERIFY",
-            EMAIL_CHANGE: "EMAIL_VERIFY",
-            "2FA": "LOGIN_2FA",
-        };
-        return mapping[purpose] || "PHONE_VERIFY";
-    }
-
-    /**
-     * Generate JWT access token
+     * Generate JWT access token using shared service
      */
     static generateAccessToken(payload) {
-        return jwt.sign(payload, config.jwt.accessSecret, {
-            expiresIn: config.jwt.accessExpiry || "15m",
-        });
+        return TokenService.generateAccessToken(
+            payload,
+            config.jwt.accessExpiry || "15m"
+        );
     }
 
     /**
-     * Generate JWT refresh token
+     * Generate JWT refresh token using shared service
      */
     static generateRefreshToken(payload) {
-        return jwt.sign(payload, config.jwt.refreshSecret, {
-            expiresIn: config.jwt.refreshExpiry || "7d",
-        });
+        return TokenService.generateRefreshToken(
+            payload,
+            config.jwt.refreshExpiry || "7d"
+        );
     }
 
     /**
-     * Verify JWT access token
+     * Verify JWT access token using shared service
      */
     static verifyAccessToken(token) {
-        try {
-            return jwt.verify(token, config.jwt.accessSecret);
-        } catch (error) {
-            if (error.name === "TokenExpiredError") {
-                throw ApiError.unauthorized("Access token expired");
-            }
-            throw ApiError.unauthorized("Invalid access token");
-        }
+        return TokenService.verifyAccessToken(token);
     }
 
     /**
-     * Verify JWT refresh token
+     * Verify JWT refresh token using shared service
      */
     static verifyRefreshToken(token) {
-        try {
-            return jwt.verify(token, config.jwt.refreshSecret);
-        } catch (error) {
-            if (error.name === "TokenExpiredError") {
-                throw ApiError.unauthorized("Refresh token expired");
-            }
-            throw ApiError.unauthorized("Invalid refresh token");
-        }
+        return TokenService.verifyRefreshToken(token);
     }
 
     /**
@@ -396,16 +359,14 @@ class UserService {
             );
 
             // 6. Generate OTP for verification (via EMAIL now)
-            const otp = this.generateOtp();
-            const otpExpiryMinutes =
-                parseInt(process.env.OTP_EXPIRY_MINUTES) || 10;
-
-            await t.none(
-                `INSERT INTO otp_verifications (
-                    entity_type, entity_id, otp_code, otp_type, purpose, channel, sent_to, expires_at
-                ) VALUES ('USER', $1, $2, 'EMAIL_VERIFY', 'REGISTRATION', 'EMAIL', $3, NOW() + INTERVAL '${otpExpiryMinutes} minutes')`,
-                [newUser.id, otp, email]
-            );
+            const otp = await OtpService.createOtp({
+                entityType: "USER",
+                entityId: newUser.id,
+                sentTo: email,
+                purpose: "REGISTRATION",
+                channel: "EMAIL",
+                t,
+            });
 
             return {
                 user: newUser,
@@ -467,6 +428,7 @@ class UserService {
                 [identifier.toLowerCase()]
             );
             if (!user) {
+                // To prevent enumeration, we could just fail generic, but here we'll follow existing pattern
                 throw ApiError.badRequest("No pending OTP verification found");
             }
             resolvedEntityId = user.id;
@@ -476,85 +438,15 @@ class UserService {
             throw ApiError.badRequest("Entity ID or identifier is required");
         }
 
-        // Max attempts from env (default: 5)
-        const maxAttempts = parseInt(process.env.OTP_MAX_ATTEMPTS) || 5;
+        // Use shared OTP service to verify
+        const verificationResult = await OtpService.verifyOtp({
+            entityType: entity_type,
+            entityId: resolvedEntityId,
+            otpCode: otp_code,
+            purpose,
+        });
 
-        // Find valid OTP - check expiration in SQL using NOW()
-        const otpRecord = await db.oneOrNone(
-            `SELECT id, otp_code, attempts, expires_at,otp_type
-                    (expires_at < NOW()) as is_expired
-             FROM otp_verifications
-             WHERE entity_type = $1 
-               AND entity_id = $2 
-               AND purpose = $3
-               AND is_verified = FALSE
-             ORDER BY created_at DESC
-             LIMIT 1`,
-            [entity_type, resolvedEntityId, purpose]
-        );
-
-        if (!otpRecord) {
-            throw ApiError.badRequest("No pending OTP verification found");
-        }
-
-        // Check if OTP expired (using database comparison)
-        if (otpRecord.is_expired) {
-            throw ApiError.badRequest(
-                "OTP has expired. Please request a new one."
-            );
-        }
-
-        // SECURITY: Check total failed attempts across ALL OTPs for this user in last hour
-        // This prevents attackers from requesting new OTPs to bypass per-OTP attempt limits
-        const totalFailedAttempts = await db.one(
-            `SELECT COALESCE(SUM(attempts), 0) as total_attempts 
-             FROM otp_verifications 
-             WHERE entity_id = $1 AND purpose = $2 
-               AND created_at > NOW() - INTERVAL '1 hour'`,
-            [resolvedEntityId, purpose]
-        );
-
-        const maxTotalAttempts =
-            (parseInt(process.env.OTP_MAX_ATTEMPTS) || 5) * 3; // 15 total attempts per hour
-        if (parseInt(totalFailedAttempts.total_attempts) >= maxTotalAttempts) {
-            throw ApiError.tooManyRequests(
-                "Too many failed attempts. Your account is temporarily locked. Try again in 1 hour."
-            );
-        }
-
-        // Check if max attempts exceeded for this specific OTP
-        if (otpRecord.attempts >= maxAttempts) {
-            throw ApiError.tooManyRequests(
-                "Maximum OTP attempts exceeded. Please request a new OTP."
-            );
-        }
-
-        // Increment attempts BEFORE checking (prevents timing attacks)
-        await db.none(
-            "UPDATE otp_verifications SET attempts = attempts + 1 WHERE id = $1",
-            [otpRecord.id]
-        );
-
-        // SECURITY: Use timing-safe comparison to prevent timing attacks
-        const crypto = require("crypto");
-        const otpMatches = crypto.timingSafeEqual(
-            Buffer.from(otpRecord.otp_code),
-            Buffer.from(otp_code)
-        );
-
-        if (!otpMatches) {
-            // Log failed attempt for security monitoring
-            logger.warn(
-                `Failed OTP attempt for entity ${resolvedEntityId}, purpose: ${purpose}`
-            );
-            throw ApiError.badRequest("Invalid OTP code");
-        }
-
-        // Mark OTP as verified
-        await db.none(
-            "UPDATE otp_verifications SET is_verified = TRUE, verified_at = NOW() WHERE id = $1",
-            [otpRecord.id]
-        );
+        const {otpRecord} = verificationResult;
 
         // If registration verification, activate user
         if (
@@ -602,7 +494,7 @@ class UserService {
         let entity;
         if (entity_type === "USER") {
             entity = await db.oneOrNone(
-                "SELECT id, phone, email FROM users WHERE id = $1",
+                "SELECT id, phone, email, first_name FROM users WHERE id = $1",
                 [entity_id]
             );
         }
@@ -614,65 +506,15 @@ class UserService {
         // Determine sent_to based on channel
         const sent_to = channel === "SMS" ? entity.phone : entity.email;
 
-        // Check rate limiting - max 3 OTPs per hour
-        const recentOtps = await db.one(
-            `SELECT COUNT(*) as count FROM otp_verifications
-             WHERE entity_type = $1 AND entity_id = $2 AND purpose = $3
-             AND created_at > NOW() - INTERVAL '1 hour'`,
-            [entity_type, entity_id, purpose]
-        );
-
-        if (
-            parseInt(recentOtps.count) >=
-            (parseInt(process.env.OTP_MAX_ATTEMPTS) || 5)
-        ) {
-            throw ApiError.tooManyRequests(
-                "Too many OTP requests. Please try again later."
-            );
-        }
-
-        // Invalidate previous OTPs
-        await db.none(
-            `UPDATE otp_verifications 
-             SET is_verified = TRUE 
-             WHERE entity_type = $1 AND entity_id = $2 AND purpose = $3 AND is_verified = FALSE`,
-            [entity_type, entity_id, purpose]
-        );
-
-        // Generate new OTP
-        const otp = this.generateOtp();
-        const otpExpiryMinutes = parseInt(process.env.OTP_EXPIRY_MINUTES) || 10;
-
-        await db.none(
-            `INSERT INTO otp_verifications (
-                entity_type, entity_id, otp_code, otp_type, purpose, channel, sent_to, expires_at
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW() + INTERVAL '${otpExpiryMinutes} minutes')`,
-            [
-                entity_type,
-                entity_id,
-                otp,
-                this.purposeToOtpType(purpose),
-                purpose,
-                channel,
-                sent_to,
-            ]
-        );
-
-        // Send OTP via email
-        if (channel === "EMAIL") {
-            try {
-                const userName = entity.first_name || "User";
-                await emailService.sendOtpEmail(
-                    sent_to,
-                    otp,
-                    purpose,
-                    userName
-                );
-                logger.info(`OTP email sent to ${sent_to}`);
-            } catch (emailError) {
-                logger.error(`Failed to send OTP email:`, emailError.message);
-            }
-        }
+        // Use shared service to send OTP
+        const result = await OtpService.sendOtp({
+            entityType: entity_type,
+            entityId: entity_id,
+            sentTo: sent_to,
+            purpose,
+            channel,
+            name: entity.first_name,
+        });
 
         return {
             sent: true,
@@ -752,28 +594,14 @@ class UserService {
 
         if (user.status === "PENDING_VERIFICATION") {
             // Generate new OTP and send via email
-            const otp = this.generateOtp();
-            const otpExpiryMinutes =
-                parseInt(process.env.OTP_EXPIRY_MINUTES) || 10;
-
-            await db.none(
-                `INSERT INTO otp_verifications (
-                    entity_type, entity_id, otp_code, otp_type, purpose, channel, sent_to, expires_at
-                ) VALUES ('USER', $1, $2, 'EMAIL_VERIFY', 'REGISTRATION', 'EMAIL', $3, NOW() + INTERVAL '${otpExpiryMinutes} minutes')`,
-                [user.id, otp, user.email]
-            );
-
-            // Send OTP via email
-            try {
-                await emailService.sendOtpEmail(
-                    user.email,
-                    otp,
-                    "REGISTRATION",
-                    user.first_name
-                );
-            } catch (emailError) {
-                logger.error(`Failed to send OTP email:`, emailError.message);
-            }
+            await OtpService.sendOtp({
+                entityType: "USER",
+                entityId: user.id,
+                sentTo: user.email,
+                purpose: "REGISTRATION",
+                channel: "EMAIL",
+                name: user.first_name,
+            });
 
             throw ApiError.forbidden(
                 "Please verify your account first. A new OTP has been sent to your email."
@@ -887,10 +715,7 @@ class UserService {
         deviceInfo,
     }) {
         // Hash refresh token for storage
-        const tokenHash = crypto
-            .createHash("sha256")
-            .update(refreshToken)
-            .digest("hex");
+        const tokenHash = TokenService.hashToken(refreshToken);
 
         // Session expires in 7 days (or refresh token expiry)
         const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -1001,10 +826,7 @@ class UserService {
         }
 
         // Check if session exists
-        const tokenHash = crypto
-            .createHash("sha256")
-            .update(refreshToken)
-            .digest("hex");
+        const tokenHash = TokenService.hashToken(refreshToken);
         const session = await db.oneOrNone(
             `SELECT id FROM user_sessions 
              WHERE id = $1 AND user_id = $2 AND is_active = TRUE AND expires_at > NOW()`,
@@ -1048,13 +870,11 @@ class UserService {
             logger.info(`User logged out from all devices: ${userId}`);
         } else if (refreshToken) {
             // Invalidate specific session
-            const tokenHash = crypto
-                .createHash("sha256")
-                .update(refreshToken)
-                .digest("hex");
+            const tokenHash = TokenService.hashToken(refreshToken);
+
             await db.none(
-                "UPDATE user_sessions SET is_active = FALSE WHERE id = $1",
-                [tokenHash.substring(0, 255)]
+                "UPDATE user_sessions SET is_active = FALSE WHERE id = $1 AND user_id = $2",
+                [tokenHash.substring(0, 255), userId]
             );
             logger.info(`User logged out: ${userId}`);
         }
@@ -1110,11 +930,8 @@ class UserService {
         );
 
         // Generate reset token (will be sent via email, NOT in response)
-        const resetToken = crypto.randomBytes(32).toString("hex");
-        const resetTokenHash = crypto
-            .createHash("sha256")
-            .update(resetToken)
-            .digest("hex");
+        const resetToken = TokenService.generateRandomToken(32);
+        const resetTokenHash = TokenService.hashToken(resetToken);
         const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
         // Store reset token
@@ -1124,23 +941,14 @@ class UserService {
             [user.id, resetTokenHash, expiresAt]
         );
 
-        // Generate OTP for verification
-        const otp = this.generateOtp();
-        const otpExpiryMinutes = parseInt(process.env.OTP_EXPIRY_MINUTES) || 10;
-
-        // Invalidate previous OTPs for password reset
-        await db.none(
-            `UPDATE otp_verifications SET is_verified = TRUE 
-             WHERE entity_id = $1 AND purpose = 'PASSWORD_RESET' AND is_verified = FALSE`,
-            [user.id]
-        );
-
-        await db.none(
-            `INSERT INTO otp_verifications (
-                entity_type, entity_id, otp_code, otp_type, purpose, channel, sent_to, expires_at
-            ) VALUES ('USER', $1, $2, 'PASSWORD_RESET', 'PASSWORD_RESET', $3, $4, NOW() + INTERVAL '${otpExpiryMinutes} minutes')`,
-            [user.id, otp, channel, channel === "SMS" ? user.phone : user.email]
-        );
+        // Generate OTP using shared service
+        const otp = await OtpService.createOtp({
+            entityType: "USER",
+            entityId: user.id,
+            sentTo: channel === "SMS" ? user.phone : user.email,
+            purpose: "PASSWORD_RESET",
+            channel,
+        });
 
         // Send OTP AND reset token via email (NEVER in API response)
         if (channel === "EMAIL") {
@@ -1183,53 +991,7 @@ class UserService {
             throw ApiError.badRequest("Invalid reset request");
         }
 
-        // Verify OTP directly (no need for separate verify-otp call)
-        const otpRecord = await db.oneOrNone(
-            `SELECT id, otp_code, attempts, (expires_at < NOW()) as is_expired
-             FROM otp_verifications
-             WHERE entity_id = $1 
-               AND purpose = 'PASSWORD_RESET' 
-               AND is_verified = FALSE
-             ORDER BY created_at DESC
-             LIMIT 1`,
-            [user.id]
-        );
-
-        if (!otpRecord) {
-            throw ApiError.badRequest(
-                "No pending password reset request. Please request a new one."
-            );
-        }
-
-        if (otpRecord.is_expired) {
-            throw ApiError.badRequest(
-                "OTP has expired. Please request a new password reset."
-            );
-        }
-
-        // Check max attempts
-        const maxAttempts = parseInt(process.env.OTP_MAX_ATTEMPTS) || 5;
-        if (otpRecord.attempts >= maxAttempts) {
-            throw ApiError.tooManyRequests(
-                "Too many failed attempts. Please request a new password reset."
-            );
-        }
-
-        // Increment attempts before checking
-        await db.none(
-            "UPDATE otp_verifications SET attempts = attempts + 1 WHERE id = $1",
-            [otpRecord.id]
-        );
-
-        // Verify OTP matches
-        if (otpRecord.otp_code !== otp_code) {
-            throw ApiError.badRequest("Invalid OTP code");
-        }
-
-        const tokenHash = crypto
-            .createHash("sha256")
-            .update(token)
-            .digest("hex");
+        const tokenHash = TokenService.hashToken(token);
 
         // Find valid reset token for this specific user
         const resetRecord = await db.oneOrNone(
@@ -1241,6 +1003,14 @@ class UserService {
         if (!resetRecord) {
             throw ApiError.badRequest("Invalid or expired reset token");
         }
+
+        // Verify OTP using shared service
+        await OtpService.verifyOtp({
+            entityType: "USER",
+            entityId: user.id,
+            otpCode: otp_code,
+            purpose: "PASSWORD_RESET",
+        });
 
         // Hash new password
         const passwordHash = await this.hashPassword(new_password);
@@ -1263,16 +1033,9 @@ class UserService {
             [resetRecord.entity_id]
         );
 
-        // Mark OTP as verified and then clean it up
-        await db.none(
-            "UPDATE otp_verifications SET is_verified = TRUE, verified_at = NOW() WHERE id = $1",
-            [otpRecord.id]
-        );
-
-        // Delete the used OTP record
-        await db.none("DELETE FROM otp_verifications WHERE id = $1", [
-            otpRecord.id,
-        ]);
+        // Note: OtpService.verifyOtp already marked OTP as verified.
+        // We can optionally delete it to keep table clean, but logic is fine as is.
+        // Clean up old verified OTPs can be a separate scheduled job.
 
         logger.info(`Password reset for user: ${resetRecord.entity_id}`);
 

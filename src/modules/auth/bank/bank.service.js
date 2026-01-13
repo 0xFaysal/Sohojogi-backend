@@ -4,14 +4,14 @@
  * Note: Banks are created by SUPER_ADMIN only
  */
 
-const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken");
-const crypto = require("crypto");
-const { db } = require("../../../config/database");
+const {db} = require("../../../config/database");
 const config = require("../../../config");
 const ApiError = require("../../../utils/ApiError");
 const logger = require("../../../utils/logger");
 const emailService = require("../../../services/email.service");
+const OtpService = require("../../../services/otp.service");
+const TokenService = require("../../../services/token.service");
+const PasswordService = require("../../../services/password.service");
 
 // Security constants - Stricter for banks per Project_idea.md
 const BANK_2FA_EXPIRY_MINUTES = 3; // 3 min (vs 5 min for shops)
@@ -24,41 +24,34 @@ class BankService {
     // UTILITY METHODS
     // ============================
 
-    static generateOtp() {
-        return Math.floor(100000 + Math.random() * 900000).toString();
-    }
-
     static async hashPassword(password) {
-        const saltRounds = parseInt(config.bcrypt.saltRounds) || 12;
-        return bcrypt.hash(password, saltRounds);
+        return PasswordService.hashPassword(password);
     }
 
     static async comparePassword(password, hash) {
-        return bcrypt.compare(password, hash);
+        return PasswordService.comparePassword(password, hash);
     }
 
     static generateAccessToken(payload) {
-        return jwt.sign(
-            { ...payload, entity_type: "BANK" },
-            config.jwt.accessSecret,
-            { expiresIn: "15m" } // Shorter for banks
+        return TokenService.generateAccessToken(
+            {...payload, entity_type: "BANK"},
+            "15m"
         );
     }
 
     static generateRefreshToken(payload) {
-        return jwt.sign(
-            { ...payload, entity_type: "BANK" },
-            config.jwt.refreshSecret,
-            { expiresIn: `${BANK_SESSION_HOURS}h` }
+        return TokenService.generateRefreshToken(
+            {...payload, entity_type: "BANK"},
+            `${BANK_SESSION_HOURS}h`
         );
     }
 
     static generateResetToken() {
-        return crypto.randomBytes(32).toString("hex");
+        return TokenService.generateRandomToken(32);
     }
 
     static hashToken(token) {
-        return crypto.createHash("sha256").update(token).digest("hex");
+        return TokenService.hashToken(token);
     }
 
     // ============================
@@ -70,7 +63,7 @@ class BankService {
      * Returns 2FA requirement, sends OTP to email
      */
     static async login(loginData, ip) {
-        const { identifier, password, device_info } = loginData;
+        const {identifier, password, device_info} = loginData;
 
         // Find bank by email or phone
         const bank = await db.oneOrNone(
@@ -96,7 +89,10 @@ class BankService {
         }
 
         // Verify password
-        const isValidPassword = await this.comparePassword(password, bank.password_hash);
+        const isValidPassword = await this.comparePassword(
+            password,
+            bank.password_hash
+        );
         if (!isValidPassword) {
             // Increment failed attempts with strict lockout
             await db.none(
@@ -119,7 +115,9 @@ class BankService {
 
         // Check bank status
         if (bank.status !== "ACTIVE") {
-            throw ApiError.forbidden("Bank account is not active. Please contact administrator.");
+            throw ApiError.forbidden(
+                "Bank account is not active. Please contact administrator."
+            );
         }
 
         // Reset failed attempts on successful password
@@ -129,19 +127,14 @@ class BankService {
         );
 
         // Generate and send 2FA OTP
-        const otpCode = this.generateOtp();
-        const otpExpiry = new Date(Date.now() + BANK_2FA_EXPIRY_MINUTES * 60 * 1000);
-
-        await db.none(
-            `INSERT INTO bank_otps (bank_id, otp_code, otp_type, expires_at)
-             VALUES ($1, $2, 'LOGIN_2FA', $3)
-             ON CONFLICT (bank_id, otp_type) 
-             DO UPDATE SET otp_code = $2, expires_at = $3, attempts = 0, created_at = NOW()`,
-            [bank.id, otpCode, otpExpiry]
-        );
-
-        // Send OTP email
-        await emailService.sendOtp(bank.business_email, otpCode, "LOGIN", bank.bank_name);
+        const sendResult = await OtpService.sendOtp({
+            entityType: "BANK",
+            entityId: bank.id,
+            sentTo: bank.business_email,
+            purpose: "LOGIN_2FA",
+            channel: "EMAIL",
+            name: bank.bank_name,
+        });
 
         logger.info(`Bank login 2FA sent: ${bank.id}`);
 
@@ -149,7 +142,7 @@ class BankService {
             message: "2FA code sent to your email",
             bank_id: bank.id,
             requires_2fa: true,
-            otp_expires_in: BANK_2FA_EXPIRY_MINUTES * 60, // seconds
+            otp_expires_in: sendResult.expires_in,
         };
     }
 
@@ -157,7 +150,7 @@ class BankService {
      * Bank Login - Step 2: Verify 2FA and create session
      */
     static async verify2FA(verifyData, ip, userAgent) {
-        const { bank_id, otp_code } = verifyData;
+        const {bank_id, otp_code} = verifyData;
 
         // Get bank
         const bank = await db.oneOrNone(
@@ -170,42 +163,19 @@ class BankService {
             throw ApiError.notFound("Bank not found or not active");
         }
 
-        // Verify OTP
-        const otp = await db.oneOrNone(
-            `SELECT id, otp_code, attempts, expires_at
-             FROM bank_otps 
-             WHERE bank_id = $1 AND otp_type = 'LOGIN_2FA' AND is_used = false
-             ORDER BY created_at DESC LIMIT 1`,
-            [bank_id]
-        );
-
-        if (!otp) {
-            throw ApiError.badRequest("No pending 2FA verification. Please login again.");
-        }
-
-        if (otp.attempts >= 3) {
-            await this.logSecurityEvent(bank_id, "2FA_MAX_ATTEMPTS", ip);
-            throw ApiError.forbidden("Too many attempts. Please login again.");
-        }
-
-        if (new Date(otp.expires_at) < new Date()) {
-            throw ApiError.badRequest("2FA code expired. Please login again.");
-        }
-
-        if (otp.otp_code !== otp_code) {
-            await db.none(
-                "UPDATE bank_otps SET attempts = attempts + 1 WHERE id = $1",
-                [otp.id]
-            );
-            throw ApiError.badRequest("Invalid 2FA code");
-        }
-
-        // Mark OTP as used
-        await db.none("UPDATE bank_otps SET is_used = true WHERE id = $1", [otp.id]);
+        // Verify OTP using shared service
+        await OtpService.verifyOtp({
+            entityType: "BANK",
+            entityId: bank_id,
+            otpCode: otp_code,
+            purpose: "LOGIN_2FA",
+        });
 
         // Create session
-        const sessionToken = crypto.randomBytes(32).toString("hex");
-        const expiresAt = new Date(Date.now() + BANK_SESSION_HOURS * 60 * 60 * 1000);
+        const sessionToken = TokenService.generateRandomToken(32);
+        const expiresAt = new Date(
+            Date.now() + BANK_SESSION_HOURS * 60 * 60 * 1000
+        );
 
         await db.none(
             `INSERT INTO bank_sessions (bank_id, session_token, ip_address, user_agent, expires_at)
@@ -259,7 +229,12 @@ class BankService {
             await db.none(
                 `INSERT INTO bank_audit_logs (bank_id, event_type, ip_address, details)
                  VALUES ($1, $2, $3, $4)`,
-                [bankId, eventType, ip, details ? JSON.stringify(details) : null]
+                [
+                    bankId,
+                    eventType,
+                    ip,
+                    details ? JSON.stringify(details) : null,
+                ]
             );
         } catch (error) {
             // Don't fail the main operation if logging fails
@@ -282,24 +257,40 @@ class BankService {
 
         // Always return success to prevent email enumeration
         if (!bank) {
+            // Add artificial delay
+            await new Promise((r) => setTimeout(r, 1000));
             return {
-                message: "If a bank with that email exists, a reset link has been sent.",
+                message:
+                    "If a bank with that email exists, a reset link has been sent.",
             };
         }
 
-        // Generate reset token and OTP
+        // Generate reset token
         const resetToken = this.generateResetToken();
         const hashedToken = this.hashToken(resetToken);
-        const otpCode = this.generateOtp();
-        const expiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes (shorter for banks)
+        const expiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
+        // Invalid previous tokens
         await db.none(
-            `INSERT INTO bank_password_resets (bank_id, token_hash, otp_code, expires_at)
-             VALUES ($1, $2, $3, $4)
-             ON CONFLICT (bank_id) 
-             DO UPDATE SET token_hash = $2, otp_code = $3, expires_at = $4, attempts = 0, created_at = NOW()`,
-            [bank.id, hashedToken, otpCode, expiry]
+            "UPDATE password_resets SET is_used = TRUE WHERE entity_type = 'BANK' AND entity_id = $1",
+            [bank.id]
         );
+
+        // Store token in Generic password_resets
+        await db.none(
+            `INSERT INTO password_resets (entity_type, entity_id, token, expires_at)
+             VALUES ('BANK', $1, $2, $3)`,
+            [bank.id, hashedToken, expiry]
+        );
+
+        // Create OTP using shared service (without sending email yet)
+        const otpCode = await OtpService.createOtp({
+            entityType: "BANK",
+            entityId: bank.id,
+            sentTo: bank.business_email,
+            purpose: "PASSWORD_RESET",
+            channel: "EMAIL",
+        });
 
         // Send reset email with token and OTP
         await emailService.sendPasswordReset(
@@ -312,7 +303,8 @@ class BankService {
         logger.info(`Bank password reset requested: ${bank.id}`);
 
         return {
-            message: "If a bank with that email exists, a reset link has been sent.",
+            message:
+                "If a bank with that email exists, a reset link has been sent.",
         };
     }
 
@@ -320,15 +312,15 @@ class BankService {
      * Reset password with token and OTP
      */
     static async resetPassword(resetData) {
-        const { token, otp_code, new_password } = resetData;
+        const {token, otp_code, new_password} = resetData;
 
         const hashedToken = this.hashToken(token);
 
+        // Verify token in password_resets
         const reset = await db.oneOrNone(
-            `SELECT pr.id, pr.bank_id, pr.otp_code, pr.attempts, pr.expires_at, b.bank_name
-             FROM bank_password_resets pr
-             JOIN banks b ON b.id = pr.bank_id
-             WHERE pr.token_hash = $1 AND pr.is_used = false`,
+            `SELECT id, entity_id as bank_id
+             FROM password_resets
+             WHERE token = $1 AND entity_type = 'BANK' AND is_used = false AND expires_at > NOW()`,
             [hashedToken]
         );
 
@@ -336,21 +328,13 @@ class BankService {
             throw ApiError.badRequest("Invalid or expired reset token");
         }
 
-        if (reset.attempts >= 3) {
-            throw ApiError.forbidden("Too many attempts. Please request a new reset link.");
-        }
-
-        if (new Date(reset.expires_at) < new Date()) {
-            throw ApiError.badRequest("Reset token expired. Please request a new one.");
-        }
-
-        if (reset.otp_code !== otp_code) {
-            await db.none(
-                "UPDATE bank_password_resets SET attempts = attempts + 1 WHERE id = $1",
-                [reset.id]
-            );
-            throw ApiError.badRequest("Invalid OTP code");
-        }
+        // Verify OTP using shared service
+        await OtpService.verifyOtp({
+            entityType: "BANK",
+            entityId: reset.bank_id,
+            otpCode: otp_code,
+            purpose: "PASSWORD_RESET",
+        });
 
         // Update password
         const hashedPassword = await this.hashPassword(new_password);
@@ -360,11 +344,14 @@ class BankService {
                 hashedPassword,
                 reset.bank_id,
             ]);
-            await t.none("UPDATE bank_password_resets SET is_used = true WHERE id = $1", [
-                reset.id,
-            ]);
+            await t.none(
+                "UPDATE password_resets SET is_used = true WHERE id = $1",
+                [reset.id]
+            );
             // Invalidate all sessions
-            await t.none("DELETE FROM bank_sessions WHERE bank_id = $1", [reset.bank_id]);
+            await t.none("DELETE FROM bank_sessions WHERE bank_id = $1", [
+                reset.bank_id,
+            ]);
         });
 
         // Log password change
@@ -373,7 +360,8 @@ class BankService {
         logger.info(`Bank password reset completed: ${reset.bank_id}`);
 
         return {
-            message: "Password reset successful. Please login with your new password.",
+            message:
+                "Password reset successful. Please login with your new password.",
         };
     }
 
@@ -381,7 +369,7 @@ class BankService {
      * Change password (authenticated)
      */
     static async changePassword(bankId, passwordData, ip) {
-        const { current_password, new_password } = passwordData;
+        const {current_password, new_password} = passwordData;
 
         const bank = await db.oneOrNone(
             "SELECT id, password_hash FROM banks WHERE id = $1",
@@ -392,7 +380,10 @@ class BankService {
             throw ApiError.notFound("Bank not found");
         }
 
-        const isValidPassword = await this.comparePassword(current_password, bank.password_hash);
+        const isValidPassword = await this.comparePassword(
+            current_password,
+            bank.password_hash
+        );
         if (!isValidPassword) {
             throw ApiError.unauthorized("Current password is incorrect");
         }
@@ -419,38 +410,32 @@ class BankService {
     // ============================
 
     static async refreshToken(refreshToken) {
-        try {
-            const decoded = jwt.verify(refreshToken, config.jwt.refreshSecret);
+        // Verify using shared service
+        const decoded = TokenService.verifyRefreshToken(refreshToken);
 
-            if (decoded.entity_type !== "BANK") {
-                throw ApiError.unauthorized("Invalid token type");
-            }
-
-            const bank = await db.oneOrNone(
-                "SELECT id, bank_name, status FROM banks WHERE id = $1 AND status = 'ACTIVE'",
-                [decoded.bank_id]
-            );
-
-            if (!bank) {
-                throw ApiError.unauthorized("Bank not found or inactive");
-            }
-
-            const accessToken = this.generateAccessToken({
-                bank_id: bank.id,
-                bank_name: bank.bank_name,
-            });
-
-            return {
-                access_token: accessToken,
-                token_type: "Bearer",
-                expires_in: 900, // 15 minutes
-            };
-        } catch (error) {
-            if (error.name === "TokenExpiredError") {
-                throw ApiError.unauthorized("Refresh token expired");
-            }
-            throw ApiError.unauthorized("Invalid refresh token");
+        if (decoded.entity_type !== "BANK") {
+            throw ApiError.unauthorized("Invalid token type");
         }
+
+        const bank = await db.oneOrNone(
+            "SELECT id, bank_name, status FROM banks WHERE id = $1 AND status = 'ACTIVE'",
+            [decoded.bank_id]
+        );
+
+        if (!bank) {
+            throw ApiError.unauthorized("Bank not found or inactive");
+        }
+
+        const accessToken = this.generateAccessToken({
+            bank_id: bank.id,
+            bank_name: bank.bank_name,
+        });
+
+        return {
+            access_token: accessToken,
+            token_type: "Bearer",
+            expires_in: 900, // 15 minutes
+        };
     }
 
     // ============================
@@ -558,7 +543,9 @@ class BankService {
             throw ApiError.notFound("Session not found");
         }
 
-        await this.logSecurityEvent(bankId, "SESSION_TERMINATED", ip, { sessionId });
+        await this.logSecurityEvent(bankId, "SESSION_TERMINATED", ip, {
+            sessionId,
+        });
 
         return {
             message: "Session terminated successfully",
@@ -599,32 +586,19 @@ class BankService {
             throw ApiError.forbidden("Bank account is not active");
         }
 
-        // Rate limit: Max 3 OTPs per hour
-        const recentOtps = await db.one(
-            `SELECT COUNT(*) as count FROM bank_otps 
-             WHERE bank_id = $1 AND created_at > NOW() - INTERVAL '1 hour'`,
-            [bankId]
-        );
-
-        if (parseInt(recentOtps.count) >= 3) {
-            throw ApiError.tooManyRequests("Too many OTP requests. Try again later.");
-        }
-
-        const otpType = purpose === "LOGIN" ? "LOGIN_2FA" : "PASSWORD_RESET";
-        const otpCode = this.generateOtp();
-        const otpExpiry = new Date(Date.now() + BANK_2FA_EXPIRY_MINUTES * 60 * 1000);
-
-        await db.none(
-            `INSERT INTO bank_otps (bank_id, otp_code, otp_type, expires_at)
-             VALUES ($1, $2, $3, $4)`,
-            [bankId, otpCode, otpType, otpExpiry]
-        );
-
-        await emailService.sendOtp(bank.business_email, otpCode, purpose, bank.bank_name);
+        // Send OTP using shared service
+        const sendResult = await OtpService.sendOtp({
+            entityType: "BANK",
+            entityId: bank.id,
+            sentTo: bank.business_email,
+            purpose: purpose || "LOGIN_2FA",
+            channel: "EMAIL",
+            name: bank.bank_name,
+        });
 
         return {
             message: "OTP sent successfully",
-            expires_in: BANK_2FA_EXPIRY_MINUTES * 60,
+            expires_in: sendResult.expires_in,
         };
     }
 }
