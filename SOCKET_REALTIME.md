@@ -41,13 +41,15 @@ socket.on('connect_error', (error) => {
 The socket connection requires a valid JWT token. The token can be provided in two ways:
 
 1. **Auth object (recommended)**:
+
 ```javascript
 const socket = io(url, {
   auth: { token: 'jwt_token' }
 });
 ```
 
-2. **Query parameter**:
+1. **Query parameter**:
+
 ```javascript
 const socket = io(url + '?token=jwt_token');
 ```
@@ -57,6 +59,7 @@ const socket = io(url + '?token=jwt_token');
 ### Notification Events
 
 #### `notification`
+
 Generic notification event for all notification types.
 
 ```javascript
@@ -75,6 +78,7 @@ socket.on('notification', (data) => {
 ```
 
 #### `transaction_pending`
+
 When a shop records a transaction that needs user approval.
 
 ```javascript
@@ -93,6 +97,7 @@ socket.on('transaction_pending', (data) => {
 ```
 
 #### `payment_reminder`
+
 Payment reminder notification.
 
 ```javascript
@@ -113,6 +118,7 @@ socket.on('payment_reminder', (data) => {
 ```
 
 #### `score_update`
+
 Credit score change notification.
 
 ```javascript
@@ -130,6 +136,7 @@ socket.on('score_update', (data) => {
 ```
 
 #### `security_alert`
+
 Security alert notification.
 
 ```javascript

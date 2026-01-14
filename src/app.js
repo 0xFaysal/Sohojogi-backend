@@ -15,6 +15,7 @@ const {routes: creditScoreRoutes} = require("./modules/user/credit-score");
 const {routes: shopDiscoveryRoutes} = require("./modules/user/shop-discovery");
 const {routes: transactionsRoutes} = require("./modules/user/transactions");
 const {routes: notificationsRoutes} = require("./modules/user/notifications");
+const {routes: loansRoutes} = require("./modules/user/loans");
 const {locationRoutes} = require("./modules/location");
 const {shopRoutes} = require("./modules/auth/shop");
 const {bankRoutes} = require("./modules/auth/bank");
@@ -92,6 +93,9 @@ app.use(
     `/api/${config.app.apiVersion}/user/notifications`,
     notificationsRoutes
 );
+
+// User Bank Loans routes (eligibility, offers, applications, repayment)
+app.use(`/api/${config.app.apiVersion}/user/loans`, loansRoutes);
 
 // Shop routes (registration, login, staff management)
 app.use(`/api/${config.app.apiVersion}/shop`, shopRoutes);
