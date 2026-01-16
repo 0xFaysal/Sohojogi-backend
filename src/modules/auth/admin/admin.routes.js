@@ -11,6 +11,9 @@ const rateLimiter = require("../../../middlewares/rateLimiter");
 const adminValidation = require("./admin.validation");
 const { authenticateAdmin, requireRole, requireSuperAdmin } = require("../../../middlewares/adminAuth");
 
+// Import sub-module routes
+const { usersRoutes, shopsRoutes, disputesRoutes, transactionsRoutes, settingsRoutes, reportsRoutes } = require("../../admin");
+
 // ============================
 // PUBLIC ROUTES (Strictest rate limiting)
 // ============================
@@ -197,5 +200,65 @@ router.post(
     validate(adminValidation.createBank),
     adminController.createBank
 );
+
+// ============================
+// USER MANAGEMENT SUB-ROUTES
+// ============================
+
+/**
+ * @route   /api/v1/admin/users/*
+ * @desc    User management routes (list, details, create, update, suspend, etc.)
+ */
+router.use("/users", usersRoutes);
+
+// ============================
+// SHOP MANAGEMENT SUB-ROUTES
+// ============================
+
+/**
+ * @route   /api/v1/admin/shops/manage/*
+ * @desc    Shop management routes (list, details, update, suspend, etc.)
+ */
+router.use("/shops/manage", shopsRoutes);
+
+// ============================
+// DISPUTE MANAGEMENT SUB-ROUTES
+// ============================
+
+/**
+ * @route   /api/v1/admin/disputes/*
+ * @desc    Dispute management routes (list, details, assign, resolve, etc.)
+ */
+router.use("/disputes", disputesRoutes);
+
+// ============================
+// TRANSACTION MANAGEMENT SUB-ROUTES
+// ============================
+
+/**
+ * @route   /api/v1/admin/transactions/*
+ * @desc    Transaction management routes (list, details, cancel, refund, etc.)
+ */
+router.use("/transactions", transactionsRoutes);
+
+// ============================
+// SYSTEM SETTINGS SUB-ROUTES
+// ============================
+
+/**
+ * @route   /api/v1/admin/settings/*
+ * @desc    System settings routes (settings, tiers, payments, audit logs, health)
+ */
+router.use("/settings", settingsRoutes);
+
+// ============================
+// REPORTS & ANALYTICS SUB-ROUTES
+// ============================
+
+/**
+ * @route   /api/v1/admin/reports/*
+ * @desc    Platform reports and analytics (overview, revenue, growth, export)
+ */
+router.use("/reports", reportsRoutes);
 
 module.exports = router;
