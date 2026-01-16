@@ -24,6 +24,11 @@ const {shopRoutes} = require("./modules/auth/shop");
 const {bankRoutes} = require("./modules/auth/bank");
 const {adminRoutes} = require("./modules/auth/admin");
 
+// Shop Module routes (profile, customers, dues, etc.)
+const {profileRoutes: shopProfileRoutes} = require("./modules/shop/profile");
+const {customersRoutes: shopCustomersRoutes} = require("./modules/shop/customers");
+const {dueRoutes: shopDueRoutes} = require("./modules/shop/due");
+
 // Import services
 const CleanupService = require("./services/cleanup.service");
 
@@ -115,6 +120,15 @@ app.use(`/api/${config.app.apiVersion}/feedback`, feedbackRoutes);
 
 // Shop routes (registration, login, staff management)
 app.use(`/api/${config.app.apiVersion}/shop`, shopRoutes);
+
+// Shop Profile routes (profile, settings, bank accounts, working hours)
+app.use(`/api/${config.app.apiVersion}/shop/profile`, shopProfileRoutes);
+
+// Shop Customer routes (customers, credit verification, transactions)
+app.use(`/api/${config.app.apiVersion}/shop/customers`, shopCustomersRoutes);
+
+// Shop Due routes (dues, payments, reminders, overdue management)
+app.use(`/api/${config.app.apiVersion}/shop/dues`, shopDueRoutes);
 
 // Bank routes (login, profile - banks are created by admin)
 app.use(`/api/${config.app.apiVersion}/bank`, bankRoutes);
