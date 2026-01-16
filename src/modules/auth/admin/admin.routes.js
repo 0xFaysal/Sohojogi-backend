@@ -12,7 +12,16 @@ const adminValidation = require("./admin.validation");
 const { authenticateAdmin, requireRole, requireSuperAdmin } = require("../../../middlewares/adminAuth");
 
 // Import sub-module routes
-const { usersRoutes, shopsRoutes, disputesRoutes, transactionsRoutes, settingsRoutes, reportsRoutes, banksRoutes } = require("../../admin");
+const {
+    usersRoutes,
+    shopsRoutes,
+    disputesRoutes,
+    transactionsRoutes,
+    settingsRoutes,
+    reportsRoutes,
+    banksRoutes,
+    auditRoutes,
+} = require("../../admin");
 
 // ============================
 // PUBLIC ROUTES (Strictest rate limiting)
@@ -156,7 +165,11 @@ router.get("/sessions", authenticateAdmin, adminController.getSessions);
  * @route   DELETE /api/v1/admin/sessions/:sessionId
  * @desc    Revoke a specific session
  */
-router.delete("/sessions/:sessionId", authenticateAdmin, adminController.revokeSession);
+router.delete(
+    "/sessions/:sessionId",
+    authenticateAdmin,
+    adminController.revokeSession
+);
 
 // ============================
 // SHOP APPROVAL (Admin, Moderator)
@@ -255,5 +268,15 @@ router.use("/settings", settingsRoutes);
  * @desc    Platform reports and analytics (overview, revenue, growth, export)
  */
 router.use("/reports", reportsRoutes);
+
+// ============================
+// AUDIT & SECURITY SUB-ROUTES
+// ============================
+
+/**
+ * @route   /api/v1/admin/audit/*
+ * @desc    Audit logs, security alerts, blacklist, sessions, backup, DB health
+ */
+router.use("/audit", auditRoutes);
 
 module.exports = router;
