@@ -31,6 +31,7 @@ const {dueRoutes: shopDueRoutes} = require("./modules/shop/due");
 const {productsRoutes: shopProductsRoutes} = require("./modules/shop/products");
 const {reportsRoutes: shopReportsRoutes} = require("./modules/shop/reports");
 const {paymentsRoutes: shopPaymentsRoutes} = require("./modules/shop/payments");
+const {posRoutes: shopPosRoutes} = require("./modules/shop/pos");
 
 // Import services
 const CleanupService = require("./services/cleanup.service");
@@ -141,6 +142,9 @@ app.use(`/api/${config.app.apiVersion}/shop/reports`, shopReportsRoutes);
 
 // Shop Payments routes (SSL payments, settlements, receipts, disbursements)
 app.use(`/api/${config.app.apiVersion}/shop/payments`, shopPaymentsRoutes);
+
+// Shop POS routes (point of sale, cart, checkout, hold/resume, receipts)
+app.use(`/api/${config.app.apiVersion}/shop/pos`, shopPosRoutes);
 
 // Bank routes (login, profile - banks are created by admin)
 app.use(`/api/${config.app.apiVersion}/bank`, bankRoutes);
