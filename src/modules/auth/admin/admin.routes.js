@@ -12,7 +12,7 @@ const adminValidation = require("./admin.validation");
 const { authenticateAdmin, requireRole, requireSuperAdmin } = require("../../../middlewares/adminAuth");
 
 // Import sub-module routes
-const { usersRoutes, shopsRoutes, disputesRoutes, transactionsRoutes, settingsRoutes, reportsRoutes } = require("../../admin");
+const { usersRoutes, shopsRoutes, disputesRoutes, transactionsRoutes, settingsRoutes, reportsRoutes, banksRoutes } = require("../../admin");
 
 // ============================
 // PUBLIC ROUTES (Strictest rate limiting)
@@ -186,20 +186,15 @@ router.post(
 );
 
 // ============================
-// BANK MANAGEMENT (Super Admin Only)
+// BANK MANAGEMENT SUB-ROUTES
 // ============================
 
 /**
- * @route   POST /api/v1/admin/banks
- * @desc    Create new bank
+ * @route   /api/v1/admin/banks/*
+ * @desc    Bank management routes (list, details, create, update, suspend, activate, delete, etc.)
+ * @note    Legacy single route replaced with comprehensive bank management module
  */
-router.post(
-    "/banks",
-    authenticateAdmin,
-    requireSuperAdmin,
-    validate(adminValidation.createBank),
-    adminController.createBank
-);
+router.use("/banks", banksRoutes);
 
 // ============================
 // USER MANAGEMENT SUB-ROUTES
