@@ -102,11 +102,19 @@ router.get('/data/download', standardLimiter, securityController.getDataDownload
 // GET /qr - Get QR settings
 router.get('/qr', standardLimiter, securityController.getQRSettings);
 
+// GET /qr/image - Get QR code image
+// Query: size (default 200), errorLevel (L/M/Q/H, default M), asImage (true/false)
+router.get('/qr/image', standardLimiter, securityController.getQRCodeImage);
+
 // PUT /qr - Update QR settings
 router.put('/qr', standardLimiter, validate(securityValidation.updateQRSettings), securityController.updateQRSettings);
 
 // POST /qr/regenerate - Regenerate QR code
 router.post('/qr/regenerate', strictLimiter, securityController.regenerateQRCode);
+
+// POST /qr/verify - Verify a QR code (for shops)
+// Body: { qrCode: string }
+router.post('/qr/verify', standardLimiter, securityController.verifyQRCode);
 
 
 /**
