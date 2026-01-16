@@ -32,6 +32,8 @@ const {productsRoutes: shopProductsRoutes} = require("./modules/shop/products");
 const {reportsRoutes: shopReportsRoutes} = require("./modules/shop/reports");
 const {paymentsRoutes: shopPaymentsRoutes} = require("./modules/shop/payments");
 const {posRoutes: shopPosRoutes} = require("./modules/shop/pos");
+const {communicationRoutes: shopCommunicationRoutes} = require("./modules/shop/communication");
+const {reviewsRoutes: shopReviewsRoutes} = require("./modules/shop/reviews");
 
 // Import services
 const CleanupService = require("./services/cleanup.service");
@@ -145,6 +147,12 @@ app.use(`/api/${config.app.apiVersion}/shop/payments`, shopPaymentsRoutes);
 
 // Shop POS routes (point of sale, cart, checkout, hold/resume, receipts)
 app.use(`/api/${config.app.apiVersion}/shop/pos`, shopPosRoutes);
+
+// Shop Communication routes (bulk SMS, templates, reminders)
+app.use(`/api/${config.app.apiVersion}/shop/communication`, shopCommunicationRoutes);
+
+// Shop Reviews routes (ratings, reviews, responses, analytics)
+app.use(`/api/${config.app.apiVersion}/shop/reviews`, shopReviewsRoutes);
 
 // Bank routes (login, profile - banks are created by admin)
 app.use(`/api/${config.app.apiVersion}/bank`, bankRoutes);
