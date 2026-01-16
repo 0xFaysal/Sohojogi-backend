@@ -293,6 +293,97 @@ const adminPermission = (...requiredPermissions) => {
     });
 };
 
+/**
+ * Authenticate any user type (USER, SHOP, BANK, ADMIN)
+ * Used for common routes like Chat and Feedback
+ * Attaches req.user with { type, id, ...details }
+ */
+const authenticateAny = asyncHandler(async (req, res, next) => {
+    const authHeader = req.headers.authorization;
+    
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        throw ApiError.unauthorized('Access token required');
+    }
+    
+    const token = authHeader.split(' ')[1];
+    
+    if (!token) {
+        throw ApiError.unauthorized('Access token required');
+    }
+    
+    try {
+        const decoded = jwt.verify(token, config.jwt.accessSecret);
+        const userType = decoded.type || 'USER';
+        
+        let entity = null;
+        
+        switch (userType) {
+            case 'USER':
+                entity = await db.oneOrNone(
+                    `SELECT id, first_name, last_name, full_name, email, phone, status, profile_photo
+                     FROM users WHERE id = $1`,
+                    [decoded.id]
+                );
+                if (!entity) throw ApiError.unauthorized('User not found');
+                if (entity.status !== 'ACTIVE') throw ApiError.forbidden('Account is not active');
+                break;
+                
+            case 'SHOP':
+                entity = await db.oneOrNone(
+                    `SELECT id, shop_name as name, shop_code, owner_id, status, logo_url as profile_photo
+                     FROM shops WHERE id = $1`,
+                    [decoded.id]
+                );
+                if (!entity) throw ApiError.unauthorized('Shop not found');
+                if (entity.status !== 'ACTIVE') throw ApiError.forbidden('Shop is not active');
+                break;
+                
+            case 'BANK':
+                entity = await db.oneOrNone(
+                    `SELECT bu.id, bu.full_name as name, bu.email, bu.status, b.bank_name, b.id as bank_id
+                     FROM bank_users bu
+                     JOIN banks b ON bu.bank_id = b.id
+                     WHERE bu.id = $1`,
+                    [decoded.id]
+                );
+                if (!entity) throw ApiError.unauthorized('Bank user not found');
+                if (entity.status !== 'ACTIVE') throw ApiError.forbidden('Bank account is not active');
+                break;
+                
+            case 'ADMIN':
+                entity = await db.oneOrNone(
+                    `SELECT id, username, email, first_name, last_name, role, status
+                     FROM admins WHERE id = $1`,
+                    [decoded.id]
+                );
+                if (!entity) throw ApiError.unauthorized('Admin not found');
+                if (entity.status !== 'ACTIVE') throw ApiError.forbidden('Admin account is not active');
+                break;
+                
+            default:
+                throw ApiError.unauthorized('Invalid user type');
+        }
+        
+        // Attach unified user object
+        req.user = {
+            type: userType,
+            id: entity.id,
+            ...entity
+        };
+        req.tokenPayload = decoded;
+        
+        next();
+    } catch (error) {
+        if (error.name === 'TokenExpiredError') {
+            throw ApiError.unauthorized('Access token expired');
+        }
+        if (error.name === 'JsonWebTokenError') {
+            throw ApiError.unauthorized('Invalid access token');
+        }
+        throw error;
+    }
+});
+
 module.exports = {
     authenticate,
     optionalAuth,
@@ -300,5 +391,6 @@ module.exports = {
     authenticateShop,
     authenticateBank,
     authenticateAdmin,
-    adminPermission
+    adminPermission,
+    authenticateAny
 };

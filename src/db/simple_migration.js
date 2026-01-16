@@ -8,7 +8,8 @@ const { db } = require('../config/database');
 // Change this filename to the SQL file you want to run
 // const SQL_FILENAME = '005_remove_shop_staff.sql'; 
 // const SQL_FILENAME = '006_credit_score_config_table.sql';
-const SQL_FILENAME = '007_update_tier_names_constraint.sql';
+// const SQL_FILENAME = '007_update_tier_names_constraint.sql';
+const SQL_FILENAME = '008_add_feedback_and_block_lists.sql';
 // ==========================================
 
 async function runSimpleMigration() {

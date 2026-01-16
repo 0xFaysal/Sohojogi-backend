@@ -16,6 +16,9 @@ const {routes: shopDiscoveryRoutes} = require("./modules/user/shop-discovery");
 const {routes: transactionsRoutes} = require("./modules/user/transactions");
 const {routes: notificationsRoutes} = require("./modules/user/notifications");
 const {routes: loansRoutes} = require("./modules/user/loans");
+const {routes: securityRoutes} = require("./modules/user/security");
+const {chatRoutes} = require("./modules/common/chat");
+const {feedbackRoutes} = require("./modules/common/feedback");
 const {locationRoutes} = require("./modules/location");
 const {shopRoutes} = require("./modules/auth/shop");
 const {bankRoutes} = require("./modules/auth/bank");
@@ -96,6 +99,19 @@ app.use(
 
 // User Bank Loans routes (eligibility, offers, applications, repayment)
 app.use(`/api/${config.app.apiVersion}/user/loans`, loansRoutes);
+
+// User Security routes (2FA, biometric, PIN, devices, privacy, activity)
+app.use(`/api/${config.app.apiVersion}/user/security`, securityRoutes);
+
+// =====================
+// COMMON ROUTES (All User Types)
+// =====================
+
+// Chat routes (real-time messaging for USER, SHOP, BANK, ADMIN)
+app.use(`/api/${config.app.apiVersion}/chat`, chatRoutes);
+
+// Feedback routes (submit feedback - USER, SHOP, BANK | manage - ADMIN)
+app.use(`/api/${config.app.apiVersion}/feedback`, feedbackRoutes);
 
 // Shop routes (registration, login, staff management)
 app.use(`/api/${config.app.apiVersion}/shop`, shopRoutes);

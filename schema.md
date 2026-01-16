@@ -2159,6 +2159,37 @@ Due Creation → Payment → Receipt Generation → Settlement (if via PG) → T
 | otp_verifications | 24 hours | Delete after verification |
 | generated_reports | 30 days | Delete expired |
 | messages | 3 years | Archive after 1 year |
+| feedback | 2 years | Archive after 1 year |
+
+---
+
+## Table: feedback
+
+| Attribute Name | Constraints |
+|----------------|-------------|
+| id (PK) | SERIAL PRIMARY KEY |
+| submitter_type | VARCHAR(10) CHECK (submitter_type IN ('USER', 'SHOP', 'BANK')), NOT NULL |
+| submitter_id | UUID, NOT NULL |
+| submitter_name | VARCHAR(200), NULL |
+| category | VARCHAR(20) CHECK (category IN ('BUG_REPORT', 'FEATURE_REQUEST', 'GENERAL', 'USABILITY', 'PERFORMANCE', 'SUGGESTION', 'COMPLAINT', 'APPRECIATION')), NOT NULL |
+| rating | INT CHECK (rating BETWEEN 1 AND 5), NULL |
+| title | VARCHAR(200), NOT NULL |
+| description | TEXT, NOT NULL |
+| status | VARCHAR(15) DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'REVIEWED', 'RESPONDED', 'RESOLVED', 'DISMISSED')) |
+| admin_response | TEXT, NULL |
+| responded_by (FK → admins) | UUID, NULL |
+| responded_at | TIMESTAMPTZ NULL |
+| app_version | VARCHAR(50), NULL |
+| device_info | JSONB, NULL |
+| created_at | TIMESTAMPTZ DEFAULT NOW() |
+| updated_at | TIMESTAMPTZ DEFAULT NOW() |
+
+**Indexes:**
+
+- `idx_feedback_submitter` - (submitter_type, submitter_id)
+- `idx_feedback_category` - (category)
+- `idx_feedback_status` - (status)
+- `idx_feedback_created` - (created_at DESC)
 
 ---
 
