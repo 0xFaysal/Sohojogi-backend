@@ -9,7 +9,8 @@ const { db } = require('../config/database');
 // const SQL_FILENAME = '005_remove_shop_staff.sql'; 
 // const SQL_FILENAME = '006_credit_score_config_table.sql';
 // const SQL_FILENAME = '007_update_tier_names_constraint.sql';
-const SQL_FILENAME = '008_add_feedback_and_block_lists.sql';
+// const SQL_FILENAME = '008_add_feedback_and_block_lists.sql';
+const SQL_FILENAME = '009_shop_tier_system.sql';
 // ==========================================
 
 async function runSimpleMigration() {

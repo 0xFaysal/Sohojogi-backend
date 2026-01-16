@@ -23,6 +23,10 @@ const validation = require('./reports.validation');
 const validate = require('../../../middleware/validate');
 const { authenticateShop } = require('../../../middleware/shopAuth');
 const { generalLimiter } = require('../../../middleware/rateLimiter');
+const {
+    requireFeature,
+    requireTier,
+} = require("../../../middlewares/tierMiddleware");
 
 // Apply shop authentication to all routes
 router.use(authenticateShop);
@@ -36,11 +40,7 @@ router.use(authenticateShop);
  * @desc    Get comprehensive shop dashboard
  * @access  Private (Shop)
  */
-router.get(
-  '/dashboard',
-  generalLimiter,
-  reportsController.getDashboard
-);
+router.get("/dashboard", generalLimiter, reportsController.getDashboard);
 
 // ========================================
 // PERIOD REPORTS (S-RPT-002 to S-RPT-005)
@@ -52,10 +52,10 @@ router.get(
  * @access  Private (Shop)
  */
 router.get(
-  '/daily',
-  generalLimiter,
-  validate(validation.dailyReportQuery, 'query'),
-  reportsController.getDailyReport
+    "/daily",
+    generalLimiter,
+    validate(validation.dailyReportQuery, "query"),
+    reportsController.getDailyReport
 );
 
 /**
@@ -64,10 +64,10 @@ router.get(
  * @access  Private (Shop)
  */
 router.get(
-  '/weekly',
-  generalLimiter,
-  validate(validation.weeklyReportQuery, 'query'),
-  reportsController.getWeeklyReport
+    "/weekly",
+    generalLimiter,
+    validate(validation.weeklyReportQuery, "query"),
+    reportsController.getWeeklyReport
 );
 
 /**
@@ -76,10 +76,10 @@ router.get(
  * @access  Private (Shop)
  */
 router.get(
-  '/monthly',
-  generalLimiter,
-  validate(validation.monthlyReportQuery, 'query'),
-  reportsController.getMonthlyReport
+    "/monthly",
+    generalLimiter,
+    validate(validation.monthlyReportQuery, "query"),
+    reportsController.getMonthlyReport
 );
 
 /**
@@ -88,10 +88,10 @@ router.get(
  * @access  Private (Shop)
  */
 router.get(
-  '/yearly',
-  generalLimiter,
-  validate(validation.yearlyReportQuery, 'query'),
-  reportsController.getYearlyReport
+    "/yearly",
+    generalLimiter,
+    validate(validation.yearlyReportQuery, "query"),
+    reportsController.getYearlyReport
 );
 
 // ========================================
@@ -104,10 +104,10 @@ router.get(
  * @access  Private (Shop)
  */
 router.get(
-  '/customers',
-  generalLimiter,
-  validate(validation.customerAnalyticsQuery, 'query'),
-  reportsController.getCustomerAnalytics
+    "/customers",
+    generalLimiter,
+    validate(validation.customerAnalyticsQuery, "query"),
+    reportsController.getCustomerAnalytics
 );
 
 /**
@@ -115,11 +115,7 @@ router.get(
  * @desc    Get overdue report with aging analysis
  * @access  Private (Shop)
  */
-router.get(
-  '/overdue',
-  generalLimiter,
-  reportsController.getOverdueReport
-);
+router.get("/overdue", generalLimiter, reportsController.getOverdueReport);
 
 /**
  * @route   GET /api/v1/shop/reports/collection
@@ -127,10 +123,10 @@ router.get(
  * @access  Private (Shop)
  */
 router.get(
-  '/collection',
-  generalLimiter,
-  validate(validation.collectionReportQuery, 'query'),
-  reportsController.getCollectionReport
+    "/collection",
+    generalLimiter,
+    validate(validation.collectionReportQuery, "query"),
+    reportsController.getCollectionReport
 );
 
 // ========================================
@@ -140,25 +136,27 @@ router.get(
 /**
  * @route   GET /api/v1/shop/reports/trending
  * @desc    Get trending products and items
- * @access  Private (Shop)
+ * @access  Private (Shop - PRO/ENTERPRISE only)
  */
 router.get(
-  '/trending',
-  generalLimiter,
-  validate(validation.trendingItemsQuery, 'query'),
-  reportsController.getTrendingItems
+    "/trending",
+    generalLimiter,
+    requireFeature("trending_products"), // PRO+ feature
+    validate(validation.trendingItemsQuery, "query"),
+    reportsController.getTrendingItems
 );
 
 /**
  * @route   GET /api/v1/shop/reports/export
  * @desc    Export data as CSV or JSON
- * @access  Private (Shop)
+ * @access  Private (Shop - PRO/ENTERPRISE only)
  */
 router.get(
-  '/export',
-  generalLimiter,
-  validate(validation.exportDataQuery, 'query'),
-  reportsController.exportData
+    "/export",
+    generalLimiter,
+    requireFeature("export_pdf"), // PRO+ feature
+    validate(validation.exportDataQuery, "query"),
+    reportsController.exportData
 );
 
 module.exports = router;

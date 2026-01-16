@@ -15,6 +15,10 @@ const communicationValidation = require('./communication.validation');
 const validate = require('../../../middlewares/validate');
 const { authenticateShop } = require('../../../middlewares/shopAuth');
 const { generalLimiter, strictLimiter } = require('../../../middlewares/rateLimiter');
+const {
+    requireFeature,
+    checkUsageLimit,
+} = require("../../../middlewares/tierMiddleware");
 
 // All routes require shop authentication
 router.use(authenticateShop);
@@ -29,7 +33,11 @@ router.use(authenticateShop);
  * @access  Shop (authenticated)
  * @feature S-COM-007
  */
-router.get('/templates', generalLimiter, communicationController.getMessageTemplates);
+router.get(
+    "/templates",
+    generalLimiter,
+    communicationController.getMessageTemplates
+);
 
 /**
  * @route   POST /api/shop/communication/templates
@@ -38,10 +46,10 @@ router.get('/templates', generalLimiter, communicationController.getMessageTempl
  * @feature S-COM-007
  */
 router.post(
-  '/templates',
-  generalLimiter,
-  validate(communicationValidation.createMessageTemplate),
-  communicationController.createMessageTemplate
+    "/templates",
+    generalLimiter,
+    validate(communicationValidation.createMessageTemplate),
+    communicationController.createMessageTemplate
 );
 
 /**
@@ -51,10 +59,10 @@ router.post(
  * @feature S-COM-007
  */
 router.put(
-  '/templates/:templateId',
-  generalLimiter,
-  validate(communicationValidation.updateMessageTemplate),
-  communicationController.updateMessageTemplate
+    "/templates/:templateId",
+    generalLimiter,
+    validate(communicationValidation.updateMessageTemplate),
+    communicationController.updateMessageTemplate
 );
 
 /**
@@ -64,10 +72,10 @@ router.put(
  * @feature S-COM-007
  */
 router.delete(
-  '/templates/:templateId',
-  generalLimiter,
-  validate(communicationValidation.templateIdParam),
-  communicationController.deleteMessageTemplate
+    "/templates/:templateId",
+    generalLimiter,
+    validate(communicationValidation.templateIdParam),
+    communicationController.deleteMessageTemplate
 );
 
 // ================================================
@@ -80,19 +88,24 @@ router.delete(
  * @access  Shop (authenticated)
  * @feature S-COM-005
  */
-router.get('/reminders/settings', generalLimiter, communicationController.getReminderSettings);
+router.get(
+    "/reminders/settings",
+    generalLimiter,
+    communicationController.getReminderSettings
+);
 
 /**
  * @route   PUT /api/shop/communication/reminders/settings
  * @desc    Update auto reminder settings
- * @access  Shop (authenticated)
+ * @access  Shop (authenticated) - PRO+ for auto reminders
  * @feature S-COM-005
  */
 router.put(
-  '/reminders/settings',
-  generalLimiter,
-  validate(communicationValidation.updateReminderSettings),
-  communicationController.updateReminderSettings
+    "/reminders/settings",
+    generalLimiter,
+    requireFeature("auto_reminders"), // PRO+ feature for auto reminders
+    validate(communicationValidation.updateReminderSettings),
+    communicationController.updateReminderSettings
 );
 
 /**
@@ -102,40 +115,43 @@ router.put(
  * @feature S-COM-005
  */
 router.post(
-  '/reminders/send',
-  strictLimiter,
-  validate(communicationValidation.sendCustomerReminder),
-  communicationController.sendCustomerReminder
+    "/reminders/send",
+    strictLimiter,
+    validate(communicationValidation.sendCustomerReminder),
+    communicationController.sendCustomerReminder
 );
 
 // ================================================
-// Bulk SMS (S-COM-004)
+// Bulk SMS (S-COM-004) - PRO+ Feature
 // ================================================
 
 /**
  * @route   POST /api/shop/communication/bulk-sms
  * @desc    Send bulk SMS to customers
- * @access  Shop (authenticated)
+ * @access  Shop (authenticated) - PRO/ENTERPRISE only
  * @feature S-COM-004
  */
 router.post(
-  '/bulk-sms',
-  strictLimiter,
-  validate(communicationValidation.sendBulkSMS),
-  communicationController.sendBulkSMS
+    "/bulk-sms",
+    strictLimiter,
+    requireFeature("bulk_sms"), // PRO+ feature
+    checkUsageLimit("sms_per_month"), // Check SMS quota
+    validate(communicationValidation.sendBulkSMS),
+    communicationController.sendBulkSMS
 );
 
 /**
  * @route   GET /api/shop/communication/bulk-sms/history
  * @desc    Get bulk SMS send history
- * @access  Shop (authenticated)
+ * @access  Shop (authenticated) - PRO/ENTERPRISE only
  * @feature S-COM-004
  */
 router.get(
-  '/bulk-sms/history',
-  generalLimiter,
-  validate(communicationValidation.bulkSMSHistoryQuery),
-  communicationController.getBulkSMSHistory
+    "/bulk-sms/history",
+    generalLimiter,
+    requireFeature("bulk_sms"), // PRO+ feature
+    validate(communicationValidation.bulkSMSHistoryQuery),
+    communicationController.getBulkSMSHistory
 );
 
 module.exports = router;

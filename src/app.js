@@ -31,6 +31,7 @@ const {adminRoutes} = require("./modules/auth/admin");
 
 // Shop Module routes (profile, customers, dues, etc.)
 const {profileRoutes: shopProfileRoutes} = require("./modules/shop/profile");
+const {tierRoutes: shopTierRoutes} = require("./modules/shop/profile/tier");
 const {
     customersRoutes: shopCustomersRoutes,
 } = require("./modules/shop/customers");
@@ -138,6 +139,9 @@ app.use(`/api/${config.app.apiVersion}/shop`, shopRoutes);
 
 // Shop Profile routes (profile, settings, bank accounts, working hours)
 app.use(`/api/${config.app.apiVersion}/shop/profile`, shopProfileRoutes);
+
+// Shop Subscription/Tier routes (plans, upgrades, trials, billing)
+app.use(`/api/${config.app.apiVersion}/shop/subscription`, shopTierRoutes);
 
 // Shop Customer routes (customers, credit verification, transactions)
 app.use(`/api/${config.app.apiVersion}/shop/customers`, shopCustomersRoutes);
