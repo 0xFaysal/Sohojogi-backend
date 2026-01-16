@@ -189,6 +189,48 @@ const shopController = {
         const result = await ShopService.revokeSession(shopId, sessionId);
         return new ApiResponse(200, "Session revoked", result).send(res);
     }),
+
+    /**
+     * @route   GET /api/v1/shop/login-history
+     * @desc    Get shop's login history (S-SEC-003)
+     * @access  Private (Shop)
+     */
+    getLoginHistory: asyncHandler(async (req, res) => {
+        const shopId = req.shop.id;
+        const {
+            startDate,
+            endDate,
+            status,
+            sortOrder,
+            limit = 20,
+            page = 1,
+        } = req.query;
+        const offset = (parseInt(page) - 1) * parseInt(limit);
+
+        const filters = {startDate, endDate, status, sortOrder};
+        const result = await ShopService.getLoginHistory(
+            shopId,
+            filters,
+            parseInt(limit),
+            offset
+        );
+        return new ApiResponse(200, "Login history retrieved", result).send(
+            res
+        );
+    }),
+
+    /**
+     * @route   GET /api/v1/shop/login-stats
+     * @desc    Get shop's login statistics
+     * @access  Private (Shop)
+     */
+    getLoginStats: asyncHandler(async (req, res) => {
+        const shopId = req.shop.id;
+        const result = await ShopService.getLoginStats(shopId);
+        return new ApiResponse(200, "Login statistics retrieved", result).send(
+            res
+        );
+    }),
 };
 
 module.exports = shopController;

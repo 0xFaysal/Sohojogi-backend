@@ -14,11 +14,16 @@ const {profileRoutes} = require("./modules/user/profile");
 const {routes: creditScoreRoutes} = require("./modules/user/credit-score");
 const {routes: shopDiscoveryRoutes} = require("./modules/user/shop-discovery");
 const {routes: transactionsRoutes} = require("./modules/user/transactions");
-const {routes: notificationsRoutes} = require("./modules/user/notifications");
 const {routes: loansRoutes} = require("./modules/user/loans");
 const {routes: securityRoutes} = require("./modules/user/security");
 const {chatRoutes} = require("./modules/common/chat");
 const {feedbackRoutes} = require("./modules/common/feedback");
+const {
+    createUserNotificationRoutes,
+    createShopNotificationRoutes,
+} = require("./modules/common/notifications");
+const {authenticateUser} = require("./middlewares/auth");
+const {authenticateShop} = require("./middlewares/shopAuth");
 const {locationRoutes} = require("./modules/location");
 const {shopRoutes} = require("./modules/auth/shop");
 const {bankRoutes} = require("./modules/auth/bank");
@@ -26,13 +31,17 @@ const {adminRoutes} = require("./modules/auth/admin");
 
 // Shop Module routes (profile, customers, dues, etc.)
 const {profileRoutes: shopProfileRoutes} = require("./modules/shop/profile");
-const {customersRoutes: shopCustomersRoutes} = require("./modules/shop/customers");
+const {
+    customersRoutes: shopCustomersRoutes,
+} = require("./modules/shop/customers");
 const {dueRoutes: shopDueRoutes} = require("./modules/shop/due");
 const {productsRoutes: shopProductsRoutes} = require("./modules/shop/products");
 const {reportsRoutes: shopReportsRoutes} = require("./modules/shop/reports");
 const {paymentsRoutes: shopPaymentsRoutes} = require("./modules/shop/payments");
 const {posRoutes: shopPosRoutes} = require("./modules/shop/pos");
-const {communicationRoutes: shopCommunicationRoutes} = require("./modules/shop/communication");
+const {
+    communicationRoutes: shopCommunicationRoutes,
+} = require("./modules/shop/communication");
 const {reviewsRoutes: shopReviewsRoutes} = require("./modules/shop/reviews");
 
 // Import services
@@ -102,10 +111,10 @@ app.use(`/api/${config.app.apiVersion}/user/shops`, shopDiscoveryRoutes);
 // User Transactions routes (dues, payments, disputes)
 app.use(`/api/${config.app.apiVersion}/user/transactions`, transactionsRoutes);
 
-// User Notifications routes (alerts, preferences, reminders)
+// User Notifications routes (alerts, preferences, reminders) - Using common module
 app.use(
     `/api/${config.app.apiVersion}/user/notifications`,
-    notificationsRoutes
+    createUserNotificationRoutes(authenticateUser)
 );
 
 // User Bank Loans routes (eligibility, offers, applications, repayment)
@@ -149,10 +158,19 @@ app.use(`/api/${config.app.apiVersion}/shop/payments`, shopPaymentsRoutes);
 app.use(`/api/${config.app.apiVersion}/shop/pos`, shopPosRoutes);
 
 // Shop Communication routes (bulk SMS, templates, reminders)
-app.use(`/api/${config.app.apiVersion}/shop/communication`, shopCommunicationRoutes);
+app.use(
+    `/api/${config.app.apiVersion}/shop/communication`,
+    shopCommunicationRoutes
+);
 
 // Shop Reviews routes (ratings, reviews, responses, analytics)
 app.use(`/api/${config.app.apiVersion}/shop/reviews`, shopReviewsRoutes);
+
+// Shop Notifications routes (push alerts, approval alerts, payment alerts, etc.)
+app.use(
+    `/api/${config.app.apiVersion}/shop/notifications`,
+    createShopNotificationRoutes(authenticateShop)
+);
 
 // Bank routes (login, profile - banks are created by admin)
 app.use(`/api/${config.app.apiVersion}/bank`, bankRoutes);

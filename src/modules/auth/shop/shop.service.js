@@ -512,6 +512,13 @@ class ShopService {
                  WHERE id = $1`,
                 [shop.id, SHOP_MAX_FAILED_ATTEMPTS]
             );
+
+            // Log failed login attempt
+            await this.logLoginEvent(shop.id, "LOGIN_FAILED", ip, device_info, {
+                reason: "Invalid password",
+                attempt_count: shop.failed_login_attempts + 1,
+            });
+
             throw ApiError.unauthorized("Invalid credentials");
         }
 
@@ -576,7 +583,9 @@ class ShopService {
         const {identifier, otp, purpose} = verifyData; // identifier can be shop_id
 
         if (!identifier || !otp || !purpose) {
-            throw ApiError.badRequest("Identifier, OTP, and Purpose are required");
+            throw ApiError.badRequest(
+                "Identifier, OTP, and Purpose are required"
+            );
         }
 
         // Verify OTP using shared service
@@ -590,7 +599,7 @@ class ShopService {
         // HANDLE LOGIC BASED ON PURPOSE
 
         // CASE 1: REGISTRATION -> Update Status -> NO Login
-        if (purpose === 'REGISTRATION') {
+        if (purpose === "REGISTRATION") {
             const shop = await db.oneOrNone(
                 `SELECT id, shop_name, shop_email, status 
                  FROM shops WHERE id = $1`,
@@ -612,14 +621,15 @@ class ShopService {
 
             return {
                 verified: true,
-                message: "Email verified successfully. Your shop is now awaiting admin approval.",
-                shop_status: "EMAIL_VERIFIED"
+                message:
+                    "Email verified successfully. Your shop is now awaiting admin approval.",
+                shop_status: "EMAIL_VERIFIED",
             };
         }
 
         // CASE 2: LOGIN -> Generate Tokens
-        if (purpose === 'LOGIN') {
-             // Get shop
+        if (purpose === "LOGIN") {
+            // Get shop
             const shop = await db.oneOrNone(
                 `SELECT id, shop_name, shop_email as business_email, status, owner_id
                 FROM shops WHERE id = $1 AND status = 'ACTIVE'`,
@@ -641,6 +651,17 @@ class ShopService {
                 VALUES ($1, $2, $3, $4, $5)`,
                 [shop.id, sessionToken, ip, userAgent, expiresAt]
             );
+
+            // Update last_login timestamp
+            await db.none(`UPDATE shops SET last_login = NOW() WHERE id = $1`, [
+                shop.id,
+            ]);
+
+            // Log successful login
+            await this.logLoginEvent(shop.id, "LOGIN", ip, userAgent, {
+                session_id: sessionToken,
+                shop_name: shop.shop_name,
+            });
 
             // Generate JWT tokens
             const accessToken = this.generateAccessToken({
@@ -675,11 +696,11 @@ class ShopService {
      */
     static async resendOtp(shopId, purpose = "LOGIN") {
         const shop = await db.oneOrNone(
-             `SELECT id, shop_name, shop_email as business_email FROM shops WHERE id = $1`,
-             [shopId]
+            `SELECT id, shop_name, shop_email as business_email FROM shops WHERE id = $1`,
+            [shopId]
         );
-        
-        if(!shop) throw ApiError.notFound("Shop not found");
+
+        if (!shop) throw ApiError.notFound("Shop not found");
 
         const sendResult = await OtpService.sendOtp({
             entityType: "SHOP",
@@ -693,14 +714,14 @@ class ShopService {
         return {
             sent: true,
             message: "OTP resent to email",
-            expires_in: sendResult.expires_in
+            expires_in: sendResult.expires_in,
         };
     }
 
     /**
      * Logout - Invalidate session by refresh token
      */
-    static async logout(shopId, refreshToken) {
+    static async logout(shopId, refreshToken, ip = null, userAgent = null) {
         if (refreshToken) {
             // Invalidate all sessions for security (or specific session if tracked)
             await db.none(
@@ -708,7 +729,11 @@ class ShopService {
                 [shopId]
             );
         }
-        return { message: "Logged out successfully" };
+
+        // Log logout event
+        await this.logLoginEvent(shopId, "LOGOUT", ip, userAgent, {});
+
+        return {message: "Logged out successfully"};
     }
 
     /**
@@ -722,7 +747,7 @@ class ShopService {
              ORDER BY last_activity DESC`,
             [shopId]
         );
-        return { sessions };
+        return {sessions};
     }
 
     /**
@@ -738,7 +763,7 @@ class ShopService {
             throw ApiError.notFound("Session not found");
         }
 
-        return { message: "Session revoked successfully" };
+        return {message: "Session revoked successfully"};
     }
 
     // ============================
@@ -981,6 +1006,201 @@ class ShopService {
                 last_login: shop.last_login,
             },
         };
+    }
+
+    // ============================
+    // LOGIN LOGS (S-SEC-003)
+    // ============================
+
+    /**
+     * Get login history for a shop
+     * Uses audit_trails table to track login attempts
+     * @param {string} shopId - Shop UUID
+     * @param {object} filters - Filtering options
+     * @param {number} limit - Results per page
+     * @param {number} offset - Pagination offset
+     */
+    static async getLoginHistory(shopId, filters = {}, limit = 20, offset = 0) {
+        const {startDate, endDate, status, sortOrder = "DESC"} = filters;
+
+        const conditions = [
+            `actor_type = 'SHOP'`,
+            `actor_id = $1`,
+            `action IN ('LOGIN', 'LOGIN_FAILED', 'LOGIN_2FA_SENT', 'LOGOUT', 'SESSION_EXPIRED')`,
+        ];
+        const params = [shopId];
+        let paramIndex = 2;
+
+        if (startDate) {
+            conditions.push(`created_at >= $${paramIndex++}`);
+            params.push(startDate);
+        }
+
+        if (endDate) {
+            conditions.push(`created_at <= $${paramIndex++}`);
+            params.push(endDate);
+        }
+
+        if (status === "SUCCESS") {
+            conditions.push(`action = 'LOGIN'`);
+        } else if (status === "FAILED") {
+            conditions.push(`action = 'LOGIN_FAILED'`);
+        }
+
+        const order = sortOrder.toUpperCase() === "ASC" ? "ASC" : "DESC";
+
+        params.push(limit, offset);
+
+        const query = `
+            SELECT 
+                id,
+                action,
+                ip_address,
+                user_agent,
+                new_values as details,
+                created_at
+            FROM audit_trails
+            WHERE ${conditions.join(" AND ")}
+            ORDER BY created_at ${order}
+            LIMIT $${paramIndex++} OFFSET $${paramIndex}
+        `;
+
+        const countQuery = `
+            SELECT COUNT(*) as total
+            FROM audit_trails
+            WHERE ${conditions.join(" AND ")}
+        `;
+
+        const countParams = params.slice(0, -2);
+
+        const [logs, countResult] = await Promise.all([
+            db.manyOrNone(query, params),
+            db.one(countQuery, countParams),
+        ]);
+
+        // Parse device info from user_agent
+        const parsedLogs = logs.map((log) => ({
+            id: log.id,
+            action: log.action,
+            status:
+                log.action === "LOGIN"
+                    ? "SUCCESS"
+                    : log.action === "LOGIN_FAILED"
+                    ? "FAILED"
+                    : log.action === "LOGOUT"
+                    ? "LOGOUT"
+                    : "OTHER",
+            ip_address: log.ip_address,
+            user_agent: log.user_agent,
+            device: this._parseUserAgent(log.user_agent),
+            details: log.details,
+            created_at: log.created_at,
+        }));
+
+        return {
+            login_history: parsedLogs,
+            total: parseInt(countResult.total),
+            page: Math.floor(offset / limit) + 1,
+            pages: Math.ceil(parseInt(countResult.total) / limit),
+        };
+    }
+
+    /**
+     * Log a login event to audit_trails
+     * @param {string} shopId - Shop UUID
+     * @param {string} action - LOGIN, LOGIN_FAILED, LOGOUT, etc.
+     * @param {string} ip - IP address
+     * @param {string} userAgent - User agent string
+     * @param {object} details - Additional details
+     */
+    static async logLoginEvent(shopId, action, ip, userAgent, details = {}) {
+        try {
+            await db.none(
+                `INSERT INTO audit_trails 
+                    (actor_type, actor_id, action, entity_type, entity_id, ip_address, user_agent, new_values)
+                 VALUES ('SHOP', $1, $2, 'SHOP', $1, $3, $4, $5)`,
+                [shopId, action, ip, userAgent, JSON.stringify(details)]
+            );
+        } catch (error) {
+            logger.error("Failed to log login event:", error.message);
+            // Don't throw - logging failure shouldn't break login flow
+        }
+    }
+
+    /**
+     * Get login statistics
+     */
+    static async getLoginStats(shopId) {
+        const stats = await db.one(
+            `SELECT 
+                COUNT(*) FILTER (WHERE action = 'LOGIN') as successful_logins,
+                COUNT(*) FILTER (WHERE action = 'LOGIN_FAILED') as failed_logins,
+                COUNT(*) FILTER (WHERE action = 'LOGIN' AND created_at >= NOW() - INTERVAL '24 hours') as logins_last_24h,
+                COUNT(*) FILTER (WHERE action = 'LOGIN' AND created_at >= NOW() - INTERVAL '7 days') as logins_last_7d,
+                MAX(CASE WHEN action = 'LOGIN' THEN created_at END) as last_successful_login,
+                MAX(CASE WHEN action = 'LOGIN_FAILED' THEN created_at END) as last_failed_login
+             FROM audit_trails
+             WHERE actor_type = 'SHOP' 
+               AND actor_id = $1 
+               AND action IN ('LOGIN', 'LOGIN_FAILED')`,
+            [shopId]
+        );
+
+        return {
+            successful_logins: parseInt(stats.successful_logins) || 0,
+            failed_logins: parseInt(stats.failed_logins) || 0,
+            logins_last_24h: parseInt(stats.logins_last_24h) || 0,
+            logins_last_7d: parseInt(stats.logins_last_7d) || 0,
+            last_successful_login: stats.last_successful_login,
+            last_failed_login: stats.last_failed_login,
+        };
+    }
+
+    /**
+     * Parse user agent string to get device info
+     */
+    static _parseUserAgent(userAgent) {
+        if (!userAgent)
+            return {browser: "Unknown", os: "Unknown", device: "Unknown"};
+
+        let browser = "Unknown";
+        let os = "Unknown";
+        let device = "Desktop";
+
+        // Detect browser
+        if (userAgent.includes("Firefox")) browser = "Firefox";
+        else if (userAgent.includes("Chrome") && !userAgent.includes("Edge"))
+            browser = "Chrome";
+        else if (userAgent.includes("Safari") && !userAgent.includes("Chrome"))
+            browser = "Safari";
+        else if (userAgent.includes("Edge")) browser = "Edge";
+        else if (userAgent.includes("MSIE") || userAgent.includes("Trident"))
+            browser = "Internet Explorer";
+
+        // Detect OS
+        if (userAgent.includes("Windows")) os = "Windows";
+        else if (userAgent.includes("Mac OS")) os = "macOS";
+        else if (userAgent.includes("Linux")) os = "Linux";
+        else if (userAgent.includes("Android")) os = "Android";
+        else if (
+            userAgent.includes("iOS") ||
+            userAgent.includes("iPhone") ||
+            userAgent.includes("iPad")
+        )
+            os = "iOS";
+
+        // Detect device type
+        if (
+            userAgent.includes("Mobile") ||
+            userAgent.includes("Android") ||
+            userAgent.includes("iPhone")
+        ) {
+            device = "Mobile";
+        } else if (userAgent.includes("Tablet") || userAgent.includes("iPad")) {
+            device = "Tablet";
+        }
+
+        return {browser, os, device};
     }
 }
 

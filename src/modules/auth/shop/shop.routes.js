@@ -152,4 +152,16 @@ router.get("/sessions", authenticateShop, shopController.getSessions);
  */
 router.delete("/sessions/:sessionId", authenticateShop, shopController.revokeSession);
 
+/**
+ * @route   GET /api/v1/shop/login-history
+ * @desc    Get shop's login history (S-SEC-003: Login Logs)
+ */
+router.get("/login-history", authenticateShop, shopController.getLoginHistory);
+
+/**
+ * @route   GET /api/v1/shop/login-stats
+ * @desc    Get shop's login statistics
+ */
+router.get("/login-stats", authenticateShop, shopController.getLoginStats);
+
 module.exports = router;
