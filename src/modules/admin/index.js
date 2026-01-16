@@ -10,14 +10,14 @@ const disputesRoutes = require('./disputes/disputes.routes');
 const transactionsRoutes = require('./transactions/transactions.routes');
 const settingsRoutes = require('./settings/settings.routes');
 const reportsRoutes = require('./reports/reports.routes');
-const banksRoutes = require('./banks/banks.routes');
+const banksRoutes = require("./banks/banks.routes");
 
 module.exports = {
-  usersRoutes,
-  shopsRoutes,
-  disputesRoutes,
-  transactionsRoutes,
-  settingsRoutes,
-  reportsRoutes,
-  banksRoutes
+    usersRoutes,
+    shopsRoutes,
+    disputesRoutes,
+    transactionsRoutes,
+    settingsRoutes,
+    reportsRoutes,
+    banksRoutes,
 };
