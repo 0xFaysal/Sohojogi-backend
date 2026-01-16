@@ -108,18 +108,52 @@ router.delete(
 );
 
 // ========================================
-// BARCODE ROUTES (S-PRD-009, S-PRD-012)
+// BARCODE ROUTES (S-PRD-009, S-PRD-010, S-PRD-012)
 // ========================================
 
 /**
  * @route   GET /api/v1/shop/products/barcode/generate
- * @desc    Generate a new barcode
+ * @desc    Generate a new EAN-13 barcode with optional image
+ * @query   format - Barcode format (ean13, ean8, upca, code128, code39)
+ * @query   withImage - Include base64 image (default: true)
+ * @query   scale - Image scale factor (default: 3)
+ * @query   height - Bar height in mm (default: 10)
+ * @query   includeText - Show text below barcode (default: true)
  * @access  Private (Shop)
  */
 router.get(
   '/barcode/generate',
   generalLimiter,
   productsController.generateBarcode
+);
+
+/**
+ * @route   GET /api/v1/shop/products/barcode/image/:barcode
+ * @desc    Get barcode image for existing barcode
+ * @query   format - Barcode format (ean13, ean8, upca, code128, code39)
+ * @query   asImage - Return raw PNG instead of JSON (default: false)
+ * @query   scale - Image scale factor (default: 3)
+ * @query   height - Bar height in mm (default: 10)
+ * @access  Private (Shop)
+ */
+router.get(
+  '/barcode/image/:barcode',
+  generalLimiter,
+  validate(validation.barcodeParam, 'params'),
+  productsController.getBarcodeImage
+);
+
+/**
+ * @route   GET /api/v1/shop/products/barcode/validate/:barcode
+ * @desc    Validate a barcode format and check digit
+ * @query   format - Barcode format to validate against (default: ean13)
+ * @access  Private (Shop)
+ */
+router.get(
+  '/barcode/validate/:barcode',
+  generalLimiter,
+  validate(validation.barcodeParam, 'params'),
+  productsController.validateBarcode
 );
 
 /**

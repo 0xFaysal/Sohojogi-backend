@@ -159,4 +159,163 @@ router.get(
     reportsController.exportData
 );
 
+// ========================================
+// PRO+ ANALYTICS (S-RPT-011 to S-RPT-015)
+// ========================================
+
+/**
+ * @route   GET /api/v1/shop/reports/analytics/advanced
+ * @desc    Get advanced analytics with deeper insights
+ * @access  Private (Shop - PRO/ENTERPRISE only)
+ */
+router.get(
+    "/analytics/advanced",
+    generalLimiter,
+    requireFeature("advanced_analytics"), // PRO+ feature
+    validate(validation.advancedAnalyticsQuery, "query"),
+    reportsController.getAdvancedAnalytics
+);
+
+/**
+ * @route   GET /api/v1/shop/reports/analytics/sales-insights
+ * @desc    Get sales insights with recommendations
+ * @access  Private (Shop - PRO/ENTERPRISE only)
+ */
+router.get(
+    "/analytics/sales-insights",
+    generalLimiter,
+    requireFeature("sales_insights"), // PRO+ feature
+    validate(validation.salesInsightsQuery, "query"),
+    reportsController.getSalesInsights
+);
+
+/**
+ * @route   GET /api/v1/shop/reports/analytics/demand-forecast
+ * @desc    Get demand forecasting predictions
+ * @access  Private (Shop - PRO/ENTERPRISE only)
+ */
+router.get(
+    "/analytics/demand-forecast",
+    generalLimiter,
+    requireFeature("demand_forecasting"), // PRO+ feature
+    validate(validation.demandForecastQuery, "query"),
+    reportsController.getDemandForecast
+);
+
+/**
+ * @route   GET /api/v1/shop/reports/analytics/area-demand
+ * @desc    Get area demand insights based on customer locations
+ * @access  Private (Shop - PRO/ENTERPRISE only)
+ */
+router.get(
+    "/analytics/area-demand",
+    generalLimiter,
+    requireFeature("area_demand_insights"), // PRO+ feature
+    reportsController.getAreaDemandInsights
+);
+
+/**
+ * @route   GET /api/v1/shop/reports/analytics/customer-behavior
+ * @desc    Get customer behavior patterns
+ * @access  Private (Shop - PRO/ENTERPRISE only)
+ */
+router.get(
+    "/analytics/customer-behavior",
+    generalLimiter,
+    requireFeature("customer_behavior_patterns"), // PRO+ feature
+    reportsController.getCustomerBehaviorPatterns
+);
+
+// ========================================
+// ENTERPRISE FEATURES (S-RPT-016 to S-RPT-021)
+// ========================================
+
+/**
+ * @route   GET /api/v1/shop/reports/enterprise/competitor-trends
+ * @desc    Get competitor trends analysis
+ * @access  Private (Shop - ENTERPRISE only)
+ */
+router.get(
+    "/enterprise/competitor-trends",
+    generalLimiter,
+    requireFeature("competitor_trends"), // ENTERPRISE only
+    reportsController.getCompetitorTrends
+);
+
+/**
+ * @route   GET /api/v1/shop/reports/enterprise/custom-reports
+ * @desc    Get custom report templates
+ * @access  Private (Shop - ENTERPRISE only)
+ */
+router.get(
+    "/enterprise/custom-reports",
+    generalLimiter,
+    requireFeature("custom_reports"), // ENTERPRISE only
+    reportsController.getCustomReports
+);
+
+/**
+ * @route   POST /api/v1/shop/reports/enterprise/custom-reports
+ * @desc    Create custom report template
+ * @access  Private (Shop - ENTERPRISE only)
+ */
+router.post(
+    "/enterprise/custom-reports",
+    generalLimiter,
+    requireFeature("custom_reports"), // ENTERPRISE only
+    validate(validation.createCustomReportBody, "body"),
+    reportsController.createCustomReport
+);
+
+/**
+ * @route   POST /api/v1/shop/reports/enterprise/custom-reports/:templateId/generate
+ * @desc    Generate custom report from template
+ * @access  Private (Shop - ENTERPRISE only)
+ */
+router.post(
+    "/enterprise/custom-reports/:templateId/generate",
+    generalLimiter,
+    requireFeature("custom_reports"), // ENTERPRISE only
+    validate(validation.templateIdParam, "params"),
+    validate(validation.generateCustomReportBody, "body"),
+    reportsController.generateCustomReport
+);
+
+/**
+ * @route   GET /api/v1/shop/reports/enterprise/white-label/:reportType
+ * @desc    Get white label branded report
+ * @access  Private (Shop - ENTERPRISE only)
+ */
+router.get(
+    "/enterprise/white-label/:reportType",
+    generalLimiter,
+    requireFeature("white_label_reports"), // ENTERPRISE only
+    validate(validation.whiteLabelReportParams, "params"),
+    reportsController.getWhiteLabelReport
+);
+
+/**
+ * @route   GET /api/v1/shop/reports/enterprise/early-access
+ * @desc    Get early access features list
+ * @access  Private (Shop - ENTERPRISE only)
+ */
+router.get(
+    "/enterprise/early-access",
+    generalLimiter,
+    requireFeature("early_feature_access"), // ENTERPRISE only
+    reportsController.getEarlyAccessFeatures
+);
+
+/**
+ * @route   GET /api/v1/shop/reports/enterprise/account-manager
+ * @desc    Get account manager info
+ * @access  Private (Shop - ENTERPRISE only)
+ */
+router.get(
+    "/enterprise/account-manager",
+    generalLimiter,
+    requireFeature("dedicated_support"), // ENTERPRISE only
+    reportsController.getAccountManager
+);
+
 module.exports = router;

@@ -80,7 +80,14 @@ INSERT INTO subscription_plans (
         "auto_reminders": false,
         "custom_reports": false,
         "dedicated_support": false,
-        "priority_support": false
+        "priority_support": false,
+        "sales_insights": false,
+        "demand_forecasting": false,
+        "customer_behavior_patterns": false,
+        "competitor_trends": false,
+        "weekly_reports": false,
+        "early_feature_access": false,
+        "white_label_reports": false
     }'::jsonb
 );
 

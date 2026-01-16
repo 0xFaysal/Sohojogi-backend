@@ -99,16 +99,85 @@ const cloneProduct = catchAsync(async (req, res) => {
 // ========================================
 
 const generateBarcode = catchAsync(async (req, res) => {
-  const barcode = await productsService.generateBarcode(req.shop.id);
-  successResponse(res, 200, 'Barcode generated successfully', { barcode });
+    const {format = "ean13", withImage = true} = req.query;
+
+    if (withImage === "true" || withImage === true) {
+        // Generate barcode with image
+        const result = await productsService.generateBarcodeWithImage(
+            req.shop.id,
+            {
+                format,
+                scale: parseInt(req.query.scale) || 3,
+                height: parseInt(req.query.height) || 10,
+                includeText: req.query.includeText !== "false",
+            }
+        );
+        successResponse(res, 200, "Barcode generated successfully", result);
+    } else {
+        // Generate barcode string only
+        const barcode = await productsService.generateBarcode(req.shop.id);
+        successResponse(res, 200, "Barcode generated successfully", {
+            barcode,
+            format: "ean13",
+        });
+    }
+});
+
+const getBarcodeImage = catchAsync(async (req, res) => {
+    const {barcode} = req.params;
+    const {format = "ean13", scale, height, includeText, asImage} = req.query;
+
+    const result = await productsService.getBarcodeImage(barcode, format, {
+        scale: parseInt(scale) || 3,
+        height: parseInt(height) || 10,
+        includeText: includeText !== "false",
+    });
+
+    // If asImage=true, return raw PNG image
+    if (asImage === "true") {
+        res.setHeader("Content-Type", "image/png");
+        res.setHeader(
+            "Content-Disposition",
+            `inline; filename="${barcode}.png"`
+        );
+        return res.send(result.image.buffer);
+    }
+
+    successResponse(res, 200, "Barcode image generated successfully", {
+        barcode: result.barcode,
+        format: result.format,
+        isValid: result.isValid,
+        image: {
+            dataUrl: result.image.dataUrl,
+            mimeType: result.image.mimeType,
+        },
+    });
+});
+
+const validateBarcode = catchAsync(async (req, res) => {
+    const {barcode} = req.params;
+    const {format = "ean13"} = req.query;
+
+    const validation = productsService.validateBarcode(barcode, format);
+    successResponse(
+        res,
+        200,
+        validation.valid ? "Barcode is valid" : "Barcode is invalid",
+        validation
+    );
 });
 
 const lookupByBarcode = catchAsync(async (req, res) => {
-  const result = await productsService.lookupByBarcode(
-    req.shop.id,
-    req.params.barcode
-  );
-  successResponse(res, 200, 'Product found successfully', result);
+    const result = await productsService.lookupByBarcode(
+        req.shop.id,
+        req.params.barcode
+    );
+    successResponse(
+        res,
+        200,
+        result.found ? "Product found successfully" : "Product not found",
+        result
+    );
 });
 
 // ========================================
@@ -116,28 +185,38 @@ const lookupByBarcode = catchAsync(async (req, res) => {
 // ========================================
 
 const adjustStock = catchAsync(async (req, res) => {
-  const result = await productsService.adjustStock(
-    req.shop.id,
-    req.params.productId,
-    req.body
-  );
-  successResponse(res, 200, 'Stock adjusted successfully', result);
+    const result = await productsService.adjustStock(
+        req.shop.id,
+        req.params.productId,
+        req.body
+    );
+    successResponse(res, 200, "Stock adjusted successfully", result);
 });
 
 const getLowStockProducts = catchAsync(async (req, res) => {
-  const result = await productsService.getLowStockProducts(req.shop.id);
-  successResponse(res, 200, 'Low stock products retrieved successfully', result);
+    const result = await productsService.getLowStockProducts(req.shop.id);
+    successResponse(
+        res,
+        200,
+        "Low stock products retrieved successfully",
+        result
+    );
 });
 
 const getInventoryMovements = catchAsync(async (req, res) => {
-  const { page, limit, productId, movementType } = req.query;
-  const result = await productsService.getInventoryMovements(req.shop.id, {
-    page: parseInt(page) || 1,
-    limit: parseInt(limit) || 20,
-    productId: productId ? parseInt(productId) : null,
-    movementType
-  });
-  successResponse(res, 200, 'Inventory movements retrieved successfully', result);
+    const {page, limit, productId, movementType} = req.query;
+    const result = await productsService.getInventoryMovements(req.shop.id, {
+        page: parseInt(page) || 1,
+        limit: parseInt(limit) || 20,
+        productId: productId ? parseInt(productId) : null,
+        movementType,
+    });
+    successResponse(
+        res,
+        200,
+        "Inventory movements retrieved successfully",
+        result
+    );
 });
 
 // ========================================
@@ -145,30 +224,37 @@ const getInventoryMovements = catchAsync(async (req, res) => {
 // ========================================
 
 const getDashboard = catchAsync(async (req, res) => {
-  const result = await productsService.getDashboard(req.shop.id);
-  successResponse(res, 200, 'Products dashboard retrieved successfully', result);
+    const result = await productsService.getDashboard(req.shop.id);
+    successResponse(
+        res,
+        200,
+        "Products dashboard retrieved successfully",
+        result
+    );
 });
 
 module.exports = {
-  // Categories
-  getCategories,
-  createCategory,
-  updateCategory,
-  deleteCategory,
-  // Products
-  getProducts,
-  getProductDetails,
-  createProduct,
-  updateProduct,
-  deleteProduct,
-  cloneProduct,
-  // Barcode
-  generateBarcode,
-  lookupByBarcode,
-  // Inventory
-  adjustStock,
-  getLowStockProducts,
-  getInventoryMovements,
-  // Dashboard
-  getDashboard
+    // Categories
+    getCategories,
+    createCategory,
+    updateCategory,
+    deleteCategory,
+    // Products
+    getProducts,
+    getProductDetails,
+    createProduct,
+    updateProduct,
+    deleteProduct,
+    cloneProduct,
+    // Barcode
+    generateBarcode,
+    getBarcodeImage,
+    validateBarcode,
+    lookupByBarcode,
+    // Inventory
+    adjustStock,
+    getLowStockProducts,
+    getInventoryMovements,
+    // Dashboard
+    getDashboard,
 };

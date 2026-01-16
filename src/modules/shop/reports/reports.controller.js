@@ -148,6 +148,145 @@ const getTrendingItems = catchAsync(async (req, res) => {
   successResponse(res, 200, 'Trending items retrieved successfully', result);
 });
 
+// ========================================
+// PRO+ FEATURES - ADVANCED ANALYTICS
+// ========================================
+
+/**
+ * Get advanced analytics
+ * @route GET /api/v1/shop/reports/analytics/advanced
+ */
+const getAdvancedAnalytics = catchAsync(async (req, res) => {
+  const { startDate, endDate, granularity } = req.query;
+  
+  const result = await reportsService.getAdvancedAnalytics(req.shop.id, {
+    startDate,
+    endDate,
+    granularity: granularity || 'daily'
+  });
+  successResponse(res, 200, 'Advanced analytics retrieved successfully', result);
+});
+
+/**
+ * Get sales insights
+ * @route GET /api/v1/shop/reports/analytics/sales-insights
+ */
+const getSalesInsights = catchAsync(async (req, res) => {
+  const { days } = req.query;
+  
+  const result = await reportsService.getSalesInsights(req.shop.id, {
+    days: days ? parseInt(days) : 30
+  });
+  successResponse(res, 200, 'Sales insights retrieved successfully', result);
+});
+
+/**
+ * Get demand forecasting
+ * @route GET /api/v1/shop/reports/analytics/demand-forecast
+ */
+const getDemandForecast = catchAsync(async (req, res) => {
+  const { productId, days, forecastDays } = req.query;
+  
+  const result = await reportsService.getDemandForecast(req.shop.id, {
+    productId,
+    days: days ? parseInt(days) : 30,
+    forecastDays: forecastDays ? parseInt(forecastDays) : 7
+  });
+  successResponse(res, 200, 'Demand forecast retrieved successfully', result);
+});
+
+/**
+ * Get area demand insights
+ * @route GET /api/v1/shop/reports/analytics/area-demand
+ */
+const getAreaDemandInsights = catchAsync(async (req, res) => {
+  const result = await reportsService.getAreaDemandInsights(req.shop.id);
+  successResponse(res, 200, 'Area demand insights retrieved successfully', result);
+});
+
+/**
+ * Get customer behavior patterns
+ * @route GET /api/v1/shop/reports/analytics/customer-behavior
+ */
+const getCustomerBehaviorPatterns = catchAsync(async (req, res) => {
+  const result = await reportsService.getCustomerBehaviorPatterns(req.shop.id);
+  successResponse(res, 200, 'Customer behavior patterns retrieved successfully', result);
+});
+
+// ========================================
+// ENTERPRISE FEATURES
+// ========================================
+
+/**
+ * Get competitor trends
+ * @route GET /api/v1/shop/reports/enterprise/competitor-trends
+ */
+const getCompetitorTrends = catchAsync(async (req, res) => {
+  const result = await reportsService.getCompetitorTrends(req.shop.id);
+  successResponse(res, 200, 'Competitor trends retrieved successfully', result);
+});
+
+/**
+ * Create custom report template
+ * @route POST /api/v1/shop/reports/enterprise/custom-reports
+ */
+const createCustomReport = catchAsync(async (req, res) => {
+  const result = await reportsService.createCustomReport(req.shop.id, req.body);
+  successResponse(res, 201, 'Custom report template created successfully', result);
+});
+
+/**
+ * Get custom report templates
+ * @route GET /api/v1/shop/reports/enterprise/custom-reports
+ */
+const getCustomReports = catchAsync(async (req, res) => {
+  const result = await reportsService.getCustomReports(req.shop.id);
+  successResponse(res, 200, 'Custom reports retrieved successfully', result);
+});
+
+/**
+ * Generate custom report from template
+ * @route POST /api/v1/shop/reports/enterprise/custom-reports/:templateId/generate
+ */
+const generateCustomReport = catchAsync(async (req, res) => {
+  const { templateId } = req.params;
+  const result = await reportsService.generateCustomReport(req.shop.id, templateId, req.body);
+  successResponse(res, 200, 'Custom report generated successfully', result);
+});
+
+/**
+ * Get white label report
+ * @route GET /api/v1/shop/reports/enterprise/white-label/:reportType
+ */
+const getWhiteLabelReport = catchAsync(async (req, res) => {
+  const { reportType } = req.params;
+  const { startDate, endDate } = req.query;
+  
+  const result = await reportsService.getWhiteLabelReport(req.shop.id, reportType, {
+    startDate,
+    endDate
+  });
+  successResponse(res, 200, 'White label report retrieved successfully', result);
+});
+
+/**
+ * Get early access features
+ * @route GET /api/v1/shop/reports/enterprise/early-access
+ */
+const getEarlyAccessFeatures = catchAsync(async (req, res) => {
+  const result = await reportsService.getEarlyAccessFeatures(req.shop.id);
+  successResponse(res, 200, 'Early access features retrieved successfully', result);
+});
+
+/**
+ * Get account manager info
+ * @route GET /api/v1/shop/reports/enterprise/account-manager
+ */
+const getAccountManager = catchAsync(async (req, res) => {
+  const result = await reportsService.getAccountManager(req.shop.id);
+  successResponse(res, 200, 'Account manager info retrieved successfully', result);
+});
+
 module.exports = {
   getDashboard,
   getDailyReport,
@@ -158,5 +297,19 @@ module.exports = {
   getOverdueReport,
   getCollectionReport,
   exportData,
-  getTrendingItems
+  getTrendingItems,
+  // PRO+ Analytics
+  getAdvancedAnalytics,
+  getSalesInsights,
+  getDemandForecast,
+  getAreaDemandInsights,
+  getCustomerBehaviorPatterns,
+  // Enterprise
+  getCompetitorTrends,
+  createCustomReport,
+  getCustomReports,
+  generateCustomReport,
+  getWhiteLabelReport,
+  getEarlyAccessFeatures,
+  getAccountManager
 };
