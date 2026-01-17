@@ -58,7 +58,7 @@ const addressSchemaFlexible = Joi.alternatives()
             }
         }, "JSON string parsing"),
         // Or accept object directly
-        addressSchema
+        addressSchema,
     )
     .messages({
         "alternatives.match": "Address must be a valid object or JSON string",
@@ -224,22 +224,29 @@ const userValidation = {
 
     // ==================================
     // OTP VERIFICATION
-    // Standardized: identifier (user_id), otp, purpose
+    // Accepts: identifier OR entity_id, otp OR otp_code, purpose
     // ==================================
     verifyOtp: Joi.object({
-        // Standardized naming
-        identifier: Joi.string().required().messages({
-            "any.required": "User ID (identifier) is required",
+        // Accept either identifier (email/phone) or entity_id (UUID)
+        identifier: Joi.string().messages({
+            "string.empty": "Identifier cannot be empty",
         }),
+        entity_id: Joi.string().uuid().messages({
+            "string.guid": "Entity ID must be a valid UUID",
+        }),
+        entity_type: Joi.string()
+            .valid("USER", "SHOP", "BANK", "ADMIN")
+            .default("USER"),
 
-        otp: Joi.string().length(6).pattern(/^\d+$/).required().messages({
+        // Accept either otp or otp_code
+        otp: Joi.string().length(6).pattern(/^\d+$/).messages({
             "string.length": "OTP must be 6 digits",
             "string.pattern.base": "OTP must contain only numbers",
-            "any.required": "OTP code is required",
         }),
-
-        // Also accept legacy otp_code for backwards compatibility
-        otp_code: Joi.string().length(6).pattern(/^\d+$/),
+        otp_code: Joi.string().length(6).pattern(/^\d+$/).messages({
+            "string.length": "OTP must be 6 digits",
+            "string.pattern.base": "OTP must contain only numbers",
+        }),
 
         purpose: Joi.string()
             .valid(
@@ -247,31 +254,52 @@ const userValidation = {
                 "LOGIN",
                 "PASSWORD_RESET",
                 "PHONE_CHANGE",
-                "TRANSACTION"
+                "EMAIL_CHANGE",
+                "TRANSACTION",
+                "2FA",
             )
-            .required(),
+            .required()
+            .messages({
+                "any.required": "Purpose is required",
+                "any.only": "Invalid purpose value",
+            }),
 
         // Device info for session creation on successful login
         device_info: Joi.object({
-            device_name: Joi.string().optional(),
+            device_name: Joi.string().max(100).optional(),
             device_type: Joi.string()
                 .valid("MOBILE", "TABLET", "DESKTOP", "OTHER")
                 .optional(),
-            device_os: Joi.string().optional(),
-            browser: Joi.string().optional(),
-            device_token: Joi.string().optional(),
-            push_token: Joi.string().optional(),
+            device_os: Joi.string().max(50).optional(),
+            browser: Joi.string().max(100).optional(),
+            device_token: Joi.string().max(255).optional(),
+            push_token: Joi.string().max(255).optional(),
         }).optional(),
-    }),
+    })
+        .or("identifier", "entity_id") // At least one must be provided
+        .or("otp", "otp_code"), // At least one must be provided
 
     // ==================================
     // RESEND OTP
-    // Standardized: identifier, purpose, channel
+    // Accepts: identifier OR entity_id OR email OR phone
     // ==================================
     resendOtp: Joi.object({
-        identifier: Joi.string().required().messages({
-            "any.required": "User ID (identifier) is required",
+        // Accept any of these identifiers
+        identifier: Joi.string().messages({
+            "string.empty": "Identifier cannot be empty",
         }),
+        entity_id: Joi.string().uuid().messages({
+            "string.guid": "Entity ID must be a valid UUID",
+        }),
+        email: Joi.string().email().lowercase().messages({
+            "string.email": "Must be a valid email address",
+        }),
+        phone: Joi.string()
+            .pattern(/^(?:\+?88)?01[3-9]\d{8}$/)
+            .messages({
+                "string.pattern.base":
+                    "Must be a valid Bangladesh phone number",
+            }),
 
         purpose: Joi.string()
             .valid(
@@ -279,12 +307,16 @@ const userValidation = {
                 "LOGIN",
                 "PASSWORD_RESET",
                 "PHONE_CHANGE",
-                "TRANSACTION"
+                "EMAIL_CHANGE",
+                "TRANSACTION",
+                "2FA",
             )
-            .required(),
+            .default("REGISTRATION"),
 
-        channel: Joi.string().valid("SMS", "EMAIL").default("EMAIL"),
-    }),
+        channel: Joi.string()
+            .valid("SMS", "EMAIL", "WHATSAPP")
+            .default("EMAIL"),
+    }).or("identifier", "entity_id", "email", "phone"), // At least one must be provided
 
     // ==================================
     // REFRESH TOKEN

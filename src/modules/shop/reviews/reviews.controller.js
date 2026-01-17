@@ -5,13 +5,14 @@
  */
 
 const reviewsService = require('./reviews.service');
-const { catchAsync, successResponse } = require('../../../utils/responseHandler');
+const { asyncHandler } = require('../../../utils/asyncHandler');
+const { successResponse } = require('../../../utils/response');
 
 /**
  * Get ratings summary
  * @route GET /api/shop/reviews/ratings
  */
-const getRatingsSummary = catchAsync(async (req, res) => {
+const getRatingsSummary = asyncHandler(async (req, res) => {
   const result = await reviewsService.getRatingsSummary(req.shop.id);
   res.json(successResponse('Ratings summary retrieved successfully', result));
 });
@@ -20,7 +21,7 @@ const getRatingsSummary = catchAsync(async (req, res) => {
  * Get reviews list
  * @route GET /api/shop/reviews
  */
-const getReviews = catchAsync(async (req, res) => {
+const getReviews = asyncHandler(async (req, res) => {
   const result = await reviewsService.getReviews(req.shop.id, req.query);
   res.json(successResponse('Reviews retrieved successfully', result));
 });
@@ -29,7 +30,7 @@ const getReviews = catchAsync(async (req, res) => {
  * Get review details
  * @route GET /api/shop/reviews/:reviewId
  */
-const getReviewDetails = catchAsync(async (req, res) => {
+const getReviewDetails = asyncHandler(async (req, res) => {
   const result = await reviewsService.getReviewDetails(req.shop.id, req.params.reviewId);
   res.json(successResponse('Review details retrieved successfully', result));
 });
@@ -38,7 +39,7 @@ const getReviewDetails = catchAsync(async (req, res) => {
  * Respond to review
  * @route POST /api/shop/reviews/:reviewId/respond
  */
-const respondToReview = catchAsync(async (req, res) => {
+const respondToReview = asyncHandler(async (req, res) => {
   const result = await reviewsService.respondToReview(
     req.shop.id,
     req.params.reviewId,
@@ -51,7 +52,7 @@ const respondToReview = catchAsync(async (req, res) => {
  * Edit response to review
  * @route PUT /api/shop/reviews/:reviewId/respond
  */
-const editResponse = catchAsync(async (req, res) => {
+const editResponse = asyncHandler(async (req, res) => {
   const result = await reviewsService.editResponse(
     req.shop.id,
     req.params.reviewId,
@@ -64,7 +65,7 @@ const editResponse = catchAsync(async (req, res) => {
  * Delete response to review
  * @route DELETE /api/shop/reviews/:reviewId/respond
  */
-const deleteResponse = catchAsync(async (req, res) => {
+const deleteResponse = asyncHandler(async (req, res) => {
   const result = await reviewsService.deleteResponse(req.shop.id, req.params.reviewId);
   res.json(successResponse('Response deleted successfully', result));
 });
@@ -73,7 +74,7 @@ const deleteResponse = catchAsync(async (req, res) => {
  * Report review
  * @route POST /api/shop/reviews/:reviewId/report
  */
-const reportReview = catchAsync(async (req, res) => {
+const reportReview = asyncHandler(async (req, res) => {
   const result = await reviewsService.reportReview(
     req.shop.id,
     req.params.reviewId,
@@ -86,7 +87,7 @@ const reportReview = catchAsync(async (req, res) => {
  * Get reported reviews
  * @route GET /api/shop/reviews/reported
  */
-const getReportedReviews = catchAsync(async (req, res) => {
+const getReportedReviews = asyncHandler(async (req, res) => {
   const result = await reviewsService.getReportedReviews(req.shop.id);
   res.json(successResponse('Reported reviews retrieved successfully', result));
 });
@@ -95,7 +96,7 @@ const getReportedReviews = catchAsync(async (req, res) => {
  * Get review analytics
  * @route GET /api/shop/reviews/analytics
  */
-const getReviewAnalytics = catchAsync(async (req, res) => {
+const getReviewAnalytics = asyncHandler(async (req, res) => {
   const result = await reviewsService.getReviewAnalytics(req.shop.id, req.query);
   res.json(successResponse('Review analytics retrieved successfully', result));
 });

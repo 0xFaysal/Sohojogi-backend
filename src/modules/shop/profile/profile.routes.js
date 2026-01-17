@@ -21,7 +21,7 @@ const profileController = require('./profile.controller');
 const profileValidation = require('./profile.validation');
 const { authenticateShop } = require('../../../middlewares/shopAuth');
 const validate = require('../../../middlewares/validate');
-const rateLimiter = require('../../../middlewares/rateLimiter');
+const { generalLimiter, strictLimiter } = require('../../../middlewares/rateLimiter');
 
 // All routes require shop authentication
 router.use(authenticateShop);
@@ -39,7 +39,7 @@ router.use(authenticateShop);
  */
 router.get(
   '/',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   profileController.getProfile
 );
 
@@ -50,7 +50,7 @@ router.get(
  */
 router.patch(
   '/',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   validate(profileValidation.updateProfile, 'body'),
   profileController.updateProfile
 );
@@ -62,7 +62,7 @@ router.patch(
  */
 router.get(
   '/types',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   profileController.getShopTypes
 );
 
@@ -79,7 +79,7 @@ router.get(
  */
 router.post(
   '/logo',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   // Note: Add multer upload middleware here
   profileController.updateLogo
 );
@@ -91,7 +91,7 @@ router.post(
  */
 router.delete(
   '/logo',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   profileController.removeLogo
 );
 
@@ -108,7 +108,7 @@ router.delete(
  */
 router.put(
   '/address',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   validate(profileValidation.updateAddress, 'body'),
   profileController.updateAddress
 );
@@ -126,7 +126,7 @@ router.put(
  */
 router.get(
   '/settings',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   profileController.getSettings
 );
 
@@ -137,7 +137,7 @@ router.get(
  */
 router.put(
   '/settings',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   validate(profileValidation.updateSettings, 'body'),
   profileController.updateSettings
 );
@@ -155,7 +155,7 @@ router.put(
  */
 router.get(
   '/hours',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   profileController.getWorkingHours
 );
 
@@ -166,7 +166,7 @@ router.get(
  */
 router.put(
   '/hours',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   validate(profileValidation.updateWorkingHours, 'body'),
   profileController.updateWorkingHours
 );
@@ -184,7 +184,7 @@ router.put(
  */
 router.get(
   '/bank-accounts',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   profileController.getBankAccounts
 );
 
@@ -195,7 +195,7 @@ router.get(
  */
 router.post(
   '/bank-accounts',
-  rateLimiter.strictLimiter,
+  strictLimiter,
   validate(profileValidation.addBankAccount, 'body'),
   profileController.addBankAccount
 );
@@ -207,7 +207,7 @@ router.post(
  */
 router.put(
   '/bank-accounts/:accountId',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   validate(profileValidation.accountIdParam, 'params'),
   validate(profileValidation.updateBankAccount, 'body'),
   profileController.updateBankAccount
@@ -220,7 +220,7 @@ router.put(
  */
 router.delete(
   '/bank-accounts/:accountId',
-  rateLimiter.strictLimiter,
+  strictLimiter,
   validate(profileValidation.accountIdParam, 'params'),
   profileController.deleteBankAccount
 );
@@ -232,7 +232,7 @@ router.delete(
  */
 router.patch(
   '/bank-accounts/:accountId/primary',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   validate(profileValidation.accountIdParam, 'params'),
   profileController.setPrimaryBankAccount
 );
@@ -250,7 +250,7 @@ router.patch(
  */
 router.get(
   '/subscription',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   profileController.getSubscription
 );
 
@@ -261,7 +261,7 @@ router.get(
  */
 router.get(
   '/subscription/plans',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   profileController.getSubscriptionPlans
 );
 
@@ -278,7 +278,7 @@ router.get(
  */
 router.get(
   '/documents',
-  rateLimiter.generalLimiter,
+  generalLimiter,
   profileController.getDocuments
 );
 

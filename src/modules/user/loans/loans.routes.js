@@ -2,9 +2,9 @@
  * User Bank Loans Routes
  * ======================
  * Express routes for user loan operations from partner banks
- * 
+ *
  * Base Path: /api/v1/user/loans
- * 
+ *
  * Features (U-BNK-*):
  * - U-BNK-001: View Eligibility
  * - U-BNK-002: Browse Offers
@@ -18,14 +18,17 @@
  * - U-BNK-010: Pre-Approved Offers
  */
 
-const express = require('express');
+const express = require("express");
 const router = express.Router();
 
-const loansController = require('./loans.controller');
-const loansValidation = require('./loans.validation');
-const { authenticate } = require('../../../middleware/auth');
-const validate = require('../../../middleware/validate');
-const { standardLimiter, strictLimiter } = require('../../../middleware/rateLimiter');
+const loansController = require("./loans.controller");
+const loansValidation = require("./loans.validation");
+const {authenticate} = require("../../../middlewares/auth");
+const validate = require("../../../middlewares/validate");
+const {
+    generalLimiter,
+    strictLimiter,
+} = require("../../../middlewares/rateLimiter");
 
 // All routes require authentication
 router.use(authenticate);
@@ -41,22 +44,14 @@ router.use(authenticate);
  * @desc    Get loan summary/dashboard statistics
  * @access  Private
  */
-router.get(
-  '/summary',
-  standardLimiter,
-  loansController.getLoanSummary
-);
+router.get("/summary", generalLimiter, loansController.getLoanSummary);
 
 /**
  * @route   GET /banks
  * @desc    Get list of partner banks
  * @access  Private
  */
-router.get(
-  '/banks',
-  standardLimiter,
-  loansController.getPartnerBanks
-);
+router.get("/banks", generalLimiter, loansController.getPartnerBanks);
 
 /**
  * ==========================================
@@ -69,11 +64,7 @@ router.get(
  * @desc    U-BNK-001: Check loan eligibility
  * @access  Private
  */
-router.get(
-  '/eligibility',
-  standardLimiter,
-  loansController.checkEligibility
-);
+router.get("/eligibility", generalLimiter, loansController.checkEligibility);
 
 /**
  * @route   GET /offers
@@ -81,10 +72,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/offers',
-  standardLimiter,
-  validate(loansValidation.browseOffers, 'query'),
-  loansController.browseOffers
+    "/offers",
+    generalLimiter,
+    validate(loansValidation.browseOffers, "query"),
+    loansController.browseOffers,
 );
 
 /**
@@ -93,10 +84,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/offers/:productId',
-  standardLimiter,
-  validate(loansValidation.getProductDetails, 'params'),
-  loansController.getProductDetails
+    "/offers/:productId",
+    generalLimiter,
+    validate(loansValidation.getProductDetails, "params"),
+    loansController.getProductDetails,
 );
 
 /**
@@ -105,9 +96,9 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/pre-approved',
-  standardLimiter,
-  loansController.getPreApprovedOffers
+    "/pre-approved",
+    generalLimiter,
+    loansController.getPreApprovedOffers,
 );
 
 /**
@@ -122,10 +113,10 @@ router.get(
  * @access  Private
  */
 router.post(
-  '/calculate',
-  standardLimiter,
-  validate(loansValidation.calculateLoan, 'body'),
-  loansController.calculateLoan
+    "/calculate",
+    generalLimiter,
+    validate(loansValidation.calculateLoan, "body"),
+    loansController.calculateLoan,
 );
 
 /**
@@ -134,11 +125,11 @@ router.post(
  * @access  Private
  */
 router.post(
-  '/calculate/:productId',
-  standardLimiter,
-  validate(loansValidation.calculateWithProduct.params, 'params'),
-  validate(loansValidation.calculateWithProduct.body, 'body'),
-  loansController.calculateWithProduct
+    "/calculate/:productId",
+    generalLimiter,
+    validate(loansValidation.calculateWithProduct.params, "params"),
+    validate(loansValidation.calculateWithProduct.body, "body"),
+    loansController.calculateWithProduct,
 );
 
 /**
@@ -153,10 +144,10 @@ router.post(
  * @access  Private
  */
 router.post(
-  '/apply',
-  strictLimiter, // Strict rate limiting for applications
-  validate(loansValidation.applyForLoan, 'body'),
-  loansController.applyForLoan
+    "/apply",
+    strictLimiter, // Strict rate limiting for applications
+    validate(loansValidation.applyForLoan, "body"),
+    loansController.applyForLoan,
 );
 
 /**
@@ -165,10 +156,10 @@ router.post(
  * @access  Private
  */
 router.get(
-  '/applications',
-  standardLimiter,
-  validate(loansValidation.getApplications, 'query'),
-  loansController.getApplications
+    "/applications",
+    generalLimiter,
+    validate(loansValidation.getApplications, "query"),
+    loansController.getApplications,
 );
 
 /**
@@ -177,10 +168,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/applications/:applicationId',
-  standardLimiter,
-  validate(loansValidation.trackApplication, 'params'),
-  loansController.trackApplication
+    "/applications/:applicationId",
+    generalLimiter,
+    validate(loansValidation.trackApplication, "params"),
+    loansController.trackApplication,
 );
 
 /**
@@ -189,11 +180,11 @@ router.get(
  * @access  Private
  */
 router.post(
-  '/applications/:applicationId/documents',
-  standardLimiter,
-  validate(loansValidation.uploadDocument.params, 'params'),
-  validate(loansValidation.uploadDocument.body, 'body'),
-  loansController.uploadDocument
+    "/applications/:applicationId/documents",
+    generalLimiter,
+    validate(loansValidation.uploadDocument.params, "params"),
+    validate(loansValidation.uploadDocument.body, "body"),
+    loansController.uploadDocument,
 );
 
 /**
@@ -202,10 +193,10 @@ router.post(
  * @access  Private
  */
 router.post(
-  '/applications/:applicationId/cancel',
-  standardLimiter,
-  validate(loansValidation.cancelApplication, 'params'),
-  loansController.cancelApplication
+    "/applications/:applicationId/cancel",
+    generalLimiter,
+    validate(loansValidation.cancelApplication, "params"),
+    loansController.cancelApplication,
 );
 
 /**
@@ -214,11 +205,11 @@ router.post(
  * @access  Private
  */
 router.post(
-  '/applications/:applicationId/sign',
-  strictLimiter,
-  validate(loansValidation.signAgreement.params, 'params'),
-  validate(loansValidation.signAgreement.body, 'body'),
-  loansController.signAgreement
+    "/applications/:applicationId/sign",
+    strictLimiter,
+    validate(loansValidation.signAgreement.params, "params"),
+    validate(loansValidation.signAgreement.body, "body"),
+    loansController.signAgreement,
 );
 
 /**
@@ -232,11 +223,7 @@ router.post(
  * @desc    U-BNK-006: Get all active loans
  * @access  Private
  */
-router.get(
-  '/active',
-  standardLimiter,
-  loansController.getActiveLoans
-);
+router.get("/active", generalLimiter, loansController.getActiveLoans);
 
 /**
  * @route   GET /history
@@ -244,10 +231,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/history',
-  standardLimiter,
-  validate(loansValidation.getLoanHistory, 'query'),
-  loansController.getLoanHistory
+    "/history",
+    generalLimiter,
+    validate(loansValidation.getLoanHistory, "query"),
+    loansController.getLoanHistory,
 );
 
 /**
@@ -256,10 +243,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/:loanId',
-  standardLimiter,
-  validate(loansValidation.getLoanDetails, 'params'),
-  loansController.getLoanDetails
+    "/:loanId",
+    generalLimiter,
+    validate(loansValidation.getLoanDetails, "params"),
+    loansController.getLoanDetails,
 );
 
 /**
@@ -274,11 +261,11 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/:loanId/schedule',
-  standardLimiter,
-  validate(loansValidation.getRepaymentSchedule.params, 'params'),
-  validate(loansValidation.getRepaymentSchedule.query, 'query'),
-  loansController.getRepaymentSchedule
+    "/:loanId/schedule",
+    generalLimiter,
+    validate(loansValidation.getRepaymentSchedule.params, "params"),
+    validate(loansValidation.getRepaymentSchedule.query, "query"),
+    loansController.getRepaymentSchedule,
 );
 
 /**
@@ -287,11 +274,11 @@ router.get(
  * @access  Private
  */
 router.post(
-  '/:loanId/pay',
-  strictLimiter,
-  validate(loansValidation.makeLoanPayment.params, 'params'),
-  validate(loansValidation.makeLoanPayment.body, 'body'),
-  loansController.makeLoanPayment
+    "/:loanId/pay",
+    strictLimiter,
+    validate(loansValidation.makeLoanPayment.params, "params"),
+    validate(loansValidation.makeLoanPayment.body, "body"),
+    loansController.makeLoanPayment,
 );
 
 /**
@@ -300,11 +287,11 @@ router.post(
  * @access  Private
  */
 router.get(
-  '/:loanId/payments',
-  standardLimiter,
-  validate(loansValidation.getLoanPaymentHistory.params, 'params'),
-  validate(loansValidation.getLoanPaymentHistory.query, 'query'),
-  loansController.getLoanPaymentHistory
+    "/:loanId/payments",
+    generalLimiter,
+    validate(loansValidation.getLoanPaymentHistory.params, "params"),
+    validate(loansValidation.getLoanPaymentHistory.query, "query"),
+    loansController.getLoanPaymentHistory,
 );
 
 module.exports = router;

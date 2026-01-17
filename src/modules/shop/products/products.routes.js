@@ -32,9 +32,9 @@ const express = require('express');
 const router = express.Router();
 const productsController = require('./products.controller');
 const validation = require('./products.validation');
-const validate = require('../../../middleware/validate');
-const { authenticateShop } = require('../../../middleware/shopAuth');
-const { generalLimiter, strictLimiter } = require('../../../middleware/rateLimiter');
+const validate = require('../../../middlewares/validate');
+const { authenticateShop } = require('../../../middlewares/shopAuth');
+const { generalLimiter, strictLimiter } = require('../../../middlewares/rateLimiter');
 
 // Apply shop authentication to all routes
 router.use(authenticateShop);

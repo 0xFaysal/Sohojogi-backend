@@ -2,7 +2,7 @@
  * Admin User Management Routes
  * ============================
  * Routes for platform user management by admins
- * 
+ *
  * Features:
  * - A-USR-001: View Users [H]
  * - A-USR-002: User Details [H]
@@ -16,26 +16,33 @@
  * - A-USR-010: Unsuspend User [M]
  */
 
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const usersController = require('./users.controller');
-const validate = require('../../../middlewares/validate');
-const rateLimiter = require('../../../middlewares/rateLimiter');
-const { authenticateAdmin, requireRole, requireSuperAdmin } = require('../../../middlewares/adminAuth');
+const usersController = require("./users.controller");
+const validate = require("../../../middlewares/validate");
 const {
-  getUsersSchema,
-  getUserDetailsSchema,
-  createUserSchema,
-  updateUserSchema,
-  resetPasswordSchema,
-  forceLogoutSchema,
-  deleteUserSchema,
-  verifyNIDSchema,
-  suspendUserSchema,
-  unsuspendUserSchema,
-  getUserActivitySchema,
-  getUserStatsSchema
-} = require('./users.validation');
+    generalLimiter,
+    strictLimiter,
+} = require("../../../middlewares/rateLimiter");
+const {
+    authenticateAdmin,
+    requireRole,
+    requireSuperAdmin,
+} = require("../../../middlewares/adminAuth");
+const {
+    getUsersSchema,
+    getUserDetailsSchema,
+    createUserSchema,
+    updateUserSchema,
+    resetPasswordSchema,
+    forceLogoutSchema,
+    deleteUserSchema,
+    verifyNIDSchema,
+    suspendUserSchema,
+    unsuspendUserSchema,
+    getUserActivitySchema,
+    getUserStatsSchema,
+} = require("./users.validation");
 
 // All routes require admin authentication
 router.use(authenticateAdmin);
@@ -50,10 +57,10 @@ router.use(authenticateAdmin);
  * @access  Admin, Moderator
  */
 router.get(
-  '/stats',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getUserStatsSchema),
-  usersController.getUserStats
+    "/stats",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getUserStatsSchema),
+    usersController.getUserStats,
 );
 
 // ============================
@@ -66,10 +73,10 @@ router.get(
  * @access  Admin, Moderator
  */
 router.get(
-  '/',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getUsersSchema),
-  usersController.getUsers
+    "/",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getUsersSchema),
+    usersController.getUsers,
 );
 
 /**
@@ -78,10 +85,10 @@ router.get(
  * @access  Admin, Moderator
  */
 router.get(
-  '/:userId',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getUserDetailsSchema),
-  usersController.getUserDetails
+    "/:userId",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getUserDetailsSchema),
+    usersController.getUserDetails,
 );
 
 /**
@@ -90,11 +97,11 @@ router.get(
  * @access  Super Admin, Admin
  */
 router.post(
-  '/',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  rateLimiter.generalLimiter,
-  validate(createUserSchema),
-  usersController.createUser
+    "/",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    generalLimiter,
+    validate(createUserSchema),
+    usersController.createUser,
 );
 
 /**
@@ -103,10 +110,10 @@ router.post(
  * @access  Super Admin, Admin
  */
 router.put(
-  '/:userId',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(updateUserSchema),
-  usersController.updateUser
+    "/:userId",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(updateUserSchema),
+    usersController.updateUser,
 );
 
 /**
@@ -115,10 +122,10 @@ router.put(
  * @access  Admin, Moderator
  */
 router.get(
-  '/:userId/activity',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getUserActivitySchema),
-  usersController.getUserActivity
+    "/:userId/activity",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getUserActivitySchema),
+    usersController.getUserActivity,
 );
 
 // ============================
@@ -131,11 +138,11 @@ router.get(
  * @access  Super Admin, Admin
  */
 router.post(
-  '/:userId/reset-password',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  rateLimiter.generalLimiter,
-  validate(resetPasswordSchema),
-  usersController.resetUserPassword
+    "/:userId/reset-password",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    generalLimiter,
+    validate(resetPasswordSchema),
+    usersController.resetUserPassword,
 );
 
 /**
@@ -144,10 +151,10 @@ router.post(
  * @access  Super Admin, Admin
  */
 router.post(
-  '/:userId/force-logout',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(forceLogoutSchema),
-  usersController.forceLogout
+    "/:userId/force-logout",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(forceLogoutSchema),
+    usersController.forceLogout,
 );
 
 /**
@@ -156,10 +163,10 @@ router.post(
  * @access  Super Admin, Admin
  */
 router.post(
-  '/:userId/verify-nid',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(verifyNIDSchema),
-  usersController.verifyNID
+    "/:userId/verify-nid",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(verifyNIDSchema),
+    usersController.verifyNID,
 );
 
 /**
@@ -168,10 +175,10 @@ router.post(
  * @access  Super Admin, Admin
  */
 router.post(
-  '/:userId/suspend',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(suspendUserSchema),
-  usersController.suspendUser
+    "/:userId/suspend",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(suspendUserSchema),
+    usersController.suspendUser,
 );
 
 /**
@@ -180,10 +187,10 @@ router.post(
  * @access  Super Admin, Admin
  */
 router.post(
-  '/:userId/unsuspend',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(unsuspendUserSchema),
-  usersController.unsuspendUser
+    "/:userId/unsuspend",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(unsuspendUserSchema),
+    usersController.unsuspendUser,
 );
 
 // ============================
@@ -196,11 +203,11 @@ router.post(
  * @access  Super Admin only
  */
 router.delete(
-  '/:userId',
-  requireSuperAdmin,
-  rateLimiter.generalLimiter,
-  validate(deleteUserSchema),
-  usersController.deleteUser
+    "/:userId",
+    requireSuperAdmin,
+    generalLimiter,
+    validate(deleteUserSchema),
+    usersController.deleteUser,
 );
 
 module.exports = router;

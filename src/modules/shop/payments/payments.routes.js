@@ -20,7 +20,7 @@ const express = require('express');
 const router = express.Router();
 const paymentsController = require('./payments.controller');
 const paymentsValidation = require('./payments.validation');
-const { validate } = require('../../../middlewares/validate');
+const validate = require('../../../middlewares/validate');
 const { authenticateShop } = require('../../../middlewares/shopAuth');
 const { generalLimiter, strictLimiter } = require('../../../middlewares/rateLimiter');
 

@@ -6,13 +6,13 @@
 
 const dueService = require('./due.service');
 const { successResponse } = require('../../../utils/responseHandler');
-const { catchAsync } = require('../../../utils/catchAsync');
+const { asyncHandler } = require('../../../utils/asyncHandler');
 
 /**
  * Get due dashboard statistics
  * GET /api/v1/shop/dues/dashboard
  */
-const getDashboard = catchAsync(async (req, res) => {
+const getDashboard = asyncHandler(async (req, res) => {
   const dashboard = await dueService.getDashboard(req.shop.id);
   successResponse(res, 200, 'Dashboard retrieved successfully', dashboard);
 });
@@ -21,7 +21,7 @@ const getDashboard = catchAsync(async (req, res) => {
  * Get all dues with filters
  * GET /api/v1/shop/dues
  */
-const getDues = catchAsync(async (req, res) => {
+const getDues = asyncHandler(async (req, res) => {
   const result = await dueService.getDues(req.shop.id, req.query);
   successResponse(res, 200, 'Dues retrieved successfully', result);
 });
@@ -30,7 +30,7 @@ const getDues = catchAsync(async (req, res) => {
  * Create a new due
  * POST /api/v1/shop/dues
  */
-const createDue = catchAsync(async (req, res) => {
+const createDue = asyncHandler(async (req, res) => {
   const due = await dueService.createDue(req.shop.id, req.body);
   successResponse(res, 201, 'Due created successfully', due);
 });
@@ -39,7 +39,7 @@ const createDue = catchAsync(async (req, res) => {
  * Get due details
  * GET /api/v1/shop/dues/:dueId
  */
-const getDueDetails = catchAsync(async (req, res) => {
+const getDueDetails = asyncHandler(async (req, res) => {
   const due = await dueService.getDueDetails(req.shop.id, req.params.dueId);
   successResponse(res, 200, 'Due details retrieved successfully', due);
 });
@@ -48,7 +48,7 @@ const getDueDetails = catchAsync(async (req, res) => {
  * Edit due (only pending)
  * PATCH /api/v1/shop/dues/:dueId
  */
-const editDue = catchAsync(async (req, res) => {
+const editDue = asyncHandler(async (req, res) => {
   const due = await dueService.editDue(req.shop.id, req.params.dueId, req.body);
   successResponse(res, 200, 'Due updated successfully', due);
 });
@@ -57,7 +57,7 @@ const editDue = catchAsync(async (req, res) => {
  * Cancel due
  * DELETE /api/v1/shop/dues/:dueId
  */
-const cancelDue = catchAsync(async (req, res) => {
+const cancelDue = asyncHandler(async (req, res) => {
   const { reason } = req.body;
   const due = await dueService.cancelDue(req.shop.id, req.params.dueId, reason);
   successResponse(res, 200, 'Due cancelled successfully', due);
@@ -67,7 +67,7 @@ const cancelDue = catchAsync(async (req, res) => {
  * Record payment for due
  * POST /api/v1/shop/dues/:dueId/payments
  */
-const recordPayment = catchAsync(async (req, res) => {
+const recordPayment = asyncHandler(async (req, res) => {
   const due = await dueService.recordPayment(req.shop.id, req.params.dueId, req.body);
   successResponse(res, 200, 'Payment recorded successfully', due);
 });
@@ -76,7 +76,7 @@ const recordPayment = catchAsync(async (req, res) => {
  * Extend due date
  * PUT /api/v1/shop/dues/:dueId/extend
  */
-const extendDueDate = catchAsync(async (req, res) => {
+const extendDueDate = asyncHandler(async (req, res) => {
   const due = await dueService.extendDueDate(req.shop.id, req.params.dueId, req.body);
   successResponse(res, 200, 'Due date extended successfully', due);
 });
@@ -85,7 +85,7 @@ const extendDueDate = catchAsync(async (req, res) => {
  * Send payment reminder
  * POST /api/v1/shop/dues/:dueId/reminder
  */
-const sendReminder = catchAsync(async (req, res) => {
+const sendReminder = asyncHandler(async (req, res) => {
   const result = await dueService.sendReminder(req.shop.id, req.params.dueId, req.body.message);
   successResponse(res, 200, 'Reminder sent successfully', result);
 });
@@ -94,7 +94,7 @@ const sendReminder = catchAsync(async (req, res) => {
  * Get overdue dues
  * GET /api/v1/shop/dues/overdue
  */
-const getOverdueDues = catchAsync(async (req, res) => {
+const getOverdueDues = asyncHandler(async (req, res) => {
   const result = await dueService.getOverdueDues(req.shop.id, req.query);
   successResponse(res, 200, 'Overdue dues retrieved successfully', result);
 });
@@ -103,7 +103,7 @@ const getOverdueDues = catchAsync(async (req, res) => {
  * Record bulk payment for multiple dues
  * POST /api/v1/shop/dues/bulk-payment
  */
-const recordBulkPayment = catchAsync(async (req, res) => {
+const recordBulkPayment = asyncHandler(async (req, res) => {
   const result = await dueService.recordBulkPayment(req.shop.id, req.body);
   successResponse(res, 200, 'Bulk payment processed', result);
 });

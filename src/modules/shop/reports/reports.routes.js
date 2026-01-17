@@ -20,9 +20,9 @@ const express = require('express');
 const router = express.Router();
 const reportsController = require('./reports.controller');
 const validation = require('./reports.validation');
-const validate = require('../../../middleware/validate');
-const { authenticateShop } = require('../../../middleware/shopAuth');
-const { generalLimiter } = require('../../../middleware/rateLimiter');
+const validate = require('../../../middlewares/validate');
+const { authenticateShop } = require('../../../middlewares/shopAuth');
+const { generalLimiter } = require('../../../middlewares/rateLimiter');
 const {
     requireFeature,
     requireTier,

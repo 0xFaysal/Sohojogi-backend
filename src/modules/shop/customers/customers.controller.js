@@ -20,13 +20,13 @@
 
 const customersService = require('./customers.service');
 const { successResponse } = require('../../../utils/response');
-const catchAsync = require('../../../utils/catchAsync');
+const { asyncHandler } = require('../../../utils/asyncHandler');
 
 /**
  * Get all customers
  * GET /api/v1/shop/customers
  */
-const getCustomers = catchAsync(async (req, res) => {
+const getCustomers = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const result = await customersService.getCustomers(shopId, req.query);
   
@@ -37,7 +37,7 @@ const getCustomers = catchAsync(async (req, res) => {
  * Get customer dashboard stats
  * GET /api/v1/shop/customers/dashboard
  */
-const getCustomerDashboard = catchAsync(async (req, res) => {
+const getCustomerDashboard = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const result = await customersService.getCustomerDashboard(shopId);
   
@@ -48,7 +48,7 @@ const getCustomerDashboard = catchAsync(async (req, res) => {
  * Search for a customer
  * GET /api/v1/shop/customers/search
  */
-const searchCustomer = catchAsync(async (req, res) => {
+const searchCustomer = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const result = await customersService.searchCustomer(shopId, req.query);
   
@@ -59,7 +59,7 @@ const searchCustomer = catchAsync(async (req, res) => {
  * Add a new customer
  * POST /api/v1/shop/customers
  */
-const addCustomer = catchAsync(async (req, res) => {
+const addCustomer = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { user_id } = req.body;
   const result = await customersService.addCustomer(shopId, user_id);
@@ -71,7 +71,7 @@ const addCustomer = catchAsync(async (req, res) => {
  * Get customer profile
  * GET /api/v1/shop/customers/:userId
  */
-const getCustomerProfile = catchAsync(async (req, res) => {
+const getCustomerProfile = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { userId } = req.params;
   const result = await customersService.getCustomerProfile(shopId, userId);
@@ -83,7 +83,7 @@ const getCustomerProfile = catchAsync(async (req, res) => {
  * Verify customer credit
  * GET /api/v1/shop/customers/:userId/verify
  */
-const verifyCustomerCredit = catchAsync(async (req, res) => {
+const verifyCustomerCredit = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { userId } = req.params;
   const result = await customersService.verifyUserCredit(shopId, userId);
@@ -95,7 +95,7 @@ const verifyCustomerCredit = catchAsync(async (req, res) => {
  * Get customer transactions
  * GET /api/v1/shop/customers/:userId/transactions
  */
-const getCustomerTransactions = catchAsync(async (req, res) => {
+const getCustomerTransactions = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { userId } = req.params;
   const result = await customersService.getCustomerTransactions(shopId, userId, req.query);
@@ -107,7 +107,7 @@ const getCustomerTransactions = catchAsync(async (req, res) => {
  * Get customer payment stats
  * GET /api/v1/shop/customers/:userId/stats
  */
-const getCustomerPaymentStats = catchAsync(async (req, res) => {
+const getCustomerPaymentStats = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { userId } = req.params;
   const result = await customersService.getCustomerPaymentStats(shopId, userId);
@@ -119,7 +119,7 @@ const getCustomerPaymentStats = catchAsync(async (req, res) => {
  * Set custom credit limit
  * PUT /api/v1/shop/customers/:userId/credit-limit
  */
-const setCustomCreditLimit = catchAsync(async (req, res) => {
+const setCustomCreditLimit = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { userId } = req.params;
   const { limit } = req.body;
@@ -132,7 +132,7 @@ const setCustomCreditLimit = catchAsync(async (req, res) => {
  * Remove custom credit limit
  * DELETE /api/v1/shop/customers/:userId/credit-limit
  */
-const removeCustomCreditLimit = catchAsync(async (req, res) => {
+const removeCustomCreditLimit = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { userId } = req.params;
   const result = await customersService.removeCustomCreditLimit(shopId, userId);
@@ -144,7 +144,7 @@ const removeCustomCreditLimit = catchAsync(async (req, res) => {
  * Block customer
  * POST /api/v1/shop/customers/:userId/block
  */
-const blockCustomer = catchAsync(async (req, res) => {
+const blockCustomer = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { userId } = req.params;
   const { reason } = req.body;
@@ -157,7 +157,7 @@ const blockCustomer = catchAsync(async (req, res) => {
  * Unblock customer
  * DELETE /api/v1/shop/customers/:userId/block
  */
-const unblockCustomer = catchAsync(async (req, res) => {
+const unblockCustomer = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { userId } = req.params;
   const result = await customersService.unblockCustomer(shopId, userId);
@@ -169,7 +169,7 @@ const unblockCustomer = catchAsync(async (req, res) => {
  * Update customer notes
  * PUT /api/v1/shop/customers/:userId/notes
  */
-const updateCustomerNotes = catchAsync(async (req, res) => {
+const updateCustomerNotes = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { userId } = req.params;
   const { notes } = req.body;
@@ -182,7 +182,7 @@ const updateCustomerNotes = catchAsync(async (req, res) => {
  * Rate customer
  * POST /api/v1/shop/customers/:userId/rate
  */
-const rateCustomer = catchAsync(async (req, res) => {
+const rateCustomer = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { userId } = req.params;
   const { rating } = req.body;

@@ -13,13 +13,13 @@
  */
 
 const communicationService = require("./communication.service");
-const { catchAsync } = require("../../../utils/catchAsync");
+const { asyncHandler } = require("../../../utils/asyncHandler");
 
 /**
  * A-COM-005: Send broadcast notification
  * @route POST /api/v1/admin/communication/broadcast
  */
-const sendBroadcast = catchAsync(async (req, res) => {
+const sendBroadcast = asyncHandler(async (req, res) => {
   const result = await communicationService.sendBroadcastNotification(
     req.body,
     req.admin.id
@@ -35,7 +35,7 @@ const sendBroadcast = catchAsync(async (req, res) => {
  * A-COM-006: Send targeted notification
  * @route POST /api/v1/admin/communication/targeted
  */
-const sendTargeted = catchAsync(async (req, res) => {
+const sendTargeted = asyncHandler(async (req, res) => {
   const result = await communicationService.sendTargetedNotification(
     req.body,
     req.admin.id
@@ -51,7 +51,7 @@ const sendTargeted = catchAsync(async (req, res) => {
  * A-COM-007: Send mass email
  * @route POST /api/v1/admin/communication/email
  */
-const sendMassEmail = catchAsync(async (req, res) => {
+const sendMassEmail = asyncHandler(async (req, res) => {
   const result = await communicationService.sendMassEmail(req.body, req.admin.id);
 
   res.status(201).json({
@@ -64,7 +64,7 @@ const sendMassEmail = catchAsync(async (req, res) => {
  * A-COM-008: Send SMS blast
  * @route POST /api/v1/admin/communication/sms
  */
-const sendSMSBlast = catchAsync(async (req, res) => {
+const sendSMSBlast = asyncHandler(async (req, res) => {
   const result = await communicationService.sendSMSBlast(req.body, req.admin.id);
 
   res.status(201).json({
@@ -77,7 +77,7 @@ const sendSMSBlast = catchAsync(async (req, res) => {
  * A-COM-011: Get message history
  * @route GET /api/v1/admin/communication/messages
  */
-const getMessageHistory = catchAsync(async (req, res) => {
+const getMessageHistory = asyncHandler(async (req, res) => {
   const result = await communicationService.getMessageHistory(req.query);
 
   res.status(200).json({
@@ -90,7 +90,7 @@ const getMessageHistory = catchAsync(async (req, res) => {
  * Get all conversations (admin view)
  * @route GET /api/v1/admin/communication/conversations
  */
-const getAllConversations = catchAsync(async (req, res) => {
+const getAllConversations = asyncHandler(async (req, res) => {
   const result = await communicationService.getAllConversations(req.query);
 
   res.status(200).json({
@@ -103,7 +103,7 @@ const getAllConversations = catchAsync(async (req, res) => {
  * A-COM-012: Create announcement
  * @route POST /api/v1/admin/communication/announcements
  */
-const createAnnouncement = catchAsync(async (req, res) => {
+const createAnnouncement = asyncHandler(async (req, res) => {
   const result = await communicationService.createAnnouncement(
     req.body,
     req.admin.id
@@ -119,7 +119,7 @@ const createAnnouncement = catchAsync(async (req, res) => {
  * Get all announcements
  * @route GET /api/v1/admin/communication/announcements
  */
-const getAnnouncements = catchAsync(async (req, res) => {
+const getAnnouncements = asyncHandler(async (req, res) => {
   const result = await communicationService.getAnnouncements(req.query);
 
   res.status(200).json({
@@ -132,7 +132,7 @@ const getAnnouncements = catchAsync(async (req, res) => {
  * Update announcement
  * @route PUT /api/v1/admin/communication/announcements/:id
  */
-const updateAnnouncement = catchAsync(async (req, res) => {
+const updateAnnouncement = asyncHandler(async (req, res) => {
   const result = await communicationService.updateAnnouncement(
     parseInt(req.params.id),
     req.body,
@@ -149,7 +149,7 @@ const updateAnnouncement = catchAsync(async (req, res) => {
  * Delete announcement
  * @route DELETE /api/v1/admin/communication/announcements/:id
  */
-const deleteAnnouncement = catchAsync(async (req, res) => {
+const deleteAnnouncement = asyncHandler(async (req, res) => {
   const result = await communicationService.deleteAnnouncement(
     parseInt(req.params.id),
     req.admin.id
@@ -165,7 +165,7 @@ const deleteAnnouncement = catchAsync(async (req, res) => {
  * Get broadcast history
  * @route GET /api/v1/admin/communication/broadcast/history
  */
-const getBroadcastHistory = catchAsync(async (req, res) => {
+const getBroadcastHistory = asyncHandler(async (req, res) => {
   const result = await communicationService.getBroadcastHistory(req.query);
 
   res.status(200).json({
@@ -178,7 +178,7 @@ const getBroadcastHistory = catchAsync(async (req, res) => {
  * Get email campaigns
  * @route GET /api/v1/admin/communication/email/campaigns
  */
-const getEmailCampaigns = catchAsync(async (req, res) => {
+const getEmailCampaigns = asyncHandler(async (req, res) => {
   const result = await communicationService.getEmailCampaigns(req.query);
 
   res.status(200).json({
@@ -191,7 +191,7 @@ const getEmailCampaigns = catchAsync(async (req, res) => {
  * Get SMS campaigns
  * @route GET /api/v1/admin/communication/sms/campaigns
  */
-const getSMSCampaigns = catchAsync(async (req, res) => {
+const getSMSCampaigns = asyncHandler(async (req, res) => {
   const result = await communicationService.getSMSCampaigns(req.query);
 
   res.status(200).json({

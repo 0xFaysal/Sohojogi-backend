@@ -2,10 +2,10 @@
  * Admin Shop Management Routes
  * ============================
  * Routes for platform shop management by admins
- * 
+ *
  * Note: These routes supplement the existing shop approval routes
  * in auth/admin/admin.routes.js
- * 
+ *
  * Features:
  * - A-SHP-001: View Shops [H]
  * - A-SHP-002: Shop Details [H]
@@ -17,23 +17,30 @@
  * - A-SHP-008: Shop Statistics [H]
  */
 
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const shopsController = require('./shops.controller');
-const validate = require('../../../middlewares/validate');
-const rateLimiter = require('../../../middlewares/rateLimiter');
-const { authenticateAdmin, requireRole, requireSuperAdmin } = require('../../../middlewares/adminAuth');
+const shopsController = require("./shops.controller");
+const validate = require("../../../middlewares/validate");
 const {
-  getShopsSchema,
-  getShopDetailsSchema,
-  updateShopSchema,
-  suspendShopSchema,
-  unsuspendShopSchema,
-  deleteShopSchema,
-  getShopActivitySchema,
-  getShopStatsSchema,
-  forceLogoutShopSchema
-} = require('./shops.validation');
+    generalLimiter,
+    strictLimiter,
+} = require("../../../middlewares/rateLimiter");
+const {
+    authenticateAdmin,
+    requireRole,
+    requireSuperAdmin,
+} = require("../../../middlewares/adminAuth");
+const {
+    getShopsSchema,
+    getShopDetailsSchema,
+    updateShopSchema,
+    suspendShopSchema,
+    unsuspendShopSchema,
+    deleteShopSchema,
+    getShopActivitySchema,
+    getShopStatsSchema,
+    forceLogoutShopSchema,
+} = require("./shops.validation");
 
 // All routes require admin authentication
 router.use(authenticateAdmin);
@@ -48,10 +55,10 @@ router.use(authenticateAdmin);
  * @access  Admin, Moderator
  */
 router.get(
-  '/stats',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getShopStatsSchema),
-  shopsController.getShopStats
+    "/stats",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getShopStatsSchema),
+    shopsController.getShopStats,
 );
 
 /**
@@ -60,10 +67,10 @@ router.get(
  * @access  Admin, Moderator
  */
 router.get(
-  '/list',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getShopsSchema),
-  shopsController.getShops
+    "/list",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getShopsSchema),
+    shopsController.getShops,
 );
 
 // ============================
@@ -76,10 +83,10 @@ router.get(
  * @access  Admin, Moderator
  */
 router.get(
-  '/:shopId/details',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getShopDetailsSchema),
-  shopsController.getShopDetails
+    "/:shopId/details",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getShopDetailsSchema),
+    shopsController.getShopDetails,
 );
 
 /**
@@ -88,10 +95,10 @@ router.get(
  * @access  Admin, Moderator
  */
 router.get(
-  '/:shopId/activity',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getShopActivitySchema),
-  shopsController.getShopActivity
+    "/:shopId/activity",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getShopActivitySchema),
+    shopsController.getShopActivity,
 );
 
 /**
@@ -100,10 +107,10 @@ router.get(
  * @access  Super Admin, Admin
  */
 router.put(
-  '/:shopId',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(updateShopSchema),
-  shopsController.updateShop
+    "/:shopId",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(updateShopSchema),
+    shopsController.updateShop,
 );
 
 // ============================
@@ -116,10 +123,10 @@ router.put(
  * @access  Super Admin, Admin
  */
 router.post(
-  '/:shopId/suspend',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(suspendShopSchema),
-  shopsController.suspendShop
+    "/:shopId/suspend",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(suspendShopSchema),
+    shopsController.suspendShop,
 );
 
 /**
@@ -128,10 +135,10 @@ router.post(
  * @access  Super Admin, Admin
  */
 router.post(
-  '/:shopId/unsuspend',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(unsuspendShopSchema),
-  shopsController.unsuspendShop
+    "/:shopId/unsuspend",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(unsuspendShopSchema),
+    shopsController.unsuspendShop,
 );
 
 /**
@@ -140,10 +147,10 @@ router.post(
  * @access  Super Admin, Admin
  */
 router.post(
-  '/:shopId/force-logout',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(forceLogoutShopSchema),
-  shopsController.forceLogoutShop
+    "/:shopId/force-logout",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(forceLogoutShopSchema),
+    shopsController.forceLogoutShop,
 );
 
 // ============================
@@ -156,11 +163,11 @@ router.post(
  * @access  Super Admin only
  */
 router.delete(
-  '/:shopId',
-  requireSuperAdmin,
-  rateLimiter.generalLimiter,
-  validate(deleteShopSchema),
-  shopsController.deleteShop
+    "/:shopId",
+    requireSuperAdmin,
+    generalLimiter,
+    validate(deleteShopSchema),
+    shopsController.deleteShop,
 );
 
 module.exports = router;

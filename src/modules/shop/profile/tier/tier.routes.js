@@ -2,9 +2,9 @@
  * Tier/Subscription Routes
  * ========================
  * Express routes for shop subscription tier management
- * 
+ *
  * Base Path: /api/v1/shop/subscription
- * 
+ *
  * Features:
  * - S-TIER-001: Get available plans
  * - S-TIER-002: Get current subscription
@@ -16,14 +16,17 @@
  * - S-TIER-008: Feature access check
  */
 
-const express = require('express');
+const express = require("express");
 const router = express.Router();
 
-const tierController = require('./tier.controller');
-const tierValidation = require('./tier.validation');
-const { authenticateShop } = require('../../../../middlewares/shopAuth');
-const validate = require('../../../../middlewares/validate');
-const rateLimiter = require('../../../../middlewares/rateLimiter');
+const tierController = require("./tier.controller");
+const tierValidation = require("./tier.validation");
+const {authenticateShop} = require("../../../../middlewares/shopAuth");
+const validate = require("../../../../middlewares/validate");
+const {
+    generalLimiter,
+    strictLimiter,
+} = require("../../../../middlewares/rateLimiter");
 
 /**
  * ==========================================
@@ -36,22 +39,14 @@ const rateLimiter = require('../../../../middlewares/rateLimiter');
  * @desc    S-TIER-001: Get all available subscription plans
  * @access  Public
  */
-router.get(
-  '/plans',
-  rateLimiter.generalLimiter,
-  tierController.getPlans
-);
+router.get("/plans", generalLimiter, tierController.getPlans);
 
 /**
  * @route   GET /api/v1/shop/subscription/plans/compare
  * @desc    S-TIER-001: Get plan comparison matrix
  * @access  Public
  */
-router.get(
-  '/plans/compare',
-  rateLimiter.generalLimiter,
-  tierController.getPlanComparison
-);
+router.get("/plans/compare", generalLimiter, tierController.getPlanComparison);
 
 /**
  * ==========================================
@@ -67,11 +62,7 @@ router.use(authenticateShop);
  * @desc    S-TIER-002: Get current shop subscription
  * @access  Private (Shop)
  */
-router.get(
-  '/',
-  rateLimiter.generalLimiter,
-  tierController.getCurrentSubscription
-);
+router.get("/", generalLimiter, tierController.getCurrentSubscription);
 
 /**
  * @route   POST /api/v1/shop/subscription/trial
@@ -79,10 +70,10 @@ router.get(
  * @access  Private (Shop)
  */
 router.post(
-  '/trial',
-  rateLimiter.strictLimiter,
-  validate(tierValidation.startTrial, 'body'),
-  tierController.startTrial
+    "/trial",
+    strictLimiter,
+    validate(tierValidation.startTrial, "body"),
+    tierController.startTrial,
 );
 
 /**
@@ -91,10 +82,10 @@ router.post(
  * @access  Private (Shop)
  */
 router.post(
-  '/upgrade',
-  rateLimiter.strictLimiter,
-  validate(tierValidation.upgradePlan, 'body'),
-  tierController.upgradePlan
+    "/upgrade",
+    strictLimiter,
+    validate(tierValidation.upgradePlan, "body"),
+    tierController.upgradePlan,
 );
 
 /**
@@ -103,10 +94,10 @@ router.post(
  * @access  Private (Shop)
  */
 router.post(
-  '/downgrade',
-  rateLimiter.strictLimiter,
-  validate(tierValidation.downgradePlan, 'body'),
-  tierController.downgradePlan
+    "/downgrade",
+    strictLimiter,
+    validate(tierValidation.downgradePlan, "body"),
+    tierController.downgradePlan,
 );
 
 /**
@@ -115,10 +106,10 @@ router.post(
  * @access  Private (Shop)
  */
 router.post(
-  '/cancel',
-  rateLimiter.strictLimiter,
-  validate(tierValidation.cancelSubscription, 'body'),
-  tierController.cancelSubscription
+    "/cancel",
+    strictLimiter,
+    validate(tierValidation.cancelSubscription, "body"),
+    tierController.cancelSubscription,
 );
 
 /**
@@ -126,22 +117,14 @@ router.post(
  * @desc    Resume cancelled subscription (before period end)
  * @access  Private (Shop)
  */
-router.post(
-  '/resume',
-  rateLimiter.generalLimiter,
-  tierController.resumeSubscription
-);
+router.post("/resume", generalLimiter, tierController.resumeSubscription);
 
 /**
  * @route   GET /api/v1/shop/subscription/usage
  * @desc    S-TIER-008: Get feature usage stats
  * @access  Private (Shop)
  */
-router.get(
-  '/usage',
-  rateLimiter.generalLimiter,
-  tierController.getFeatureUsage
-);
+router.get("/usage", generalLimiter, tierController.getFeatureUsage);
 
 /**
  * @route   GET /api/v1/shop/subscription/features/:featureKey
@@ -149,10 +132,10 @@ router.get(
  * @access  Private (Shop)
  */
 router.get(
-  '/features/:featureKey',
-  rateLimiter.generalLimiter,
-  validate(tierValidation.featureKeyParam, 'params'),
-  tierController.checkFeatureAccess
+    "/features/:featureKey",
+    generalLimiter,
+    validate(tierValidation.featureKeyParam, "params"),
+    tierController.checkFeatureAccess,
 );
 
 /**
@@ -161,10 +144,10 @@ router.get(
  * @access  Private (Shop)
  */
 router.get(
-  '/payments',
-  rateLimiter.generalLimiter,
-  validate(tierValidation.paginationQuery, 'query'),
-  tierController.getPaymentHistory
+    "/payments",
+    generalLimiter,
+    validate(tierValidation.paginationQuery, "query"),
+    tierController.getPaymentHistory,
 );
 
 /**
@@ -172,11 +155,7 @@ router.get(
  * @desc    S-TIER-007: Get plan change history
  * @access  Private (Shop)
  */
-router.get(
-  '/history',
-  rateLimiter.generalLimiter,
-  tierController.getPlanHistory
-);
+router.get("/history", generalLimiter, tierController.getPlanHistory);
 
 /**
  * @route   PATCH /api/v1/shop/subscription/auto-renew
@@ -184,10 +163,10 @@ router.get(
  * @access  Private (Shop)
  */
 router.patch(
-  '/auto-renew',
-  rateLimiter.generalLimiter,
-  validate(tierValidation.toggleAutoRenew, 'body'),
-  tierController.toggleAutoRenew
+    "/auto-renew",
+    generalLimiter,
+    validate(tierValidation.toggleAutoRenew, "body"),
+    tierController.toggleAutoRenew,
 );
 
 /**
@@ -196,10 +175,10 @@ router.patch(
  * @access  Private (Shop)
  */
 router.patch(
-  '/billing-cycle',
-  rateLimiter.generalLimiter,
-  validate(tierValidation.updateBillingCycle, 'body'),
-  tierController.updateBillingCycle
+    "/billing-cycle",
+    generalLimiter,
+    validate(tierValidation.updateBillingCycle, "body"),
+    tierController.updateBillingCycle,
 );
 
 module.exports = router;

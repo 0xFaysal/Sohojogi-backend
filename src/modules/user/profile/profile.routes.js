@@ -1,7 +1,7 @@
 /**
  * User Profile Routes
  * All routes related to user profile management
- * 
+ *
  * Base path: /api/user/profile
  * Authentication: Required for all routes
  */
@@ -9,11 +9,13 @@
 const express = require("express");
 const router = express.Router();
 const profileController = require("./profile.controller");
-const { authenticate } = require("../../../middlewares/auth");
-const rateLimiter = require("../../../middlewares/rateLimiter");
-
-// Note: upload middleware will be added once we create it
-// const { upload } = require("../../../middlewares/upload");
+const {authenticate} = require("../../../middlewares/auth");
+const {
+    generalLimiter,
+    strictLimiter,
+    otpLimiter,
+} = require("../../../middlewares/rateLimiter");
+const {profileUpload} = require("../../../services/upload.service");
 
 // All profile routes require authentication
 router.use(authenticate);
@@ -45,8 +47,8 @@ router.patch("/", profileController.updateProfile);
  */
 router.patch(
     "/username",
-    rateLimiter.strictLimiter, // 10 attempts per hour
-    profileController.updateUsername
+    strictLimiter, // 10 attempts per hour
+    profileController.updateUsername,
 );
 
 // ============================
@@ -61,8 +63,8 @@ router.patch(
  */
 router.post(
     "/email/change",
-    rateLimiter.strictLimiter, // 10 attempts per hour
-    profileController.requestEmailChange
+    strictLimiter, // 10 attempts per hour
+    profileController.requestEmailChange,
 );
 
 /**
@@ -73,8 +75,8 @@ router.post(
  */
 router.post(
     "/email/verify",
-    rateLimiter.otpLimiter, // OTP verification limiter
-    profileController.verifyEmailChange
+    otpLimiter, // OTP verification limiter
+    profileController.verifyEmailChange,
 );
 
 // ============================
@@ -89,8 +91,8 @@ router.post(
  */
 router.post(
     "/phone/change",
-    rateLimiter.strictLimiter, // 10 attempts per hour
-    profileController.requestPhoneChange
+    strictLimiter, // 10 attempts per hour
+    profileController.requestPhoneChange,
 );
 
 /**
@@ -101,8 +103,8 @@ router.post(
  */
 router.post(
     "/phone/verify",
-    rateLimiter.otpLimiter, // OTP verification limiter
-    profileController.verifyPhoneChange
+    otpLimiter, // OTP verification limiter
+    profileController.verifyPhoneChange,
 );
 
 // ============================
@@ -144,27 +146,17 @@ router.patch("/preferences", profileController.updatePreferences);
  * @route   POST /api/v1/user/profile/photo
  * @desc    Update profile photo
  * @access  Private
- * @body    FormData with 'photo' field
+ * @body    FormData with 'profile_photo' field
  */
-// TODO: Add upload middleware when implemented
-// router.post(
-//     "/photo",
-//     upload.single("photo"),
-//     profileController.updateProfilePhoto
-// );
+router.post("/photo", profileUpload, profileController.updateProfilePhoto);
 
 /**
  * @route   POST /api/v1/user/profile/cover
  * @desc    Update cover photo
  * @access  Private
- * @body    FormData with 'photo' field
+ * @body    FormData with 'cover_photo' field
  */
-// TODO: Add upload middleware when implemented
-// router.post(
-//     "/cover",
-//     upload.single("photo"),
-//     profileController.updateCoverPhoto
-// );
+router.post("/cover", profileUpload, profileController.updateCoverPhoto);
 
 /**
  * @route   DELETE /api/v1/user/profile/photo
@@ -185,8 +177,8 @@ router.delete("/photo", profileController.removeProfilePhoto);
  */
 router.post(
     "/deactivate",
-    rateLimiter.strictLimiter, // 10 per hour max
-    profileController.deactivateAccount
+    strictLimiter, // 10 per hour max
+    profileController.deactivateAccount,
 );
 
 /**
@@ -197,8 +189,8 @@ router.post(
  */
 router.post(
     "/delete/request",
-    rateLimiter.strictLimiter, // 10 per hour max
-    profileController.requestAccountDeletion
+    strictLimiter, // 10 per hour max
+    profileController.requestAccountDeletion,
 );
 
 /**
@@ -209,8 +201,8 @@ router.post(
  */
 router.post(
     "/delete/confirm",
-    rateLimiter.otpLimiter, // OTP verification limiter
-    profileController.confirmAccountDeletion
+    otpLimiter, // OTP verification limiter
+    profileController.confirmAccountDeletion,
 );
 
 // ============================
@@ -276,8 +268,8 @@ router.delete("/sessions/:sessionId", profileController.revokeSession);
  */
 router.post(
     "/sessions/revoke-all",
-    rateLimiter.strictLimiter, // 10 per hour max
-    profileController.revokeAllSessions
+    strictLimiter, // 10 per hour max
+    profileController.revokeAllSessions,
 );
 
 module.exports = router;

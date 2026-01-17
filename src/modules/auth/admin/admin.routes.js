@@ -7,9 +7,16 @@ const express = require("express");
 const router = express.Router();
 const adminController = require("./admin.controller");
 const validate = require("../../../middlewares/validate");
-const rateLimiter = require("../../../middlewares/rateLimiter");
+const {
+    generalLimiter,
+    strictLimiter,
+} = require("../../../middlewares/rateLimiter");
 const adminValidation = require("./admin.validation");
-const { authenticateAdmin, requireRole, requireSuperAdmin } = require("../../../middlewares/adminAuth");
+const {
+    authenticateAdmin,
+    requireRole,
+    requireSuperAdmin,
+} = require("../../../middlewares/adminAuth");
 
 // Import sub-module routes
 const {
@@ -36,9 +43,9 @@ const {
  */
 router.post(
     "/login",
-    rateLimiter.strictLimiter,
+    strictLimiter,
     validate(adminValidation.login),
-    adminController.login
+    adminController.login,
 );
 
 /**
@@ -47,19 +54,15 @@ router.post(
  */
 router.post(
     "/verify-otp",
-    rateLimiter.strictLimiter,
+    strictLimiter,
     // validate(adminValidation.verifyOtp), // Assuming validation exists or is flexible
-    adminController.verifyOtp
+    adminController.verifyOtp,
 );
 
 /**
  * @route   POST /api/v1/admin/resend-otp
  */
-router.post(
-    "/resend-otp",
-    rateLimiter.strictLimiter,
-    adminController.resendOtp
-);
+router.post("/resend-otp", strictLimiter, adminController.resendOtp);
 
 /*
  * Legacy: verify-2fa replaced by verify-otp
@@ -71,9 +74,9 @@ router.post(
  */
 router.post(
     "/refresh-token",
-    rateLimiter.generalLimiter,
+    generalLimiter,
     validate(adminValidation.refreshToken),
-    adminController.refreshToken
+    adminController.refreshToken,
 );
 
 // ============================
@@ -94,7 +97,7 @@ router.post(
     "/change-password",
     authenticateAdmin,
     validate(adminValidation.changePassword),
-    adminController.changePassword
+    adminController.changePassword,
 );
 
 /**
@@ -128,7 +131,7 @@ router.post(
     authenticateAdmin,
     requireSuperAdmin,
     validate(adminValidation.createAdmin),
-    adminController.createAdmin
+    adminController.createAdmin,
 );
 
 /**
@@ -139,7 +142,7 @@ router.get(
     "/admins",
     authenticateAdmin,
     requireSuperAdmin,
-    adminController.getAdminList
+    adminController.getAdminList,
 );
 
 /**
@@ -151,7 +154,7 @@ router.put(
     authenticateAdmin,
     requireSuperAdmin,
     validate(adminValidation.updateAdmin),
-    adminController.updateAdmin
+    adminController.updateAdmin,
 );
 
 // ============================
@@ -171,7 +174,7 @@ router.get("/sessions", authenticateAdmin, adminController.getSessions);
 router.delete(
     "/sessions/:sessionId",
     authenticateAdmin,
-    adminController.revokeSession
+    adminController.revokeSession,
 );
 
 // ============================
@@ -186,7 +189,7 @@ router.get(
     "/shops/pending",
     authenticateAdmin,
     requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
-    adminController.getPendingShops
+    adminController.getPendingShops,
 );
 
 /**
@@ -198,7 +201,7 @@ router.post(
     authenticateAdmin,
     requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
     validate(adminValidation.approveShop),
-    adminController.approveShop
+    adminController.approveShop,
 );
 
 // ============================

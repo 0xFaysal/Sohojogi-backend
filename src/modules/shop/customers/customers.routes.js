@@ -26,7 +26,7 @@ const router = express.Router();
 const customersController = require('./customers.controller');
 const customersValidation = require('./customers.validation');
 const { authenticateShop } = require('../../../middlewares/shopAuth');
-const { validate } = require('../../../middlewares/validate');
+const validate = require('../../../middlewares/validate');
 const { generalLimiter, strictLimiter } = require('../../../middlewares/rateLimiter');
 
 /**

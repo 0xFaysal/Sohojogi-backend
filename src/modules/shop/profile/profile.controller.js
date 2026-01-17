@@ -14,13 +14,13 @@
 
 const profileService = require('./profile.service');
 const { successResponse } = require('../../../utils/response');
-const catchAsync = require('../../../utils/catchAsync');
+const { asyncHandler } = require('../../../utils/asyncHandler');
 
 /**
  * Get shop profile
  * GET /api/v1/shop/profile
  */
-const getProfile = catchAsync(async (req, res) => {
+const getProfile = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const profile = await profileService.getProfile(shopId);
   
@@ -31,7 +31,7 @@ const getProfile = catchAsync(async (req, res) => {
  * Update shop profile
  * PATCH /api/v1/shop/profile
  */
-const updateProfile = catchAsync(async (req, res) => {
+const updateProfile = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const result = await profileService.updateProfile(shopId, req.body);
   
@@ -42,7 +42,7 @@ const updateProfile = catchAsync(async (req, res) => {
  * Update shop logo
  * POST /api/v1/shop/profile/logo
  */
-const updateLogo = catchAsync(async (req, res) => {
+const updateLogo = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   
   if (!req.file) {
@@ -62,7 +62,7 @@ const updateLogo = catchAsync(async (req, res) => {
  * Remove shop logo
  * DELETE /api/v1/shop/profile/logo
  */
-const removeLogo = catchAsync(async (req, res) => {
+const removeLogo = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const result = await profileService.removeLogo(shopId);
   
@@ -73,7 +73,7 @@ const removeLogo = catchAsync(async (req, res) => {
  * Get shop settings
  * GET /api/v1/shop/profile/settings
  */
-const getSettings = catchAsync(async (req, res) => {
+const getSettings = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const profile = await profileService.getProfile(shopId);
   
@@ -84,7 +84,7 @@ const getSettings = catchAsync(async (req, res) => {
  * Update shop settings
  * PUT /api/v1/shop/profile/settings
  */
-const updateSettings = catchAsync(async (req, res) => {
+const updateSettings = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const result = await profileService.updateSettings(shopId, req.body);
   
@@ -95,7 +95,7 @@ const updateSettings = catchAsync(async (req, res) => {
  * Get working hours
  * GET /api/v1/shop/profile/hours
  */
-const getWorkingHours = catchAsync(async (req, res) => {
+const getWorkingHours = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const hours = await profileService.getWorkingHours(shopId);
   
@@ -106,7 +106,7 @@ const getWorkingHours = catchAsync(async (req, res) => {
  * Update working hours
  * PUT /api/v1/shop/profile/hours
  */
-const updateWorkingHours = catchAsync(async (req, res) => {
+const updateWorkingHours = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const result = await profileService.updateWorkingHours(shopId, req.body.hours);
   
@@ -117,7 +117,7 @@ const updateWorkingHours = catchAsync(async (req, res) => {
  * Get bank accounts
  * GET /api/v1/shop/profile/bank-accounts
  */
-const getBankAccounts = catchAsync(async (req, res) => {
+const getBankAccounts = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const accounts = await profileService.getBankAccounts(shopId);
   
@@ -128,7 +128,7 @@ const getBankAccounts = catchAsync(async (req, res) => {
  * Add bank account
  * POST /api/v1/shop/profile/bank-accounts
  */
-const addBankAccount = catchAsync(async (req, res) => {
+const addBankAccount = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const result = await profileService.addBankAccount(shopId, req.body);
   
@@ -139,7 +139,7 @@ const addBankAccount = catchAsync(async (req, res) => {
  * Update bank account
  * PUT /api/v1/shop/profile/bank-accounts/:accountId
  */
-const updateBankAccount = catchAsync(async (req, res) => {
+const updateBankAccount = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { accountId } = req.params;
   const result = await profileService.updateBankAccount(shopId, accountId, req.body);
@@ -151,7 +151,7 @@ const updateBankAccount = catchAsync(async (req, res) => {
  * Delete bank account
  * DELETE /api/v1/shop/profile/bank-accounts/:accountId
  */
-const deleteBankAccount = catchAsync(async (req, res) => {
+const deleteBankAccount = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { accountId } = req.params;
   const result = await profileService.deleteBankAccount(shopId, accountId);
@@ -163,7 +163,7 @@ const deleteBankAccount = catchAsync(async (req, res) => {
  * Set primary bank account
  * PATCH /api/v1/shop/profile/bank-accounts/:accountId/primary
  */
-const setPrimaryBankAccount = catchAsync(async (req, res) => {
+const setPrimaryBankAccount = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const { accountId } = req.params;
   const result = await profileService.setPrimaryBankAccount(shopId, accountId);
@@ -175,7 +175,7 @@ const setPrimaryBankAccount = catchAsync(async (req, res) => {
  * Get subscription
  * GET /api/v1/shop/profile/subscription
  */
-const getSubscription = catchAsync(async (req, res) => {
+const getSubscription = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const subscription = await profileService.getSubscription(shopId);
   
@@ -186,7 +186,7 @@ const getSubscription = catchAsync(async (req, res) => {
  * Get subscription plans
  * GET /api/v1/shop/profile/subscription/plans
  */
-const getSubscriptionPlans = catchAsync(async (req, res) => {
+const getSubscriptionPlans = asyncHandler(async (req, res) => {
   const plans = await profileService.getSubscriptionPlans();
   
   return successResponse(res, plans, 'Subscription plans retrieved successfully');
@@ -196,7 +196,7 @@ const getSubscriptionPlans = catchAsync(async (req, res) => {
  * Get shop types/categories
  * GET /api/v1/shop/profile/types
  */
-const getShopTypes = catchAsync(async (req, res) => {
+const getShopTypes = asyncHandler(async (req, res) => {
   const types = await profileService.getShopTypes();
   
   return successResponse(res, types, 'Shop types retrieved successfully');
@@ -206,7 +206,7 @@ const getShopTypes = catchAsync(async (req, res) => {
  * Update shop address
  * PUT /api/v1/shop/profile/address
  */
-const updateAddress = catchAsync(async (req, res) => {
+const updateAddress = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const result = await profileService.updateAddress(shopId, req.body);
   
@@ -217,7 +217,7 @@ const updateAddress = catchAsync(async (req, res) => {
  * Get shop documents
  * GET /api/v1/shop/profile/documents
  */
-const getDocuments = catchAsync(async (req, res) => {
+const getDocuments = asyncHandler(async (req, res) => {
   const shopId = req.shop.id;
   const documents = await profileService.getDocuments(shopId);
   

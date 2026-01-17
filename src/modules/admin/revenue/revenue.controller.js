@@ -17,12 +17,12 @@
  */
 
 const revenueService = require('./revenue.service');
-const catchAsync = require('../../../utils/catchAsync');
+const { asyncHandler } = require('../../../utils/asyncHandler');
 
 /**
  * A-REV-001: Get total platform revenue
  */
-exports.getTotalRevenue = catchAsync(async (req, res) => {
+exports.getTotalRevenue = asyncHandler(async (req, res) => {
   const { dateFrom, dateTo, currency } = req.query;
   
   const result = await revenueService.getTotalRevenue({
@@ -41,7 +41,7 @@ exports.getTotalRevenue = catchAsync(async (req, res) => {
 /**
  * A-REV-002: Get shop subscription revenue
  */
-exports.getSubscriptionRevenue = catchAsync(async (req, res) => {
+exports.getSubscriptionRevenue = asyncHandler(async (req, res) => {
   const { 
     page, limit, status, planId, billingCycle,
     dateFrom, dateTo, sortBy, sortOrder 
@@ -69,7 +69,7 @@ exports.getSubscriptionRevenue = catchAsync(async (req, res) => {
 /**
  * A-REV-003: Get bank commission revenue
  */
-exports.getBankCommissionRevenue = catchAsync(async (req, res) => {
+exports.getBankCommissionRevenue = asyncHandler(async (req, res) => {
   const { 
     page, limit, bankId, status,
     dateFrom, dateTo, sortBy, sortOrder 
@@ -96,7 +96,7 @@ exports.getBankCommissionRevenue = catchAsync(async (req, res) => {
 /**
  * A-REV-004: Get pending payments
  */
-exports.getPendingPayments = catchAsync(async (req, res) => {
+exports.getPendingPayments = asyncHandler(async (req, res) => {
   const { page, limit, type, daysOverdue, minAmount, sortBy, sortOrder } = req.query;
   
   const result = await revenueService.getPendingPayments({
@@ -119,7 +119,7 @@ exports.getPendingPayments = catchAsync(async (req, res) => {
 /**
  * A-REV-005: Issue invoice
  */
-exports.issueInvoice = catchAsync(async (req, res) => {
+exports.issueInvoice = asyncHandler(async (req, res) => {
   const adminId = req.admin.id;
   
   const result = await revenueService.issueInvoice(req.body, adminId);
@@ -134,7 +134,7 @@ exports.issueInvoice = catchAsync(async (req, res) => {
 /**
  * A-REV-006: Record manual payment
  */
-exports.recordManualPayment = catchAsync(async (req, res) => {
+exports.recordManualPayment = asyncHandler(async (req, res) => {
   const adminId = req.admin.id;
   
   const result = await revenueService.recordManualPayment(req.body, adminId);
@@ -149,7 +149,7 @@ exports.recordManualPayment = catchAsync(async (req, res) => {
 /**
  * A-REV-007: Issue refund
  */
-exports.issueRefund = catchAsync(async (req, res) => {
+exports.issueRefund = asyncHandler(async (req, res) => {
   const adminId = req.admin.id;
   
   const result = await revenueService.issueRefund(req.body, adminId);
@@ -164,7 +164,7 @@ exports.issueRefund = catchAsync(async (req, res) => {
 /**
  * A-REV-008: Get revenue by period
  */
-exports.getRevenueByPeriod = catchAsync(async (req, res) => {
+exports.getRevenueByPeriod = asyncHandler(async (req, res) => {
   const { period, dateFrom, dateTo, revenueType, sourceType } = req.query;
   
   const result = await revenueService.getRevenueByPeriod({
@@ -185,7 +185,7 @@ exports.getRevenueByPeriod = catchAsync(async (req, res) => {
 /**
  * A-REV-009: Get revenue forecast (Super Admin Only)
  */
-exports.getRevenueForecast = catchAsync(async (req, res) => {
+exports.getRevenueForecast = asyncHandler(async (req, res) => {
   const { months } = req.query;
   
   const result = await revenueService.getRevenueForecast({
@@ -202,7 +202,7 @@ exports.getRevenueForecast = catchAsync(async (req, res) => {
 /**
  * A-REV-010: Export financial reports
  */
-exports.exportFinancialReports = catchAsync(async (req, res) => {
+exports.exportFinancialReports = asyncHandler(async (req, res) => {
   const { reportType, format, dateFrom, dateTo, limit } = req.query;
   
   const result = await revenueService.exportFinancialReports({
@@ -229,7 +229,7 @@ exports.exportFinancialReports = catchAsync(async (req, res) => {
 /**
  * Get subscription plans
  */
-exports.getSubscriptionPlans = catchAsync(async (req, res) => {
+exports.getSubscriptionPlans = asyncHandler(async (req, res) => {
   const result = await revenueService.getSubscriptionPlans();
   
   res.json({
@@ -242,7 +242,7 @@ exports.getSubscriptionPlans = catchAsync(async (req, res) => {
 /**
  * Get revenue statistics for dashboard
  */
-exports.getRevenueStats = catchAsync(async (req, res) => {
+exports.getRevenueStats = asyncHandler(async (req, res) => {
   const result = await revenueService.getRevenueStats();
   
   res.json({

@@ -2,11 +2,11 @@
  * Shop Discovery Routes
  * =====================
  * All shop discovery related endpoints with proper middleware
- * 
+ *
  * Route Groups:
  * 1. Public Routes (optional auth) - Shop browsing, search, details
  * 2. Protected Routes (auth required) - Favorites, reviews, relationships
- * 
+ *
  * Features Covered:
  * - U-SHP-001: Browse Partner Shops
  * - U-SHP-002: Shop Search
@@ -20,10 +20,13 @@
  * - U-SHP-011: Nearby Shops
  */
 
-const express = require('express');
-const { authenticate, optionalAuth } = require('../../../middlewares/auth');
-const { rateLimiter, strictLimiter } = require('../../../middlewares/rateLimiter');
-const shopDiscoveryController = require('./shopDiscovery.controller');
+const express = require("express");
+const {authenticate, optionalAuth} = require("../../../middlewares/auth");
+const {
+    generalLimiter,
+    strictLimiter,
+} = require("../../../middlewares/rateLimiter");
+const shopDiscoveryController = require("./shopDiscovery.controller");
 
 const router = express.Router();
 
@@ -41,9 +44,9 @@ const router = express.Router();
  * Public - no auth required
  */
 router.get(
-  '/categories',
-  rateLimiter,
-  shopDiscoveryController.getCategories
+    "/categories",
+    generalLimiter,
+    shopDiscoveryController.getCategories,
 );
 
 /**
@@ -52,10 +55,10 @@ router.get(
  * Public with optional auth for favorite status
  */
 router.get(
-  '/categories/:typeId',
-  optionalAuth,
-  rateLimiter,
-  shopDiscoveryController.getShopsByCategory
+    "/categories/:typeId",
+    optionalAuth,
+    generalLimiter,
+    shopDiscoveryController.getShopsByCategory,
 );
 
 /**
@@ -64,10 +67,10 @@ router.get(
  * Public with optional auth for favorite status
  */
 router.get(
-  '/search',
-  optionalAuth,
-  rateLimiter,
-  shopDiscoveryController.searchShops
+    "/search",
+    optionalAuth,
+    generalLimiter,
+    shopDiscoveryController.searchShops,
 );
 
 /**
@@ -76,10 +79,10 @@ router.get(
  * Public with optional auth for favorite status
  */
 router.get(
-  '/nearby',
-  optionalAuth,
-  rateLimiter,
-  shopDiscoveryController.getNearbyShops
+    "/nearby",
+    optionalAuth,
+    generalLimiter,
+    shopDiscoveryController.getNearbyShops,
 );
 
 /**
@@ -88,10 +91,10 @@ router.get(
  * Protected - auth required
  */
 router.get(
-  '/favorites',
-  authenticate,
-  rateLimiter,
-  shopDiscoveryController.getFavorites
+    "/favorites",
+    authenticate,
+    generalLimiter,
+    shopDiscoveryController.getFavorites,
 );
 
 /**
@@ -99,12 +102,7 @@ router.get(
  * U-SHP-001: Browse partner shops
  * Public with optional auth for favorite status
  */
-router.get(
-  '/',
-  optionalAuth,
-  rateLimiter,
-  shopDiscoveryController.getShops
-);
+router.get("/", optionalAuth, generalLimiter, shopDiscoveryController.getShops);
 
 /**
  * GET /api/v1/user/shops/:shopId
@@ -112,10 +110,10 @@ router.get(
  * Public with optional auth for favorite status and user relationship
  */
 router.get(
-  '/:shopId',
-  optionalAuth,
-  rateLimiter,
-  shopDiscoveryController.getShopDetails
+    "/:shopId",
+    optionalAuth,
+    generalLimiter,
+    shopDiscoveryController.getShopDetails,
 );
 
 /**
@@ -124,9 +122,9 @@ router.get(
  * Public - anyone can see credit requirements
  */
 router.get(
-  '/:shopId/credit-policy',
-  rateLimiter,
-  shopDiscoveryController.getShopCreditPolicy
+    "/:shopId/credit-policy",
+    generalLimiter,
+    shopDiscoveryController.getShopCreditPolicy,
 );
 
 /**
@@ -135,9 +133,9 @@ router.get(
  * Public
  */
 router.get(
-  '/:shopId/contact',
-  rateLimiter,
-  shopDiscoveryController.getShopContact
+    "/:shopId/contact",
+    generalLimiter,
+    shopDiscoveryController.getShopContact,
 );
 
 /**
@@ -146,9 +144,9 @@ router.get(
  * Public
  */
 router.get(
-  '/:shopId/reviews',
-  rateLimiter,
-  shopDiscoveryController.getShopReviews
+    "/:shopId/reviews",
+    generalLimiter,
+    shopDiscoveryController.getShopReviews,
 );
 
 /**
@@ -163,10 +161,10 @@ router.get(
  * Protected - user must be authenticated
  */
 router.get(
-  '/:shopId/relationship',
-  authenticate,
-  rateLimiter,
-  shopDiscoveryController.getUserShopRelationship
+    "/:shopId/relationship",
+    authenticate,
+    generalLimiter,
+    shopDiscoveryController.getUserShopRelationship,
 );
 
 /**
@@ -175,10 +173,10 @@ router.get(
  * Protected - user must be authenticated
  */
 router.post(
-  '/:shopId/favorite',
-  authenticate,
-  rateLimiter,
-  shopDiscoveryController.addToFavorites
+    "/:shopId/favorite",
+    authenticate,
+    generalLimiter,
+    shopDiscoveryController.addToFavorites,
 );
 
 /**
@@ -187,10 +185,10 @@ router.post(
  * Protected - user must be authenticated
  */
 router.patch(
-  '/:shopId/favorite',
-  authenticate,
-  rateLimiter,
-  shopDiscoveryController.updateFavorite
+    "/:shopId/favorite",
+    authenticate,
+    generalLimiter,
+    shopDiscoveryController.updateFavorite,
 );
 
 /**
@@ -199,10 +197,10 @@ router.patch(
  * Protected - user must be authenticated
  */
 router.delete(
-  '/:shopId/favorite',
-  authenticate,
-  rateLimiter,
-  shopDiscoveryController.removeFromFavorites
+    "/:shopId/favorite",
+    authenticate,
+    generalLimiter,
+    shopDiscoveryController.removeFromFavorites,
 );
 
 /**
@@ -212,10 +210,10 @@ router.delete(
  * Uses strict limiter to prevent spam
  */
 router.post(
-  '/:shopId/reviews',
-  authenticate,
-  strictLimiter,
-  shopDiscoveryController.createReview
+    "/:shopId/reviews",
+    authenticate,
+    strictLimiter,
+    shopDiscoveryController.createReview,
 );
 
 /**
@@ -231,10 +229,10 @@ router.post(
  * Protected - user must be authenticated
  */
 router.patch(
-  '/reviews/:reviewId',
-  authenticate,
-  rateLimiter,
-  shopDiscoveryController.updateReview
+    "/reviews/:reviewId",
+    authenticate,
+    generalLimiter,
+    shopDiscoveryController.updateReview,
 );
 
 /**
@@ -243,10 +241,10 @@ router.patch(
  * Protected - user must be authenticated
  */
 router.delete(
-  '/reviews/:reviewId',
-  authenticate,
-  rateLimiter,
-  shopDiscoveryController.deleteReview
+    "/reviews/:reviewId",
+    authenticate,
+    generalLimiter,
+    shopDiscoveryController.deleteReview,
 );
 
 module.exports = router;

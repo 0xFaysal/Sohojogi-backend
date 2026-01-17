@@ -24,7 +24,7 @@ const router = express.Router();
 const dueController = require('./due.controller');
 const dueValidation = require('./due.validation');
 const { authenticateShop } = require('../../../middlewares/shopAuth');
-const { validate } = require('../../../middlewares/validate');
+const validate = require('../../../middlewares/validate');
 const { generalLimiter, strictLimiter } = require('../../../middlewares/rateLimiter');
 
 /**

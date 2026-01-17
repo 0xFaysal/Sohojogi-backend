@@ -2,18 +2,21 @@
  * User Transactions Routes
  * ========================
  * Express routes for user transaction operations
- * 
+ *
  * Base Path: /api/v1/user/transactions
  */
 
-const express = require('express');
+const express = require("express");
 const router = express.Router();
 
-const transactionsController = require('./transactions.controller');
-const transactionsValidation = require('./transactions.validation');
-const { authenticate } = require('../../../middleware/auth');
-const validate = require('../../../middleware/validate');
-const { standardLimiter, strictLimiter } = require('../../../middleware/rateLimiter');
+const transactionsController = require("./transactions.controller");
+const transactionsValidation = require("./transactions.validation");
+const {authenticate} = require("../../../middlewares/auth");
+const validate = require("../../../middlewares/validate");
+const {
+    generalLimiter,
+    strictLimiter,
+} = require("../../../middlewares/rateLimiter");
 
 // All routes require authentication
 router.use(authenticate);
@@ -29,11 +32,7 @@ router.use(authenticate);
  * @desc    U-TXN-015: Get dues summary dashboard
  * @access  Private
  */
-router.get(
-  '/summary',
-  standardLimiter,
-  transactionsController.getDueSummary
-);
+router.get("/summary", generalLimiter, transactionsController.getDueSummary);
 
 /**
  * @route   GET /analytics
@@ -41,10 +40,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/analytics',
-  standardLimiter,
-  validate(transactionsValidation.getAnalytics, 'query'),
-  transactionsController.getTransactionAnalytics
+    "/analytics",
+    generalLimiter,
+    validate(transactionsValidation.getAnalytics, "query"),
+    transactionsController.getTransactionAnalytics,
 );
 
 /**
@@ -59,10 +58,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/dues/active',
-  standardLimiter,
-  validate(transactionsValidation.getActiveDues, 'query'),
-  transactionsController.getActiveDues
+    "/dues/active",
+    generalLimiter,
+    validate(transactionsValidation.getActiveDues, "query"),
+    transactionsController.getActiveDues,
 );
 
 /**
@@ -71,10 +70,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/history',
-  standardLimiter,
-  validate(transactionsValidation.getTransactionHistory, 'query'),
-  transactionsController.getTransactionHistory
+    "/history",
+    generalLimiter,
+    validate(transactionsValidation.getTransactionHistory, "query"),
+    transactionsController.getTransactionHistory,
 );
 
 /**
@@ -83,10 +82,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/dues/:dueId',
-  standardLimiter,
-  validate(transactionsValidation.getDueById, 'params'),
-  transactionsController.getTransactionDetails
+    "/dues/:dueId",
+    generalLimiter,
+    validate(transactionsValidation.getDueById, "params"),
+    transactionsController.getTransactionDetails,
 );
 
 /**
@@ -95,10 +94,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/dues/:dueId/items',
-  standardLimiter,
-  validate(transactionsValidation.getDueById, 'params'),
-  transactionsController.getDueItems
+    "/dues/:dueId/items",
+    generalLimiter,
+    validate(transactionsValidation.getDueById, "params"),
+    transactionsController.getDueItems,
 );
 
 /**
@@ -107,10 +106,10 @@ router.get(
  * @access  Private
  */
 router.post(
-  '/dues/:dueId/approve',
-  strictLimiter,
-  validate(transactionsValidation.approveTransaction, 'params'),
-  transactionsController.approveTransaction
+    "/dues/:dueId/approve",
+    strictLimiter,
+    validate(transactionsValidation.approveTransaction, "params"),
+    transactionsController.approveTransaction,
 );
 
 /**
@@ -119,11 +118,11 @@ router.post(
  * @access  Private
  */
 router.post(
-  '/dues/:dueId/reject',
-  strictLimiter,
-  validate(transactionsValidation.rejectTransaction.params, 'params'),
-  validate(transactionsValidation.rejectTransaction.body, 'body'),
-  transactionsController.rejectTransaction
+    "/dues/:dueId/reject",
+    strictLimiter,
+    validate(transactionsValidation.rejectTransaction.params, "params"),
+    validate(transactionsValidation.rejectTransaction.body, "body"),
+    transactionsController.rejectTransaction,
 );
 
 /**
@@ -138,10 +137,10 @@ router.post(
  * @access  Private
  */
 router.get(
-  '/payments',
-  standardLimiter,
-  validate(transactionsValidation.getPaymentHistory, 'query'),
-  transactionsController.getPaymentHistory
+    "/payments",
+    generalLimiter,
+    validate(transactionsValidation.getPaymentHistory, "query"),
+    transactionsController.getPaymentHistory,
 );
 
 /**
@@ -150,10 +149,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/payments/:paymentId',
-  standardLimiter,
-  validate(transactionsValidation.getPaymentById, 'params'),
-  transactionsController.getPaymentDetails
+    "/payments/:paymentId",
+    generalLimiter,
+    validate(transactionsValidation.getPaymentById, "params"),
+    transactionsController.getPaymentDetails,
 );
 
 /**
@@ -162,11 +161,11 @@ router.get(
  * @access  Private
  */
 router.post(
-  '/dues/:dueId/pay',
-  strictLimiter,
-  validate(transactionsValidation.processPayment.params, 'params'),
-  validate(transactionsValidation.processPayment.body, 'body'),
-  transactionsController.processPayment
+    "/dues/:dueId/pay",
+    strictLimiter,
+    validate(transactionsValidation.processPayment.params, "params"),
+    validate(transactionsValidation.processPayment.body, "body"),
+    transactionsController.processPayment,
 );
 
 /**
@@ -175,11 +174,11 @@ router.post(
  * @access  Private
  */
 router.post(
-  '/dues/:dueId/pay/cash',
-  strictLimiter,
-  validate(transactionsValidation.markCashPayment.params, 'params'),
-  validate(transactionsValidation.markCashPayment.body, 'body'),
-  transactionsController.markCashPayment
+    "/dues/:dueId/pay/cash",
+    strictLimiter,
+    validate(transactionsValidation.markCashPayment.params, "params"),
+    validate(transactionsValidation.markCashPayment.body, "body"),
+    transactionsController.markCashPayment,
 );
 
 /**
@@ -194,10 +193,10 @@ router.post(
  * @access  Private
  */
 router.get(
-  '/disputes',
-  standardLimiter,
-  validate(transactionsValidation.getUserDisputes, 'query'),
-  transactionsController.getUserDisputes
+    "/disputes",
+    generalLimiter,
+    validate(transactionsValidation.getUserDisputes, "query"),
+    transactionsController.getUserDisputes,
 );
 
 /**
@@ -206,10 +205,10 @@ router.get(
  * @access  Private
  */
 router.get(
-  '/disputes/:disputeId',
-  standardLimiter,
-  validate(transactionsValidation.getDisputeById, 'params'),
-  transactionsController.getDisputeDetails
+    "/disputes/:disputeId",
+    generalLimiter,
+    validate(transactionsValidation.getDisputeById, "params"),
+    transactionsController.getDisputeDetails,
 );
 
 /**
@@ -218,11 +217,11 @@ router.get(
  * @access  Private
  */
 router.post(
-  '/dues/:dueId/dispute',
-  strictLimiter,
-  validate(transactionsValidation.createDispute.params, 'params'),
-  validate(transactionsValidation.createDispute.body, 'body'),
-  transactionsController.createDispute
+    "/dues/:dueId/dispute",
+    strictLimiter,
+    validate(transactionsValidation.createDispute.params, "params"),
+    validate(transactionsValidation.createDispute.body, "body"),
+    transactionsController.createDispute,
 );
 
 /**
@@ -231,11 +230,11 @@ router.post(
  * @access  Private
  */
 router.post(
-  '/disputes/:disputeId/messages',
-  standardLimiter,
-  validate(transactionsValidation.addDisputeMessage.params, 'params'),
-  validate(transactionsValidation.addDisputeMessage.body, 'body'),
-  transactionsController.addDisputeMessage
+    "/disputes/:disputeId/messages",
+    generalLimiter,
+    validate(transactionsValidation.addDisputeMessage.params, "params"),
+    validate(transactionsValidation.addDisputeMessage.body, "body"),
+    transactionsController.addDisputeMessage,
 );
 
 module.exports = router;

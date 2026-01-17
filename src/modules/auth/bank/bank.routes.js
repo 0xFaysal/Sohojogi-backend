@@ -8,9 +8,13 @@ const express = require("express");
 const router = express.Router();
 const bankController = require("./bank.controller");
 const validate = require("../../../middlewares/validate");
-const rateLimiter = require("../../../middlewares/rateLimiter");
+const {
+    generalLimiter,
+    strictLimiter,
+    otpLimiter,
+} = require("../../../middlewares/rateLimiter");
 const bankValidation = require("./bank.validation");
-const { authenticateBank } = require("../../../middlewares/bankAuth");
+const {authenticateBank} = require("../../../middlewares/bankAuth");
 
 // ============================
 // PUBLIC ROUTES
@@ -22,9 +26,9 @@ const { authenticateBank } = require("../../../middlewares/bankAuth");
  */
 router.post(
     "/login",
-    rateLimiter.strictLimiter, // Stricter rate limiting for banks
+    strictLimiter, // Stricter rate limiting for banks
     validate(bankValidation.login),
-    bankController.login
+    bankController.login,
 );
 
 /**
@@ -33,9 +37,9 @@ router.post(
  */
 router.post(
     "/verify-otp",
-    rateLimiter.strictLimiter, // or otpLimiter
+    strictLimiter, // or otpLimiter
     // validate(bankValidation.verifyOtp), // Assuming exists
-    bankController.verifyOtp
+    bankController.verifyOtp,
 );
 
 /**
@@ -44,9 +48,9 @@ router.post(
  */
 router.post(
     "/resend-otp",
-    rateLimiter.otpLimiter,
+    otpLimiter,
     validate(bankValidation.resendOtp),
-    bankController.resendOtp
+    bankController.resendOtp,
 );
 
 /*
@@ -60,9 +64,9 @@ router.post(
  */
 router.post(
     "/forgot-password",
-    rateLimiter.strictLimiter,
+    strictLimiter,
     validate(bankValidation.forgotPassword),
-    bankController.forgotPassword
+    bankController.forgotPassword,
 );
 
 /**
@@ -71,9 +75,9 @@ router.post(
  */
 router.post(
     "/reset-password",
-    rateLimiter.strictLimiter,
+    strictLimiter,
     validate(bankValidation.resetPassword),
-    bankController.resetPassword
+    bankController.resetPassword,
 );
 
 /**
@@ -82,9 +86,9 @@ router.post(
  */
 router.post(
     "/refresh-token",
-    rateLimiter.generalLimiter,
+    generalLimiter,
     validate(bankValidation.refreshToken),
-    bankController.refreshToken
+    bankController.refreshToken,
 );
 
 // ============================
@@ -105,7 +109,7 @@ router.post(
     "/change-password",
     authenticateBank,
     validate(bankValidation.changePassword),
-    bankController.changePassword
+    bankController.changePassword,
 );
 
 /**
@@ -124,12 +128,20 @@ router.get("/sessions", authenticateBank, bankController.getSessions);
  * @route   DELETE /api/v1/bank/sessions/:sessionId
  * @desc    Terminate a specific session
  */
-router.delete("/sessions/:sessionId", authenticateBank, bankController.terminateSession);
+router.delete(
+    "/sessions/:sessionId",
+    authenticateBank,
+    bankController.terminateSession,
+);
 
 /**
  * @route   DELETE /api/v1/bank/sessions
  * @desc    Terminate all other sessions
  */
-router.delete("/sessions", authenticateBank, bankController.terminateAllSessions);
+router.delete(
+    "/sessions",
+    authenticateBank,
+    bankController.terminateAllSessions,
+);
 
 module.exports = router;

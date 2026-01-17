@@ -1,11 +1,19 @@
 /**
  * User Controller - HTTP Request Handlers
  * Routes requests to UserService and sends responses
+ *
+ * Security Best Practices:
+ * - Input validation using Joi schemas (applied at route level)
+ * - Rate limiting applied at route level
+ * - No sensitive data in logs
+ * - Proper error handling with ApiError
+ * - HTTP-only cookies for refresh tokens
  */
 
-const UserService = require('./user.service');
-const ApiResponse = require('../../../utils/ApiResponse');
-const { asyncHandler } = require('../../../utils/asyncHandler');
+const UserService = require("./user.service");
+const ApiResponse = require("../../../utils/ApiResponse");
+const ApiError = require("../../../utils/ApiError");
+const {asyncHandler} = require("../../../utils/asyncHandler");
 const logger = require("../../../utils/logger");
 
 /**
@@ -18,13 +26,19 @@ const register = asyncHandler(async (req, res) => {
     const body = {...req.body};
 
     // Parse address fields if they come as JSON strings (from form-data)
-    console.log("Before parsing:", body);
-
     if (typeof body.present_address === "string") {
-        body.present_address = JSON.parse(body.present_address);
+        try {
+            body.present_address = JSON.parse(body.present_address);
+        } catch (e) {
+            throw new ApiError(400, "Invalid present_address format");
+        }
     }
     if (typeof body.permanent_address === "string") {
-        body.permanent_address = JSON.parse(body.permanent_address);
+        try {
+            body.permanent_address = JSON.parse(body.permanent_address);
+        } catch (e) {
+            throw new ApiError(400, "Invalid permanent_address format");
+        }
     }
     if (typeof body.same_as_present === "string") {
         body.same_as_present = body.same_as_present === "true";
@@ -42,34 +56,48 @@ const register = asyncHandler(async (req, res) => {
  * @route   POST /api/v1/user/verify-otp
  * @desc    Verify OTP for registration/login/reset
  * @access  Public
+ * @security Rate limited to prevent brute force attacks
+ * @note    Request body is pre-validated by Joi middleware
  */
 const verifyOtp = asyncHandler(async (req, res) => {
-    console.log("Verifying OTP with data:", req.body);
+    // Body is already validated and sanitized by middleware
+    const {
+        otp,
+        otp_code,
+        identifier,
+        entity_id,
+        entity_type,
+        purpose,
+        device_info,
+    } = req.body;
 
     const ipAddress = req.ip || req.connection.remoteAddress;
     const userAgent = req.get("User-Agent") || "Unknown";
-    const deviceInfo = req.body.device_info || null;
 
-    // Standardize input mapping
-    const {otp, otp_code, identifier, purpose} = req.body;
+    // Normalize field names from validated data
     const code = otp || otp_code;
+    const userIdentifier = identifier || entity_id;
 
-    if (!code || !identifier || !purpose) {
-        throw new Error("Missing required fields: identifier, otp, purpose");
-    }
+    // Log OTP verification attempt (no sensitive data)
+    logger.info("OTP verification attempt", {
+        purpose,
+        hasIdentifier: !!userIdentifier,
+        ip: ipAddress,
+    });
 
     const result = await UserService.verifyOtp(
         {
-            entity_type: "USER",
-            identifier,
+            entity_type: entity_type || "USER",
+            entity_id: entity_id || null,
+            identifier: identifier || null,
             otp_code: code,
             purpose,
         },
         {
             ipAddress,
             userAgent,
-            deviceInfo,
-        }
+            deviceInfo: device_info || null,
+        },
     );
 
     const message = result.user
@@ -92,10 +120,27 @@ const verifyOtp = asyncHandler(async (req, res) => {
  * @route   POST /api/v1/user/resend-otp
  * @desc    Resend OTP
  * @access  Public
+ * @security Rate limited to prevent abuse
+ * @note    Request body is pre-validated by Joi middleware
  */
 const resendOtp = asyncHandler(async (req, res) => {
-    const {identifier, purpose} = req.body;
-    const result = await UserService.resendOtp({identifier, purpose});
+    // Body is already validated and sanitized by middleware
+    const {identifier, entity_id, email, phone, purpose, channel} = req.body;
+
+    // Normalize identifier from validated data
+    const userIdentifier = identifier || entity_id || email || phone;
+
+    // Log resend attempt (no sensitive data)
+    logger.info("OTP resend requested", {
+        purpose,
+        channel,
+    });
+
+    const result = await UserService.resendOtp({
+        identifier: userIdentifier,
+        purpose,
+        channel,
+    });
 
     return new ApiResponse(200, result.message, result).send(res);
 });
@@ -104,14 +149,15 @@ const resendOtp = asyncHandler(async (req, res) => {
  * @route   POST /api/v1/user/login
  * @desc    Login user
  * @access  Public
+ * @security Rate limited to prevent brute force attacks
  */
 const login = asyncHandler(async (req, res) => {
     const ipAddress = req.ip || req.connection.remoteAddress;
     const userAgent = req.get("User-Agent") || "Unknown";
     const deviceInfo = req.body.device_info || null;
 
-    console.log("Login attempt from IP:", ipAddress, "User-Agent:", userAgent);
-    console.log("Login data:", req.body);
+    // Log login attempt without sensitive data
+    logger.info("Login attempt", {ip: ipAddress});
 
     // Pass deviceInfo to service for immediate login scenarios (no 2FA)
     const result = await UserService.login(req.body, {
@@ -134,7 +180,7 @@ const login = asyncHandler(async (req, res) => {
 
     // If 2FA OTP was sent
     return new ApiResponse(200, result.message || "2FA code sent", result).send(
-        res
+        res,
     );
 });
 
@@ -165,7 +211,7 @@ const checkAvailability = asyncHandler(async (req, res) => {
     const result = await UserService.checkAvailability(req.body);
 
     return new ApiResponse(200, "Availability check completed", result).send(
-        res
+        res,
     );
 });
 
@@ -181,7 +227,7 @@ const logout = asyncHandler(async (req, res) => {
     const result = await UserService.logout(
         req.user.id,
         refreshToken,
-        logoutAllDevices
+        logoutAllDevices,
     );
 
     // Clear refresh token cookie
@@ -221,8 +267,6 @@ const changePassword = asyncHandler(async (req, res) => {
     return new ApiResponse(200, result.message, null).send(res);
 });
 
-
-
 /**
  * @route   GET /api/v1/user/sessions
  * @desc    Get user's active sessions
@@ -236,11 +280,11 @@ const getSessions = asyncHandler(async (req, res) => {
          FROM user_sessions
          WHERE user_id = $1 AND is_active = TRUE AND expires_at > NOW()
          ORDER BY last_activity DESC`,
-        [req.user.id]
+        [req.user.id],
     );
 
     return new ApiResponse(200, "Active sessions retrieved", {sessions}).send(
-        res
+        res,
     );
 });
 
@@ -255,7 +299,7 @@ const revokeSession = asyncHandler(async (req, res) => {
 
     const result = await db.result(
         "UPDATE user_sessions SET is_active = FALSE WHERE id = $1 AND user_id = $2",
-        [sessionId, req.user.id]
+        [sessionId, req.user.id],
     );
 
     if (result.rowCount === 0) {
@@ -276,8 +320,6 @@ module.exports = {
     forgotPassword,
     resetPassword,
     changePassword,
-    getMe,
     getSessions,
     revokeSession,
 };
-

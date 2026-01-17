@@ -7,7 +7,7 @@
 const express = require('express');
 const router = express.Router();
 const settingsController = require('./settings.controller');
-const { validate, validateParams, validateQuery } = require('../../../middlewares/validate');
+const validate = require('../../../middlewares/validate');
 const { requireSuperAdmin } = require('../../../middlewares/adminAuth');
 const {
   updateSystemSettingsSchema,
@@ -51,7 +51,7 @@ router.get(
 router.put(
   '/tiers/:tierType',
   requireSuperAdmin,
-  validateParams(tierTypeParamSchema),
+  validate(tierTypeParamSchema, 'params'),
   validate(updateTierConfigSchema),
   settingsController.updateTierConfiguration
 );
@@ -84,7 +84,7 @@ router.put(
 router.get(
   '/audit-logs',
   requireSuperAdmin,
-  validateQuery(getAuditLogsSchema),
+  validate(getAuditLogsSchema, 'query'),
   settingsController.getAuditLogs
 );
 

@@ -7,9 +7,14 @@ const express = require("express");
 const router = express.Router();
 const shopController = require("./shop.controller");
 const validate = require("../../../middlewares/validate");
-const rateLimiter = require("../../../middlewares/rateLimiter");
+const {
+    generalLimiter,
+    strictLimiter,
+    authLimiter,
+    otpLimiter,
+} = require("../../../middlewares/rateLimiter");
 const shopValidation = require("./shop.validation");
-const { shopUpload } = require("../../../services/upload.service");
+const {shopUpload} = require("../../../services/upload.service");
 const {authenticateShop} = require("../../../middlewares/shopAuth");
 
 // ============================
@@ -27,10 +32,10 @@ const {authenticateShop} = require("../../../middlewares/shopAuth");
  */
 router.post(
     "/register",
-    rateLimiter.authLimiter,
+    authLimiter,
     shopUpload, // Handle file uploads
     validate(shopValidation.register),
-    shopController.register
+    shopController.register,
 );
 
 /**
@@ -39,9 +44,9 @@ router.post(
  */
 router.post(
     "/login",
-    rateLimiter.authLimiter,
+    authLimiter,
     validate(shopValidation.login),
-    shopController.login
+    shopController.login,
 );
 
 /**
@@ -51,9 +56,9 @@ router.post(
  */
 router.post(
     "/verify-otp",
-    rateLimiter.otpLimiter,
+    otpLimiter,
     // validate(shopValidation.verifyOtp), // Assuming exists
-    shopController.verifyOtp
+    shopController.verifyOtp,
 );
 
 /**
@@ -62,9 +67,9 @@ router.post(
  */
 router.post(
     "/resend-otp",
-    rateLimiter.otpLimiter,
+    otpLimiter,
     // validate(shopValidation.resendOtp),
-    shopController.resendOtp
+    shopController.resendOtp,
 );
 
 /*
@@ -86,9 +91,9 @@ router.get("/status/:shop_id", shopController.checkRegistrationStatus);
  */
 router.post(
     "/forgot-password",
-    rateLimiter.authLimiter,
+    authLimiter,
     validate(shopValidation.forgotPassword),
-    shopController.forgotPassword
+    shopController.forgotPassword,
 );
 
 /**
@@ -97,9 +102,9 @@ router.post(
  */
 router.post(
     "/reset-password",
-    rateLimiter.authLimiter,
+    authLimiter,
     validate(shopValidation.resetPassword),
-    shopController.resetPassword
+    shopController.resetPassword,
 );
 
 /**
@@ -108,9 +113,9 @@ router.post(
  */
 router.post(
     "/refresh-token", // Standardized naming (was refresh)
-    rateLimiter.generalLimiter,
+    generalLimiter,
     // validate(shopValidation.refreshToken),
-    shopController.refreshToken
+    shopController.refreshToken,
 );
 
 // ============================
@@ -131,7 +136,7 @@ router.post(
     "/change-password",
     authenticateShop,
     validate(shopValidation.changePassword),
-    shopController.changePassword
+    shopController.changePassword,
 );
 
 /**
@@ -150,7 +155,11 @@ router.get("/sessions", authenticateShop, shopController.getSessions);
  * @route   DELETE /api/v1/shop/sessions/:sessionId
  * @desc    Revoke a specific session
  */
-router.delete("/sessions/:sessionId", authenticateShop, shopController.revokeSession);
+router.delete(
+    "/sessions/:sessionId",
+    authenticateShop,
+    shopController.revokeSession,
+);
 
 /**
  * @route   GET /api/v1/shop/login-history

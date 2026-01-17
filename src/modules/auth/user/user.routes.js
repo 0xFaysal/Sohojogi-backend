@@ -3,14 +3,18 @@
  * Defines all user authentication-related endpoints
  */
 
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const userController = require('./user.controller');
-const validate = require('../../../middlewares/validate');
-const { authenticate } = require('../../../middlewares/auth');
-const rateLimiter = require('../../../middlewares/rateLimiter');
-const userValidation = require('./user.validation');
-const { nidUpload } = require('../../../services/upload.service');
+const userController = require("./user.controller");
+const validate = require("../../../middlewares/validate");
+const {authenticate} = require("../../../middlewares/auth");
+const {
+    authLimiter,
+    generalLimiter,
+    strictLimiter,
+} = require("../../../middlewares/rateLimiter");
+const userValidation = require("./user.validation");
+const {nidUpload} = require("../../../services/upload.service");
 
 // ===================
 // Public Routes
@@ -26,11 +30,11 @@ const { nidUpload } = require('../../../services/upload.service');
  *          - terms_accepted
  */
 router.post(
-    '/register',
-    rateLimiter.authLimiter,
+    "/register",
+    authLimiter,
     nidUpload, // Handle file uploads first
     validate(userValidation.register),
-    userController.register
+    userController.register,
 );
 
 /**
@@ -39,10 +43,10 @@ router.post(
  * @note    Strict rate limiting to prevent account enumeration attacks
  */
 router.post(
-    '/check-availability',
-    rateLimiter.strictLimiter, // Changed to strictLimiter (10 req/hour)
+    "/check-availability",
+    strictLimiter, // Changed to strictLimiter (10 req/hour)
     validate(userValidation.checkAvailability),
-    userController.checkAvailability
+    userController.checkAvailability,
 );
 
 /**
@@ -50,30 +54,34 @@ router.post(
  * @desc    Login with email/phone/username and password
  */
 router.post(
-    '/login',
-    rateLimiter.authLimiter,
+    "/login",
+    authLimiter,
     validate(userValidation.login),
-    userController.login
+    userController.login,
 );
 
 /**
  * @route   POST /api/v1/user/verify-otp
  * @desc    Verify OTP for registration/login
+ * @security Strict rate limiting to prevent brute force attacks on OTP
  */
 router.post(
-    '/verify-otp',
-    rateLimiter.authLimiter,
-    userController.verifyOtp
+    "/verify-otp",
+    strictLimiter, // Stricter rate limiting for OTP verification (10 req/hour)
+    validate(userValidation.verifyOtp),
+    userController.verifyOtp,
 );
 
 /**
  * @route   POST /api/v1/user/resend-otp
  * @desc    Resend OTP
+ * @security Rate limited to prevent OTP flooding
  */
 router.post(
-    '/resend-otp',
-    rateLimiter.authLimiter,
-    userController.resendOtp
+    "/resend-otp",
+    authLimiter,
+    validate(userValidation.resendOtp),
+    userController.resendOtp,
 );
 
 /**
@@ -81,10 +89,10 @@ router.post(
  * @desc    Refresh access token using refresh token
  */
 router.post(
-    '/refresh-token',
-    rateLimiter.generalLimiter,
+    "/refresh-token",
+    generalLimiter,
     validate(userValidation.refreshToken),
-    userController.refreshToken
+    userController.refreshToken,
 );
 
 /**
@@ -92,10 +100,10 @@ router.post(
  * @desc    Request password reset
  */
 router.post(
-    '/forgot-password',
-    rateLimiter.authLimiter,
+    "/forgot-password",
+    authLimiter,
     validate(userValidation.forgotPassword),
-    userController.forgotPassword
+    userController.forgotPassword,
 );
 
 /**
@@ -103,10 +111,10 @@ router.post(
  * @desc    Reset password with token
  */
 router.post(
-    '/reset-password',
-    rateLimiter.authLimiter,
+    "/reset-password",
+    authLimiter,
     validate(userValidation.resetPassword),
-    userController.resetPassword
+    userController.resetPassword,
 );
 
 // ===================
@@ -118,10 +126,10 @@ router.post(
  * @desc    Logout current session or all sessions
  */
 router.post(
-    '/logout',
+    "/logout",
     authenticate,
     validate(userValidation.logout),
-    userController.logout
+    userController.logout,
 );
 
 /**
@@ -129,10 +137,10 @@ router.post(
  * @desc    Change password (requires current password)
  */
 router.post(
-    '/change-password',
+    "/change-password",
     authenticate,
     validate(userValidation.changePassword),
-    userController.changePassword
+    userController.changePassword,
 );
 
 module.exports = router;

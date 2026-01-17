@@ -5,14 +5,14 @@
  */
 
 const productsService = require('./products.service');
-const catchAsync = require('../../../utils/catchAsync');
+const { asyncHandler } = require('../../../utils/asyncHandler');
 const { successResponse } = require('../../../utils/response');
 
 // ========================================
 // CATEGORY CONTROLLERS
 // ========================================
 
-const getCategories = catchAsync(async (req, res) => {
+const getCategories = asyncHandler(async (req, res) => {
   const { includeInactive } = req.query;
   const result = await productsService.getCategories(
     req.shop.id,
@@ -21,12 +21,12 @@ const getCategories = catchAsync(async (req, res) => {
   successResponse(res, 200, 'Categories retrieved successfully', result);
 });
 
-const createCategory = catchAsync(async (req, res) => {
+const createCategory = asyncHandler(async (req, res) => {
   const result = await productsService.createCategory(req.shop.id, req.body);
   successResponse(res, 201, 'Category created successfully', result);
 });
 
-const updateCategory = catchAsync(async (req, res) => {
+const updateCategory = asyncHandler(async (req, res) => {
   const result = await productsService.updateCategory(
     req.shop.id,
     req.params.categoryId,
@@ -35,7 +35,7 @@ const updateCategory = catchAsync(async (req, res) => {
   successResponse(res, 200, 'Category updated successfully', result);
 });
 
-const deleteCategory = catchAsync(async (req, res) => {
+const deleteCategory = asyncHandler(async (req, res) => {
   await productsService.deleteCategory(req.shop.id, req.params.categoryId);
   successResponse(res, 200, 'Category deleted successfully');
 });
@@ -44,7 +44,7 @@ const deleteCategory = catchAsync(async (req, res) => {
 // PRODUCT CONTROLLERS
 // ========================================
 
-const getProducts = catchAsync(async (req, res) => {
+const getProducts = asyncHandler(async (req, res) => {
   const { page, limit, search, categoryId, isActive, lowStock, sortBy, sortOrder } = req.query;
   const result = await productsService.getProducts(req.shop.id, {
     page: parseInt(page) || 1,
@@ -59,7 +59,7 @@ const getProducts = catchAsync(async (req, res) => {
   successResponse(res, 200, 'Products retrieved successfully', result);
 });
 
-const getProductDetails = catchAsync(async (req, res) => {
+const getProductDetails = asyncHandler(async (req, res) => {
   const result = await productsService.getProductDetails(
     req.shop.id,
     req.params.productId
@@ -67,12 +67,12 @@ const getProductDetails = catchAsync(async (req, res) => {
   successResponse(res, 200, 'Product details retrieved successfully', result);
 });
 
-const createProduct = catchAsync(async (req, res) => {
+const createProduct = asyncHandler(async (req, res) => {
   const result = await productsService.createProduct(req.shop.id, req.body);
   successResponse(res, 201, 'Product created successfully', result);
 });
 
-const updateProduct = catchAsync(async (req, res) => {
+const updateProduct = asyncHandler(async (req, res) => {
   const result = await productsService.updateProduct(
     req.shop.id,
     req.params.productId,
@@ -81,12 +81,12 @@ const updateProduct = catchAsync(async (req, res) => {
   successResponse(res, 200, 'Product updated successfully', result);
 });
 
-const deleteProduct = catchAsync(async (req, res) => {
+const deleteProduct = asyncHandler(async (req, res) => {
   await productsService.deleteProduct(req.shop.id, req.params.productId);
   successResponse(res, 200, 'Product deleted successfully');
 });
 
-const cloneProduct = catchAsync(async (req, res) => {
+const cloneProduct = asyncHandler(async (req, res) => {
   const result = await productsService.cloneProduct(
     req.shop.id,
     req.params.productId
@@ -98,7 +98,7 @@ const cloneProduct = catchAsync(async (req, res) => {
 // BARCODE CONTROLLERS
 // ========================================
 
-const generateBarcode = catchAsync(async (req, res) => {
+const generateBarcode = asyncHandler(async (req, res) => {
     const {format = "ean13", withImage = true} = req.query;
 
     if (withImage === "true" || withImage === true) {
@@ -123,7 +123,7 @@ const generateBarcode = catchAsync(async (req, res) => {
     }
 });
 
-const getBarcodeImage = catchAsync(async (req, res) => {
+const getBarcodeImage = asyncHandler(async (req, res) => {
     const {barcode} = req.params;
     const {format = "ean13", scale, height, includeText, asImage} = req.query;
 
@@ -154,7 +154,7 @@ const getBarcodeImage = catchAsync(async (req, res) => {
     });
 });
 
-const validateBarcode = catchAsync(async (req, res) => {
+const validateBarcode = asyncHandler(async (req, res) => {
     const {barcode} = req.params;
     const {format = "ean13"} = req.query;
 
@@ -167,7 +167,7 @@ const validateBarcode = catchAsync(async (req, res) => {
     );
 });
 
-const lookupByBarcode = catchAsync(async (req, res) => {
+const lookupByBarcode = asyncHandler(async (req, res) => {
     const result = await productsService.lookupByBarcode(
         req.shop.id,
         req.params.barcode
@@ -184,7 +184,7 @@ const lookupByBarcode = catchAsync(async (req, res) => {
 // INVENTORY CONTROLLERS
 // ========================================
 
-const adjustStock = catchAsync(async (req, res) => {
+const adjustStock = asyncHandler(async (req, res) => {
     const result = await productsService.adjustStock(
         req.shop.id,
         req.params.productId,
@@ -193,7 +193,7 @@ const adjustStock = catchAsync(async (req, res) => {
     successResponse(res, 200, "Stock adjusted successfully", result);
 });
 
-const getLowStockProducts = catchAsync(async (req, res) => {
+const getLowStockProducts = asyncHandler(async (req, res) => {
     const result = await productsService.getLowStockProducts(req.shop.id);
     successResponse(
         res,
@@ -203,7 +203,7 @@ const getLowStockProducts = catchAsync(async (req, res) => {
     );
 });
 
-const getInventoryMovements = catchAsync(async (req, res) => {
+const getInventoryMovements = asyncHandler(async (req, res) => {
     const {page, limit, productId, movementType} = req.query;
     const result = await productsService.getInventoryMovements(req.shop.id, {
         page: parseInt(page) || 1,
@@ -223,7 +223,7 @@ const getInventoryMovements = catchAsync(async (req, res) => {
 // DASHBOARD CONTROLLER
 // ========================================
 
-const getDashboard = catchAsync(async (req, res) => {
+const getDashboard = asyncHandler(async (req, res) => {
     const result = await productsService.getDashboard(req.shop.id);
     successResponse(
         res,

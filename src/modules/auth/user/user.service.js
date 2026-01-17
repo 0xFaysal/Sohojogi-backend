@@ -22,7 +22,7 @@ class UserService {
         if (email) {
             const exists = await db.oneOrNone(
                 "SELECT id FROM users WHERE email = $1",
-                [email.toLowerCase()]
+                [email.toLowerCase()],
             );
             availability.email = {
                 value: email,
@@ -36,7 +36,7 @@ class UserService {
         if (phone) {
             const exists = await db.oneOrNone(
                 "SELECT id FROM users WHERE phone = $1",
-                [phone]
+                [phone],
             );
             availability.phone = {
                 value: phone,
@@ -50,7 +50,7 @@ class UserService {
         if (username) {
             const exists = await db.oneOrNone(
                 "SELECT id FROM users WHERE username = $1",
-                [username.toLowerCase()]
+                [username.toLowerCase()],
             );
             availability.username = {
                 value: username,
@@ -64,7 +64,7 @@ class UserService {
         if (nid_number) {
             const exists = await db.oneOrNone(
                 "SELECT id FROM users WHERE nid_number = $1",
-                [nid_number]
+                [nid_number],
             );
             availability.nid_number = {
                 value: nid_number,
@@ -107,7 +107,7 @@ class UserService {
     static generateAccessToken(payload) {
         return TokenService.generateAccessToken(
             payload,
-            config.jwt.accessExpiry || "15m"
+            config.jwt.accessExpiry || "15m",
         );
     }
 
@@ -117,7 +117,7 @@ class UserService {
     static generateRefreshToken(payload) {
         return TokenService.generateRefreshToken(
             payload,
-            config.jwt.refreshExpiry || "7d"
+            config.jwt.refreshExpiry || "7d",
         );
     }
 
@@ -187,7 +187,7 @@ class UserService {
         // Check email
         const existingEmail = await db.oneOrNone(
             "SELECT id FROM users WHERE email = $1",
-            [email.toLowerCase()]
+            [email.toLowerCase()],
         );
         if (existingEmail) {
             throw ApiError.conflict("Email already registered");
@@ -196,7 +196,7 @@ class UserService {
         // Check phone
         const existingPhone = await db.oneOrNone(
             "SELECT id FROM users WHERE phone = $1",
-            [phone]
+            [phone],
         );
         if (existingPhone) {
             throw ApiError.conflict("Phone number already registered");
@@ -205,7 +205,7 @@ class UserService {
         // Check username
         const existingUsername = await db.oneOrNone(
             "SELECT id FROM users WHERE username = $1",
-            [username.toLowerCase()]
+            [username.toLowerCase()],
         );
         if (existingUsername) {
             throw ApiError.conflict("Username already taken");
@@ -214,7 +214,7 @@ class UserService {
         // Check NID
         const existingNid = await db.oneOrNone(
             "SELECT id FROM users WHERE nid_number = $1",
-            [nid_number]
+            [nid_number],
         );
         if (existingNid) {
             throw ApiError.conflict("NID number already registered");
@@ -225,7 +225,7 @@ class UserService {
         if (referral_code) {
             const referrer = await db.oneOrNone(
                 "SELECT id FROM users WHERE referral_code = $1",
-                [referral_code.toUpperCase()]
+                [referral_code.toUpperCase()],
             );
             if (!referrer) {
                 throw ApiError.badRequest("Invalid referral code");
@@ -245,7 +245,7 @@ class UserService {
             present_address.division_id,
             present_address.district_id,
             present_address.thana_id,
-            present_address.post_office_id
+            present_address.post_office_id,
         );
 
         // Validate permanent address hierarchy (if different from present)
@@ -257,7 +257,7 @@ class UserService {
                 permanent_address.division_id,
                 permanent_address.district_id,
                 permanent_address.thana_id,
-                permanent_address.post_office_id
+                permanent_address.post_office_id,
             );
         }
 
@@ -289,7 +289,7 @@ class UserService {
                     newReferralCode,
                     referredBy,
                     terms_accepted === true,
-                ]
+                ],
             );
 
             // 2. Create present address
@@ -306,7 +306,7 @@ class UserService {
                     present_address.thana_id,
                     present_address.post_office_id || null,
                     present_address.detailed_address,
-                ]
+                ],
             );
 
             // 3. Create permanent address
@@ -323,13 +323,13 @@ class UserService {
                     permanentAddrData.thana_id,
                     permanentAddrData.post_office_id || null,
                     permanentAddrData.detailed_address,
-                ]
+                ],
             );
 
             // 4. Update user with address IDs
             await t.none(
                 `UPDATE users SET present_address_id = $1, permanent_address_id = $2 WHERE id = $3`,
-                [presentAddr.id, permanentAddr.id, newUser.id]
+                [presentAddr.id, permanentAddr.id, newUser.id],
             );
 
             // 5. Save NID documents
@@ -344,7 +344,7 @@ class UserService {
                     nidFrontPath,
                     nidFiles.nid_front.size,
                     nidFiles.nid_front.mimetype,
-                ]
+                ],
             );
 
             await t.none(
@@ -355,7 +355,7 @@ class UserService {
                     nidBackPath,
                     nidFiles.nid_back.size,
                     nidFiles.nid_back.mimetype,
-                ]
+                ],
             );
 
             // 6. Generate OTP for verification (via EMAIL now)
@@ -383,15 +383,15 @@ class UserService {
                 result.email,
                 result.otp,
                 "REGISTRATION",
-                result.user.first_name
+                result.user.first_name,
             );
             logger.info(
-                `OTP email sent to ${result.email} for user ${result.user.id}`
+                `OTP email sent to ${result.email} for user ${result.user.id}`,
             );
         } catch (emailError) {
             logger.error(
                 `Failed to send OTP email to ${result.email}:`,
-                emailError.message
+                emailError.message,
             );
             // Don't fail registration if email fails - OTP is in DB, user can request resend
         }
@@ -412,7 +412,7 @@ class UserService {
      */
     static async verifyOtp(
         {entity_type, entity_id, identifier, otp_code, purpose},
-        requestContext = {}
+        requestContext = {},
     ) {
         const {
             ipAddress = "0.0.0.0",
@@ -427,14 +427,14 @@ class UserService {
             // First, try to find user by ID (if identifier is a UUID)
             let user = await db.oneOrNone(
                 "SELECT id FROM users WHERE id = $1",
-                [identifier]
+                [identifier],
             );
 
             // Fallback: try email or phone lookup
             if (!user) {
                 user = await db.oneOrNone(
                     "SELECT id FROM users WHERE email = $1 OR phone = $1",
-                    [identifier.toLowerCase()]
+                    [identifier.toLowerCase()],
                 );
             }
 
@@ -458,24 +458,21 @@ class UserService {
 
         const {otpRecord} = verificationResult;
 
-        // If registration verification, activate user
+        // If registration or login verification, activate user and return tokens
         if (
             (purpose === "REGISTRATION" || purpose === "LOGIN") &&
-            entity_type === "USER" &&
-            (otpRecord.otp_type === "EMAIL_VERIFY" ||
-                otpRecord.otp_type === "LOGIN_2FA" ||
-                true) // OtpService types might vary, trusting 'purpose' check from verifyOtp
+            entity_type === "USER"
         ) {
             if (purpose === "REGISTRATION") {
                 await db.none(
                     "UPDATE users SET status = 'ACTIVE', email_verified = TRUE WHERE id = $1",
-                    [resolvedEntityId]
+                    [resolvedEntityId],
                 );
             }
 
             const user = await db.one(
                 "SELECT id, first_name, last_name, email, phone, username, status, profile_photo FROM users WHERE id = $1",
-                [resolvedEntityId]
+                [resolvedEntityId],
             );
 
             // Generate tokens
@@ -490,13 +487,13 @@ class UserService {
                 deviceInfo,
             });
 
-            // Update stats for LOGIN (moved from login method)
+            // Update stats for LOGIN
             if (purpose === "LOGIN") {
                 await db.none(
                     `UPDATE users 
                      SET last_login = NOW(), last_login_ip = $1
                      WHERE id = $2`,
-                    [ipAddress, user.id]
+                    [ipAddress, user.id],
                 );
 
                 // Log login
@@ -533,11 +530,13 @@ class UserService {
                     profile_photo: user.profile_photo,
                     status: user.status,
                 },
-                ...tokens,
+                access_token: tokens.access_token,
+                refresh_token: tokens.refresh_token,
                 session_id: session.id,
             };
         }
 
+        // For other purposes (password reset, account deletion, etc.), just verify
         return {verified: true};
     }
 
@@ -549,14 +548,14 @@ class UserService {
         // Try to find user by ID first, then by email/phone
         let user = await db.oneOrNone(
             "SELECT id, phone, email, first_name FROM users WHERE id = $1",
-            [identifier]
+            [identifier],
         );
 
         // Fallback: try email or phone lookup
         if (!user) {
             user = await db.oneOrNone(
                 "SELECT id, phone, email, first_name FROM users WHERE email = $1 OR phone = $1",
-                [identifier.toLowerCase()]
+                [identifier.toLowerCase()],
             );
         }
 
@@ -615,7 +614,7 @@ class UserService {
      */
     static async login(
         {identifier, password, device_info},
-        {ipAddress, userAgent}
+        {ipAddress, userAgent},
     ) {
         // Find user by email or phone
         const user = await db.oneOrNone(
@@ -623,7 +622,7 @@ class UserService {
                     failed_login_attempts, lockout_until, profile_photo
              FROM users 
              WHERE email = $1 OR phone = $1`,
-            [identifier.toLowerCase()]
+            [identifier.toLowerCase()],
         );
 
         if (!user) {
@@ -642,14 +641,14 @@ class UserService {
         // Check if account is locked
         if (user.lockout_until && new Date() < new Date(user.lockout_until)) {
             throw ApiError.forbidden(
-                "Account is temporarily locked. Please try again later."
+                "Account is temporarily locked. Please try again later.",
             );
         }
 
         // Check if account is active
         if (user.status === "SUSPENDED") {
             throw ApiError.forbidden(
-                "Your account has been suspended. Please contact support."
+                "Your account has been suspended. Please contact support.",
             );
         }
 
@@ -665,14 +664,14 @@ class UserService {
             });
 
             throw ApiError.forbidden(
-                "Please verify your account first. A new OTP has been sent to your email."
+                "Please verify your account first. A new OTP has been sent to your email.",
             );
         }
 
         // Verify password
         const isPasswordValid = await this.comparePassword(
             password,
-            user.password_hash
+            user.password_hash,
         );
 
         if (!isPasswordValid) {
@@ -687,7 +686,7 @@ class UserService {
 
             await db.none(
                 "UPDATE users SET failed_login_attempts = $1, lockout_until = $2 WHERE id = $3",
-                [failedAttempts, lockoutUntil, user.id]
+                [failedAttempts, lockoutUntil, user.id],
             );
 
             // Log failed attempt
@@ -703,7 +702,7 @@ class UserService {
 
             if (lockoutUntil) {
                 throw ApiError.forbidden(
-                    "Too many failed attempts. Account locked for 30 minutes."
+                    "Too many failed attempts. Account locked for 30 minutes.",
                 );
             }
 
@@ -715,7 +714,7 @@ class UserService {
             `UPDATE users 
              SET failed_login_attempts = 0, lockout_until = NULL
              WHERE id = $1`,
-            [user.id]
+            [user.id],
         );
 
         // ========== 2FA: Generate OTP for Login ==========
@@ -734,7 +733,7 @@ class UserService {
                 user.email,
                 otp,
                 "LOGIN",
-                user.first_name
+                user.first_name,
             );
         } catch (error) {
             logger.error(`Failed to send Login OTP: ${error.message}`);
@@ -779,7 +778,7 @@ class UserService {
                 ipAddress,
                 userAgent,
                 expiresAt,
-            ]
+            ],
         );
 
         return session;
@@ -810,7 +809,7 @@ class UserService {
                     userAgent,
                     success,
                     failureReason || null,
-                ]
+                ],
             );
         } catch (error) {
             logger.error("Failed to log login attempt:", error);
@@ -851,7 +850,7 @@ class UserService {
                         deviceInfo.browser,
                         ipAddress,
                         token,
-                    ]
+                    ],
                 );
 
                 if (result.rowCount > 0) return;
@@ -873,13 +872,13 @@ class UserService {
                     pushToken,
                     deviceInfo.browser || null,
                     ipAddress,
-                ]
+                ],
             );
 
             logger.info(
                 `Device registered for user ${userId}: ${
                     deviceInfo.device_name || "Unknown"
-                }`
+                }`,
             );
         } catch (error) {
             logger.error("Failed to upsert device:", error);
@@ -900,7 +899,7 @@ class UserService {
         // Check if user still exists and is active
         const user = await db.oneOrNone(
             "SELECT id, first_name, last_name, email, phone, status FROM users WHERE id = $1",
-            [decoded.id]
+            [decoded.id],
         );
 
         if (!user) {
@@ -916,7 +915,7 @@ class UserService {
         const session = await db.oneOrNone(
             `SELECT id FROM user_sessions 
              WHERE id = $1 AND user_id = $2 AND is_active = TRUE AND expires_at > NOW()`,
-            [tokenHash.substring(0, 255), user.id]
+            [tokenHash.substring(0, 255), user.id],
         );
 
         if (!session) {
@@ -933,7 +932,7 @@ class UserService {
         // Update session activity
         await db.none(
             "UPDATE user_sessions SET last_activity = NOW() WHERE id = $1",
-            [session.id]
+            [session.id],
         );
 
         return {
@@ -951,7 +950,7 @@ class UserService {
             // Invalidate all sessions
             await db.none(
                 "UPDATE user_sessions SET is_active = FALSE WHERE user_id = $1",
-                [userId]
+                [userId],
             );
             logger.info(`User logged out from all devices: ${userId}`);
         } else if (refreshToken) {
@@ -960,7 +959,7 @@ class UserService {
 
             await db.none(
                 "UPDATE user_sessions SET is_active = FALSE WHERE id = $1 AND user_id = $2",
-                [tokenHash.substring(0, 255), userId]
+                [tokenHash.substring(0, 255), userId],
             );
             logger.info(`User logged out: ${userId}`);
         }
@@ -976,14 +975,14 @@ class UserService {
         // Find user
         const user = await db.oneOrNone(
             "SELECT id, phone, email, first_name FROM users WHERE email = $1 OR phone = $1",
-            [identifier.toLowerCase()]
+            [identifier.toLowerCase()],
         );
 
         // Don't reveal if user exists - always return same message
         if (!user) {
             // Add small random delay to prevent timing attacks
             await new Promise((resolve) =>
-                setTimeout(resolve, Math.random() * 500 + 200)
+                setTimeout(resolve, Math.random() * 500 + 200),
             );
             return {
                 success: true,
@@ -996,7 +995,7 @@ class UserService {
         const recentReset = await db.oneOrNone(
             `SELECT id FROM password_resets 
              WHERE entity_id = $1 AND created_at > NOW() - INTERVAL '5 minutes'`,
-            [user.id]
+            [user.id],
         );
 
         if (recentReset) {
@@ -1012,7 +1011,7 @@ class UserService {
         await db.none(
             `UPDATE password_resets SET is_used = TRUE 
              WHERE entity_id = $1 AND is_used = FALSE`,
-            [user.id]
+            [user.id],
         );
 
         // Generate reset token (will be sent via email, NOT in response)
@@ -1024,7 +1023,7 @@ class UserService {
         await db.none(
             `INSERT INTO password_resets (entity_type, entity_id, token, expires_at)
              VALUES ('USER', $1, $2, $3)`,
-            [user.id, resetTokenHash, expiresAt]
+            [user.id, resetTokenHash, expiresAt],
         );
 
         // Generate OTP using shared service
@@ -1043,13 +1042,13 @@ class UserService {
                     user.email,
                     otp,
                     resetToken,
-                    user.first_name
+                    user.first_name,
                 );
                 logger.info(`Password reset email sent to ${user.email}`);
             } catch (emailError) {
                 logger.error(
                     `Failed to send password reset email:`,
-                    emailError.message
+                    emailError.message,
                 );
             }
         }
@@ -1070,7 +1069,7 @@ class UserService {
         // First, verify the user exists
         const user = await db.oneOrNone(
             "SELECT id FROM users WHERE email = $1 OR phone = $1",
-            [identifier.toLowerCase()]
+            [identifier.toLowerCase()],
         );
 
         if (!user) {
@@ -1083,7 +1082,7 @@ class UserService {
         const resetRecord = await db.oneOrNone(
             `SELECT id, entity_id FROM password_resets
              WHERE token = $1 AND entity_id = $2 AND is_used = FALSE AND expires_at > NOW()`,
-            [tokenHash, user.id]
+            [tokenHash, user.id],
         );
 
         if (!resetRecord) {
@@ -1110,13 +1109,13 @@ class UserService {
         // Mark token as used
         await db.none(
             "UPDATE password_resets SET is_used = TRUE WHERE id = $1",
-            [resetRecord.id]
+            [resetRecord.id],
         );
 
         // Invalidate all sessions (security measure)
         await db.none(
             "UPDATE user_sessions SET is_active = FALSE WHERE user_id = $1",
-            [resetRecord.entity_id]
+            [resetRecord.entity_id],
         );
 
         // Note: OtpService.verifyOtp already marked OTP as verified.
@@ -1139,7 +1138,7 @@ class UserService {
         // Get current password hash
         const user = await db.oneOrNone(
             "SELECT password_hash FROM users WHERE id = $1",
-            [userId]
+            [userId],
         );
 
         if (!user) {
@@ -1149,7 +1148,7 @@ class UserService {
         // Verify current password
         const isValid = await this.comparePassword(
             current_password,
-            user.password_hash
+            user.password_hash,
         );
         if (!isValid) {
             throw ApiError.badRequest("Current password is incorrect");
@@ -1171,8 +1170,6 @@ class UserService {
             message: "Password changed successfully",
         };
     }
-
-   
 }
 
 module.exports = UserService;

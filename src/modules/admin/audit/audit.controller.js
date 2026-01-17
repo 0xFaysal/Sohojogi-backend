@@ -17,12 +17,12 @@
  */
 
 const auditService = require('./audit.service');
-const { catchAsync } = require('../../../utils/catchAsync');
+const { asyncHandler } = require('../../../utils/asyncHandler');
 
 /**
  * A-AUD-001 & A-AUD-002: Get audit logs with filters
  */
-const getAuditLogs = catchAsync(async (req, res) => {
+const getAuditLogs = asyncHandler(async (req, res) => {
   const result = await auditService.getAuditLogs(req.query);
   res.json({
     success: true,
@@ -34,7 +34,7 @@ const getAuditLogs = catchAsync(async (req, res) => {
 /**
  * Get single audit log details
  */
-const getAuditLogDetails = catchAsync(async (req, res) => {
+const getAuditLogDetails = asyncHandler(async (req, res) => {
   const { logId } = req.params;
   const result = await auditService.getAuditLogDetails(logId);
   res.json({
@@ -47,7 +47,7 @@ const getAuditLogDetails = catchAsync(async (req, res) => {
 /**
  * A-AUD-003: Export audit logs
  */
-const exportAuditLogs = catchAsync(async (req, res) => {
+const exportAuditLogs = asyncHandler(async (req, res) => {
   const result = await auditService.exportAuditLogs(req.query);
   
   res.setHeader('Content-Type', result.contentType);
@@ -68,7 +68,7 @@ const exportAuditLogs = catchAsync(async (req, res) => {
 /**
  * A-AUD-004: Get login attempt logs
  */
-const getLoginAttempts = catchAsync(async (req, res) => {
+const getLoginAttempts = asyncHandler(async (req, res) => {
   const result = await auditService.getLoginAttempts(req.query);
   res.json({
     success: true,
@@ -80,7 +80,7 @@ const getLoginAttempts = catchAsync(async (req, res) => {
 /**
  * Get login attempts by IP address
  */
-const getLoginAttemptsByIP = catchAsync(async (req, res) => {
+const getLoginAttemptsByIP = asyncHandler(async (req, res) => {
   const { ipAddress } = req.params;
   const result = await auditService.getLoginAttemptsByIP(ipAddress);
   res.json({
@@ -93,7 +93,7 @@ const getLoginAttemptsByIP = catchAsync(async (req, res) => {
 /**
  * A-AUD-005: Get security alerts
  */
-const getSecurityAlerts = catchAsync(async (req, res) => {
+const getSecurityAlerts = asyncHandler(async (req, res) => {
   const result = await auditService.getSecurityAlerts(req.query);
   res.json({
     success: true,
@@ -105,7 +105,7 @@ const getSecurityAlerts = catchAsync(async (req, res) => {
 /**
  * Get security alert details
  */
-const getSecurityAlertDetails = catchAsync(async (req, res) => {
+const getSecurityAlertDetails = asyncHandler(async (req, res) => {
   const { alertId } = req.params;
   const result = await auditService.getSecurityAlertDetails(alertId);
   res.json({
@@ -118,7 +118,7 @@ const getSecurityAlertDetails = catchAsync(async (req, res) => {
 /**
  * Resolve a security alert
  */
-const resolveSecurityAlert = catchAsync(async (req, res) => {
+const resolveSecurityAlert = asyncHandler(async (req, res) => {
   const { alertId } = req.params;
   const result = await auditService.resolveSecurityAlert(alertId, req.body, req.admin.id);
   res.json({
@@ -131,7 +131,7 @@ const resolveSecurityAlert = catchAsync(async (req, res) => {
 /**
  * A-AUD-006: Get blacklist entries
  */
-const getBlacklist = catchAsync(async (req, res) => {
+const getBlacklist = asyncHandler(async (req, res) => {
   const result = await auditService.getBlacklist(req.query);
   res.json({
     success: true,
@@ -143,7 +143,7 @@ const getBlacklist = catchAsync(async (req, res) => {
 /**
  * Add entry to blacklist
  */
-const addToBlacklist = catchAsync(async (req, res) => {
+const addToBlacklist = asyncHandler(async (req, res) => {
   const result = await auditService.addToBlacklist(req.body, req.admin.id);
   res.status(201).json({
     success: true,
@@ -155,7 +155,7 @@ const addToBlacklist = catchAsync(async (req, res) => {
 /**
  * Remove entry from blacklist
  */
-const removeFromBlacklist = catchAsync(async (req, res) => {
+const removeFromBlacklist = asyncHandler(async (req, res) => {
   const { blacklistId } = req.params;
   const { reason } = req.body;
   const result = await auditService.removeFromBlacklist(blacklistId, req.admin.id, reason);
@@ -169,7 +169,7 @@ const removeFromBlacklist = catchAsync(async (req, res) => {
 /**
  * Check blacklist status
  */
-const checkBlacklistStatus = catchAsync(async (req, res) => {
+const checkBlacklistStatus = asyncHandler(async (req, res) => {
   const { ipAddress, entityType, entityId } = req.query;
   const result = await auditService.checkBlacklistStatus(ipAddress, entityType, entityId);
   res.json({
@@ -182,7 +182,7 @@ const checkBlacklistStatus = catchAsync(async (req, res) => {
 /**
  * A-AUD-007: Get all active sessions
  */
-const getAllSessions = catchAsync(async (req, res) => {
+const getAllSessions = asyncHandler(async (req, res) => {
   const result = await auditService.getAllSessions(req.query);
   res.json({
     success: true,
@@ -194,7 +194,7 @@ const getAllSessions = catchAsync(async (req, res) => {
 /**
  * Kill a specific session
  */
-const killSession = catchAsync(async (req, res) => {
+const killSession = asyncHandler(async (req, res) => {
   const { sessionId } = req.params;
   const { entityType } = req.body;
   const result = await auditService.killSession(sessionId, entityType, req.admin.id);
@@ -208,7 +208,7 @@ const killSession = catchAsync(async (req, res) => {
 /**
  * Kill all sessions for an entity
  */
-const killAllEntitySessions = catchAsync(async (req, res) => {
+const killAllEntitySessions = asyncHandler(async (req, res) => {
   const { entityId } = req.params;
   const { entityType } = req.body;
   const result = await auditService.killAllEntitySessions(entityId, entityType, req.admin.id);
@@ -222,7 +222,7 @@ const killAllEntitySessions = catchAsync(async (req, res) => {
 /**
  * A-AUD-008: Get backup status
  */
-const getBackupStatus = catchAsync(async (req, res) => {
+const getBackupStatus = asyncHandler(async (req, res) => {
   const result = await auditService.getBackupStatus();
   res.json({
     success: true,
@@ -234,7 +234,7 @@ const getBackupStatus = catchAsync(async (req, res) => {
 /**
  * A-AUD-009: Get database health
  */
-const getDatabaseHealth = catchAsync(async (req, res) => {
+const getDatabaseHealth = asyncHandler(async (req, res) => {
   const result = await auditService.getDatabaseHealth();
   res.json({
     success: true,
@@ -246,7 +246,7 @@ const getDatabaseHealth = catchAsync(async (req, res) => {
 /**
  * A-AUD-010: Get API access logs
  */
-const getApiAccessLogs = catchAsync(async (req, res) => {
+const getApiAccessLogs = asyncHandler(async (req, res) => {
   const result = await auditService.getApiAccessLogs(req.query);
   res.json({
     success: true,
@@ -258,7 +258,7 @@ const getApiAccessLogs = catchAsync(async (req, res) => {
 /**
  * Get API keys overview
  */
-const getApiKeysOverview = catchAsync(async (req, res) => {
+const getApiKeysOverview = asyncHandler(async (req, res) => {
   const result = await auditService.getApiKeysOverview();
   res.json({
     success: true,
@@ -270,7 +270,7 @@ const getApiKeysOverview = catchAsync(async (req, res) => {
 /**
  * Get action type statistics
  */
-const getActionTypeStats = catchAsync(async (req, res) => {
+const getActionTypeStats = asyncHandler(async (req, res) => {
   const result = await auditService.getActionTypeStats();
   res.json({
     success: true,

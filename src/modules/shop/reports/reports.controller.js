@@ -5,14 +5,14 @@
  */
 
 const reportsService = require('./reports.service');
-const catchAsync = require('../../../utils/catchAsync');
+const { asyncHandler } = require('../../../utils/asyncHandler');
 const { successResponse } = require('../../../utils/response');
 
 // ========================================
 // DASHBOARD (S-RPT-001)
 // ========================================
 
-const getDashboard = catchAsync(async (req, res) => {
+const getDashboard = asyncHandler(async (req, res) => {
   const result = await reportsService.getDashboard(req.shop.id);
   successResponse(res, 200, 'Dashboard retrieved successfully', result);
 });
@@ -21,7 +21,7 @@ const getDashboard = catchAsync(async (req, res) => {
 // DAILY REPORT (S-RPT-002)
 // ========================================
 
-const getDailyReport = catchAsync(async (req, res) => {
+const getDailyReport = asyncHandler(async (req, res) => {
   const { date } = req.query;
   const targetDate = date || new Date().toISOString().split('T')[0];
   const result = await reportsService.getDailyReport(req.shop.id, targetDate);
@@ -32,7 +32,7 @@ const getDailyReport = catchAsync(async (req, res) => {
 // WEEKLY REPORT (S-RPT-003)
 // ========================================
 
-const getWeeklyReport = catchAsync(async (req, res) => {
+const getWeeklyReport = asyncHandler(async (req, res) => {
   const { startDate } = req.query;
   
   // Default to current week start (Monday)
@@ -52,7 +52,7 @@ const getWeeklyReport = catchAsync(async (req, res) => {
 // MONTHLY REPORT (S-RPT-004)
 // ========================================
 
-const getMonthlyReport = catchAsync(async (req, res) => {
+const getMonthlyReport = asyncHandler(async (req, res) => {
   const { year, month } = req.query;
   
   const now = new Date();
@@ -71,7 +71,7 @@ const getMonthlyReport = catchAsync(async (req, res) => {
 // YEARLY REPORT (S-RPT-005)
 // ========================================
 
-const getYearlyReport = catchAsync(async (req, res) => {
+const getYearlyReport = asyncHandler(async (req, res) => {
   const { year } = req.query;
   const targetYear = year ? parseInt(year) : new Date().getFullYear();
   
@@ -83,7 +83,7 @@ const getYearlyReport = catchAsync(async (req, res) => {
 // CUSTOMER ANALYTICS (S-RPT-006)
 // ========================================
 
-const getCustomerAnalytics = catchAsync(async (req, res) => {
+const getCustomerAnalytics = asyncHandler(async (req, res) => {
   const { startDate, endDate } = req.query;
   
   const result = await reportsService.getCustomerAnalytics(req.shop.id, {
@@ -97,7 +97,7 @@ const getCustomerAnalytics = catchAsync(async (req, res) => {
 // OVERDUE REPORT (S-RPT-007)
 // ========================================
 
-const getOverdueReport = catchAsync(async (req, res) => {
+const getOverdueReport = asyncHandler(async (req, res) => {
   const result = await reportsService.getOverdueReport(req.shop.id);
   successResponse(res, 200, 'Overdue report retrieved successfully', result);
 });
@@ -106,7 +106,7 @@ const getOverdueReport = catchAsync(async (req, res) => {
 // COLLECTION REPORT (S-RPT-008)
 // ========================================
 
-const getCollectionReport = catchAsync(async (req, res) => {
+const getCollectionReport = asyncHandler(async (req, res) => {
   const { startDate, endDate } = req.query;
   
   const result = await reportsService.getCollectionReport(req.shop.id, {
@@ -120,7 +120,7 @@ const getCollectionReport = catchAsync(async (req, res) => {
 // EXPORT DATA (S-RPT-009)
 // ========================================
 
-const exportData = catchAsync(async (req, res) => {
+const exportData = asyncHandler(async (req, res) => {
   const { type, format, startDate, endDate } = req.query;
   
   const result = await reportsService.exportData(req.shop.id, type, {
@@ -138,7 +138,7 @@ const exportData = catchAsync(async (req, res) => {
 // TRENDING ITEMS (S-RPT-010)
 // ========================================
 
-const getTrendingItems = catchAsync(async (req, res) => {
+const getTrendingItems = asyncHandler(async (req, res) => {
   const { days, limit } = req.query;
   
   const result = await reportsService.getTrendingItems(req.shop.id, {
@@ -156,7 +156,7 @@ const getTrendingItems = catchAsync(async (req, res) => {
  * Get advanced analytics
  * @route GET /api/v1/shop/reports/analytics/advanced
  */
-const getAdvancedAnalytics = catchAsync(async (req, res) => {
+const getAdvancedAnalytics = asyncHandler(async (req, res) => {
   const { startDate, endDate, granularity } = req.query;
   
   const result = await reportsService.getAdvancedAnalytics(req.shop.id, {
@@ -171,7 +171,7 @@ const getAdvancedAnalytics = catchAsync(async (req, res) => {
  * Get sales insights
  * @route GET /api/v1/shop/reports/analytics/sales-insights
  */
-const getSalesInsights = catchAsync(async (req, res) => {
+const getSalesInsights = asyncHandler(async (req, res) => {
   const { days } = req.query;
   
   const result = await reportsService.getSalesInsights(req.shop.id, {
@@ -184,7 +184,7 @@ const getSalesInsights = catchAsync(async (req, res) => {
  * Get demand forecasting
  * @route GET /api/v1/shop/reports/analytics/demand-forecast
  */
-const getDemandForecast = catchAsync(async (req, res) => {
+const getDemandForecast = asyncHandler(async (req, res) => {
   const { productId, days, forecastDays } = req.query;
   
   const result = await reportsService.getDemandForecast(req.shop.id, {
@@ -199,7 +199,7 @@ const getDemandForecast = catchAsync(async (req, res) => {
  * Get area demand insights
  * @route GET /api/v1/shop/reports/analytics/area-demand
  */
-const getAreaDemandInsights = catchAsync(async (req, res) => {
+const getAreaDemandInsights = asyncHandler(async (req, res) => {
   const result = await reportsService.getAreaDemandInsights(req.shop.id);
   successResponse(res, 200, 'Area demand insights retrieved successfully', result);
 });
@@ -208,7 +208,7 @@ const getAreaDemandInsights = catchAsync(async (req, res) => {
  * Get customer behavior patterns
  * @route GET /api/v1/shop/reports/analytics/customer-behavior
  */
-const getCustomerBehaviorPatterns = catchAsync(async (req, res) => {
+const getCustomerBehaviorPatterns = asyncHandler(async (req, res) => {
   const result = await reportsService.getCustomerBehaviorPatterns(req.shop.id);
   successResponse(res, 200, 'Customer behavior patterns retrieved successfully', result);
 });
@@ -221,7 +221,7 @@ const getCustomerBehaviorPatterns = catchAsync(async (req, res) => {
  * Get competitor trends
  * @route GET /api/v1/shop/reports/enterprise/competitor-trends
  */
-const getCompetitorTrends = catchAsync(async (req, res) => {
+const getCompetitorTrends = asyncHandler(async (req, res) => {
   const result = await reportsService.getCompetitorTrends(req.shop.id);
   successResponse(res, 200, 'Competitor trends retrieved successfully', result);
 });
@@ -230,7 +230,7 @@ const getCompetitorTrends = catchAsync(async (req, res) => {
  * Create custom report template
  * @route POST /api/v1/shop/reports/enterprise/custom-reports
  */
-const createCustomReport = catchAsync(async (req, res) => {
+const createCustomReport = asyncHandler(async (req, res) => {
   const result = await reportsService.createCustomReport(req.shop.id, req.body);
   successResponse(res, 201, 'Custom report template created successfully', result);
 });
@@ -239,7 +239,7 @@ const createCustomReport = catchAsync(async (req, res) => {
  * Get custom report templates
  * @route GET /api/v1/shop/reports/enterprise/custom-reports
  */
-const getCustomReports = catchAsync(async (req, res) => {
+const getCustomReports = asyncHandler(async (req, res) => {
   const result = await reportsService.getCustomReports(req.shop.id);
   successResponse(res, 200, 'Custom reports retrieved successfully', result);
 });
@@ -248,7 +248,7 @@ const getCustomReports = catchAsync(async (req, res) => {
  * Generate custom report from template
  * @route POST /api/v1/shop/reports/enterprise/custom-reports/:templateId/generate
  */
-const generateCustomReport = catchAsync(async (req, res) => {
+const generateCustomReport = asyncHandler(async (req, res) => {
   const { templateId } = req.params;
   const result = await reportsService.generateCustomReport(req.shop.id, templateId, req.body);
   successResponse(res, 200, 'Custom report generated successfully', result);
@@ -258,7 +258,7 @@ const generateCustomReport = catchAsync(async (req, res) => {
  * Get white label report
  * @route GET /api/v1/shop/reports/enterprise/white-label/:reportType
  */
-const getWhiteLabelReport = catchAsync(async (req, res) => {
+const getWhiteLabelReport = asyncHandler(async (req, res) => {
   const { reportType } = req.params;
   const { startDate, endDate } = req.query;
   
@@ -273,7 +273,7 @@ const getWhiteLabelReport = catchAsync(async (req, res) => {
  * Get early access features
  * @route GET /api/v1/shop/reports/enterprise/early-access
  */
-const getEarlyAccessFeatures = catchAsync(async (req, res) => {
+const getEarlyAccessFeatures = asyncHandler(async (req, res) => {
   const result = await reportsService.getEarlyAccessFeatures(req.shop.id);
   successResponse(res, 200, 'Early access features retrieved successfully', result);
 });
@@ -282,7 +282,7 @@ const getEarlyAccessFeatures = catchAsync(async (req, res) => {
  * Get account manager info
  * @route GET /api/v1/shop/reports/enterprise/account-manager
  */
-const getAccountManager = catchAsync(async (req, res) => {
+const getAccountManager = asyncHandler(async (req, res) => {
   const result = await reportsService.getAccountManager(req.shop.id);
   successResponse(res, 200, 'Account manager info retrieved successfully', result);
 });

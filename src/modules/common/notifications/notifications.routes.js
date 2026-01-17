@@ -2,142 +2,160 @@
  * Common Notifications Routes
  * ===========================
  * Routes for notification management - can be mounted for different entity types
- * 
+ *
  * This file exports route factory functions that create routes
  * for specific entity types (USER, SHOP, BANK, ADMIN)
  */
 
-const express = require('express');
-const validate = require('../../../middlewares/validate');
-const { generalLimiter } = require('../../../middlewares/rateLimiter');
-const notificationsValidation = require('./notifications.validation');
+const express = require("express");
+const validate = require("../../../middlewares/validate");
+const {generalLimiter} = require("../../../middlewares/rateLimiter");
+const notificationsValidation = require("./notifications.validation");
 const {
-  userNotificationsController,
-  shopNotificationsController,
-  bankNotificationsController,
-  adminNotificationsController
-} = require('./notifications.controller');
+    userNotificationsController,
+    shopNotificationsController,
+    bankNotificationsController,
+    adminNotificationsController,
+} = require("./notifications.controller");
 
 /**
  * Create notification routes for USER entity
  * @param {Function} authenticateUser - User authentication middleware
  */
 const createUserNotificationRoutes = (authenticateUser) => {
-  const router = express.Router();
-  
-  // All routes require authentication
-  router.use(authenticateUser);
-  router.use(generalLimiter);
+    const router = express.Router();
 
-  // Get all notifications
-  router.get('/',
-    validate(notificationsValidation.getNotifications),
-    userNotificationsController.getNotifications
-  );
+    // All routes require authentication
+    if (authenticateUser) {
+        router.use(authenticateUser);
+    }
+    if (generalLimiter) {
+        router.use(generalLimiter);
+    }
 
-  // Get unread count
-  router.get('/unread-count', userNotificationsController.getUnreadCount);
+    // Get all notifications
+    router.get(
+        "/",
+        validate(notificationsValidation.getNotifications),
+        userNotificationsController.getNotifications,
+    );
 
-  // Get notification types
-  router.get('/types', userNotificationsController.getNotificationTypes);
+    // Get unread count
+    router.get("/unread-count", userNotificationsController.getUnreadCount);
 
-  // Get notification summary
-  router.get('/summary', userNotificationsController.getNotificationSummary);
+    // Get notification types
+    router.get("/types", userNotificationsController.getNotificationTypes);
 
-  // Get notification stats
-  router.get('/stats', userNotificationsController.getStats);
+    // Get notification summary
+    router.get("/summary", userNotificationsController.getNotificationSummary);
 
-  // Get notification preferences
-  router.get('/preferences', userNotificationsController.getPreferences);
+    // Get notification stats
+    router.get("/stats", userNotificationsController.getStats);
 
-  // Update notification preferences
-  router.put('/preferences',
-    validate(notificationsValidation.updatePreferences),
-    userNotificationsController.updatePreferences
-  );
+    // Get notification preferences
+    router.get("/preferences", userNotificationsController.getPreferences);
 
-  // Toggle category notification
-  router.patch('/preferences/category',
-    validate(notificationsValidation.toggleCategory),
-    userNotificationsController.toggleCategoryNotification
-  );
+    // Update notification preferences
+    router.put(
+        "/preferences",
+        validate(notificationsValidation.updatePreferences),
+        userNotificationsController.updatePreferences,
+    );
 
-  // Set quiet hours
-  router.patch('/preferences/quiet-hours',
-    validate(notificationsValidation.setQuietHours),
-    userNotificationsController.setQuietHours
-  );
+    // Toggle category notification
+    router.patch(
+        "/preferences/category",
+        validate(notificationsValidation.toggleCategory),
+        userNotificationsController.toggleCategoryNotification,
+    );
 
-  // Get notification settings (legacy alias)
-  router.get('/settings', userNotificationsController.getSettings);
+    // Set quiet hours
+    router.patch(
+        "/preferences/quiet-hours",
+        validate(notificationsValidation.setQuietHours),
+        userNotificationsController.setQuietHours,
+    );
 
-  // Update notification settings (legacy alias)
-  router.put('/settings',
-    validate(notificationsValidation.updateUserSettings),
-    userNotificationsController.updateSettings
-  );
+    // Get notification settings (legacy alias)
+    router.get("/settings", userNotificationsController.getSettings);
 
-  // Get upcoming payment reminders (USER only)
-  router.get('/reminders',
-    validate(notificationsValidation.getReminders),
-    userNotificationsController.getUpcomingReminders
-  );
+    // Update notification settings (legacy alias)
+    router.put(
+        "/settings",
+        validate(notificationsValidation.updateUserSettings),
+        userNotificationsController.updateSettings,
+    );
 
-  // Get security alerts
-  router.get('/security',
-    validate(notificationsValidation.getSecurityAlerts),
-    userNotificationsController.getSecurityAlerts
-  );
+    // Get upcoming payment reminders (USER only)
+    router.get(
+        "/reminders",
+        validate(notificationsValidation.getReminders),
+        userNotificationsController.getUpcomingReminders,
+    );
 
-  // Acknowledge security alert
-  router.patch('/security/:alertId/acknowledge',
-    validate(notificationsValidation.acknowledgeAlert),
-    userNotificationsController.acknowledgeSecurityAlert
-  );
+    // Get security alerts
+    router.get(
+        "/security",
+        validate(notificationsValidation.getSecurityAlerts),
+        userNotificationsController.getSecurityAlerts,
+    );
 
-  // Mark all as read
-  router.put('/mark-all-read', userNotificationsController.markAllAsRead);
+    // Acknowledge security alert
+    router.patch(
+        "/security/:alertId/acknowledge",
+        validate(notificationsValidation.acknowledgeAlert),
+        userNotificationsController.acknowledgeSecurityAlert,
+    );
 
-  // Mark multiple as read
-  router.put('/mark-read',
-    validate(notificationsValidation.markMultipleAsRead),
-    userNotificationsController.markMultipleAsRead
-  );
+    // Mark all as read
+    router.put("/mark-all-read", userNotificationsController.markAllAsRead);
 
-  // Clear all read notifications
-  router.delete('/clear-read', userNotificationsController.clearRead);
+    // Mark multiple as read
+    router.put(
+        "/mark-read",
+        validate(notificationsValidation.markMultipleAsRead),
+        userNotificationsController.markMultipleAsRead,
+    );
 
-  // Clear old notifications
-  router.delete('/clear-old',
-    validate(notificationsValidation.clearOld),
-    userNotificationsController.clearOldNotifications
-  );
+    // Clear all read notifications
+    router.delete("/clear-read", userNotificationsController.clearRead);
 
-  // Delete multiple notifications
-  router.delete('/bulk',
-    validate(notificationsValidation.deleteMultiple),
-    userNotificationsController.deleteMultiple
-  );
+    // Clear old notifications
+    router.delete(
+        "/clear-old",
+        validate(notificationsValidation.clearOld),
+        userNotificationsController.clearOldNotifications,
+    );
 
-  // Get single notification
-  router.get('/:notificationId',
-    validate(notificationsValidation.getNotification),
-    userNotificationsController.getNotification
-  );
+    // Delete multiple notifications
+    router.delete(
+        "/bulk",
+        validate(notificationsValidation.deleteMultiple),
+        userNotificationsController.deleteMultiple,
+    );
 
-  // Mark single notification as read
-  router.put('/:notificationId/read',
-    validate(notificationsValidation.markAsRead),
-    userNotificationsController.markAsRead
-  );
+    // Get single notification
+    router.get(
+        "/:notificationId",
+        validate(notificationsValidation.getNotification),
+        userNotificationsController.getNotification,
+    );
 
-  // Delete single notification
-  router.delete('/:notificationId',
-    validate(notificationsValidation.deleteNotification),
-    userNotificationsController.deleteNotification
-  );
+    // Mark single notification as read
+    router.put(
+        "/:notificationId/read",
+        validate(notificationsValidation.markAsRead),
+        userNotificationsController.markAsRead,
+    );
 
-  return router;
+    // Delete single notification
+    router.delete(
+        "/:notificationId",
+        validate(notificationsValidation.deleteNotification),
+        userNotificationsController.deleteNotification,
+    );
+
+    return router;
 };
 
 /**
@@ -145,115 +163,130 @@ const createUserNotificationRoutes = (authenticateUser) => {
  * @param {Function} authenticateShop - Shop authentication middleware
  */
 const createShopNotificationRoutes = (authenticateShop) => {
-  const router = express.Router();
-  
-  // All routes require authentication
-  router.use(authenticateShop);
-  router.use(generalLimiter);
+    const router = express.Router();
 
-  // Get all notifications
-  router.get('/',
-    validate(notificationsValidation.getNotifications),
-    shopNotificationsController.getNotifications
-  );
+    // All routes require authentication
+    router.use(authenticateShop);
+    if (generalLimiter) {
+        router.use(generalLimiter);
+    }
 
-  // Get unread count
-  router.get('/unread-count', shopNotificationsController.getUnreadCount);
+    // Get all notifications
+    router.get(
+        "/",
+        validate(notificationsValidation.getNotifications),
+        shopNotificationsController.getNotifications,
+    );
 
-  // Get notification types
-  router.get('/types', shopNotificationsController.getNotificationTypes);
+    // Get unread count
+    router.get("/unread-count", shopNotificationsController.getUnreadCount);
 
-  // Get notification summary
-  router.get('/summary', shopNotificationsController.getNotificationSummary);
+    // Get notification types
+    router.get("/types", shopNotificationsController.getNotificationTypes);
 
-  // Get notification stats
-  router.get('/stats', shopNotificationsController.getStats);
+    // Get notification summary
+    router.get("/summary", shopNotificationsController.getNotificationSummary);
 
-  // Get notification preferences
-  router.get('/preferences', shopNotificationsController.getPreferences);
+    // Get notification stats
+    router.get("/stats", shopNotificationsController.getStats);
 
-  // Update notification preferences
-  router.put('/preferences',
-    validate(notificationsValidation.updatePreferences),
-    shopNotificationsController.updatePreferences
-  );
+    // Get notification preferences
+    router.get("/preferences", shopNotificationsController.getPreferences);
 
-  // Toggle category notification
-  router.patch('/preferences/category',
-    validate(notificationsValidation.toggleCategory),
-    shopNotificationsController.toggleCategoryNotification
-  );
+    // Update notification preferences
+    router.put(
+        "/preferences",
+        validate(notificationsValidation.updatePreferences),
+        shopNotificationsController.updatePreferences,
+    );
 
-  // Set quiet hours
-  router.patch('/preferences/quiet-hours',
-    validate(notificationsValidation.setQuietHours),
-    shopNotificationsController.setQuietHours
-  );
+    // Toggle category notification
+    router.patch(
+        "/preferences/category",
+        validate(notificationsValidation.toggleCategory),
+        shopNotificationsController.toggleCategoryNotification,
+    );
 
-  // Get notification settings (legacy alias)
-  router.get('/settings', shopNotificationsController.getSettings);
+    // Set quiet hours
+    router.patch(
+        "/preferences/quiet-hours",
+        validate(notificationsValidation.setQuietHours),
+        shopNotificationsController.setQuietHours,
+    );
 
-  // Update notification settings (legacy alias)
-  router.put('/settings',
-    validate(notificationsValidation.updateShopSettings),
-    shopNotificationsController.updateSettings
-  );
+    // Get notification settings (legacy alias)
+    router.get("/settings", shopNotificationsController.getSettings);
 
-  // Get security alerts
-  router.get('/security',
-    validate(notificationsValidation.getSecurityAlerts),
-    shopNotificationsController.getSecurityAlerts
-  );
+    // Update notification settings (legacy alias)
+    router.put(
+        "/settings",
+        validate(notificationsValidation.updateShopSettings),
+        shopNotificationsController.updateSettings,
+    );
 
-  // Acknowledge security alert
-  router.patch('/security/:alertId/acknowledge',
-    validate(notificationsValidation.acknowledgeAlert),
-    shopNotificationsController.acknowledgeSecurityAlert
-  );
+    // Get security alerts
+    router.get(
+        "/security",
+        validate(notificationsValidation.getSecurityAlerts),
+        shopNotificationsController.getSecurityAlerts,
+    );
 
-  // Mark all as read
-  router.put('/mark-all-read', shopNotificationsController.markAllAsRead);
+    // Acknowledge security alert
+    router.patch(
+        "/security/:alertId/acknowledge",
+        validate(notificationsValidation.acknowledgeAlert),
+        shopNotificationsController.acknowledgeSecurityAlert,
+    );
 
-  // Mark multiple as read
-  router.put('/mark-read',
-    validate(notificationsValidation.markMultipleAsRead),
-    shopNotificationsController.markMultipleAsRead
-  );
+    // Mark all as read
+    router.put("/mark-all-read", shopNotificationsController.markAllAsRead);
 
-  // Clear all read notifications
-  router.delete('/clear-read', shopNotificationsController.clearRead);
+    // Mark multiple as read
+    router.put(
+        "/mark-read",
+        validate(notificationsValidation.markMultipleAsRead),
+        shopNotificationsController.markMultipleAsRead,
+    );
 
-  // Clear old notifications
-  router.delete('/clear-old',
-    validate(notificationsValidation.clearOld),
-    shopNotificationsController.clearOldNotifications
-  );
+    // Clear all read notifications
+    router.delete("/clear-read", shopNotificationsController.clearRead);
 
-  // Delete multiple notifications
-  router.delete('/bulk',
-    validate(notificationsValidation.deleteMultiple),
-    shopNotificationsController.deleteMultiple
-  );
+    // Clear old notifications
+    router.delete(
+        "/clear-old",
+        validate(notificationsValidation.clearOld),
+        shopNotificationsController.clearOldNotifications,
+    );
 
-  // Get single notification
-  router.get('/:notificationId',
-    validate(notificationsValidation.getNotification),
-    shopNotificationsController.getNotification
-  );
+    // Delete multiple notifications
+    router.delete(
+        "/bulk",
+        validate(notificationsValidation.deleteMultiple),
+        shopNotificationsController.deleteMultiple,
+    );
 
-  // Mark single notification as read
-  router.put('/:notificationId/read',
-    validate(notificationsValidation.markAsRead),
-    shopNotificationsController.markAsRead
-  );
+    // Get single notification
+    router.get(
+        "/:notificationId",
+        validate(notificationsValidation.getNotification),
+        shopNotificationsController.getNotification,
+    );
 
-  // Delete single notification
-  router.delete('/:notificationId',
-    validate(notificationsValidation.deleteNotification),
-    shopNotificationsController.deleteNotification
-  );
+    // Mark single notification as read
+    router.put(
+        "/:notificationId/read",
+        validate(notificationsValidation.markAsRead),
+        shopNotificationsController.markAsRead,
+    );
 
-  return router;
+    // Delete single notification
+    router.delete(
+        "/:notificationId",
+        validate(notificationsValidation.deleteNotification),
+        shopNotificationsController.deleteNotification,
+    );
+
+    return router;
 };
 
 /**
@@ -261,89 +294,104 @@ const createShopNotificationRoutes = (authenticateShop) => {
  * @param {Function} authenticateBank - Bank authentication middleware
  */
 const createBankNotificationRoutes = (authenticateBank) => {
-  const router = express.Router();
-  
-  router.use(authenticateBank);
-  router.use(generalLimiter);
+    const router = express.Router();
 
-  router.get('/',
-    validate(notificationsValidation.getNotifications),
-    bankNotificationsController.getNotifications
-  );
+    router.use(authenticateBank);
+    if (generalLimiter) {
+        router.use(generalLimiter);
+    }
 
-  router.get('/unread-count', bankNotificationsController.getUnreadCount);
-  router.get('/types', bankNotificationsController.getNotificationTypes);
-  router.get('/summary', bankNotificationsController.getNotificationSummary);
-  router.get('/stats', bankNotificationsController.getStats);
-  router.get('/preferences', bankNotificationsController.getPreferences);
+    router.get(
+        "/",
+        validate(notificationsValidation.getNotifications),
+        bankNotificationsController.getNotifications,
+    );
 
-  router.put('/preferences',
-    validate(notificationsValidation.updatePreferences),
-    bankNotificationsController.updatePreferences
-  );
+    router.get("/unread-count", bankNotificationsController.getUnreadCount);
+    router.get("/types", bankNotificationsController.getNotificationTypes);
+    router.get("/summary", bankNotificationsController.getNotificationSummary);
+    router.get("/stats", bankNotificationsController.getStats);
+    router.get("/preferences", bankNotificationsController.getPreferences);
 
-  router.patch('/preferences/category',
-    validate(notificationsValidation.toggleCategory),
-    bankNotificationsController.toggleCategoryNotification
-  );
+    router.put(
+        "/preferences",
+        validate(notificationsValidation.updatePreferences),
+        bankNotificationsController.updatePreferences,
+    );
 
-  router.patch('/preferences/quiet-hours',
-    validate(notificationsValidation.setQuietHours),
-    bankNotificationsController.setQuietHours
-  );
+    router.patch(
+        "/preferences/category",
+        validate(notificationsValidation.toggleCategory),
+        bankNotificationsController.toggleCategoryNotification,
+    );
 
-  router.get('/settings', bankNotificationsController.getSettings);
+    router.patch(
+        "/preferences/quiet-hours",
+        validate(notificationsValidation.setQuietHours),
+        bankNotificationsController.setQuietHours,
+    );
 
-  router.put('/settings',
-    validate(notificationsValidation.updateBankSettings),
-    bankNotificationsController.updateSettings
-  );
+    router.get("/settings", bankNotificationsController.getSettings);
 
-  router.get('/security',
-    validate(notificationsValidation.getSecurityAlerts),
-    bankNotificationsController.getSecurityAlerts
-  );
+    router.put(
+        "/settings",
+        validate(notificationsValidation.updateBankSettings),
+        bankNotificationsController.updateSettings,
+    );
 
-  router.patch('/security/:alertId/acknowledge',
-    validate(notificationsValidation.acknowledgeAlert),
-    bankNotificationsController.acknowledgeSecurityAlert
-  );
+    router.get(
+        "/security",
+        validate(notificationsValidation.getSecurityAlerts),
+        bankNotificationsController.getSecurityAlerts,
+    );
 
-  router.put('/mark-all-read', bankNotificationsController.markAllAsRead);
+    router.patch(
+        "/security/:alertId/acknowledge",
+        validate(notificationsValidation.acknowledgeAlert),
+        bankNotificationsController.acknowledgeSecurityAlert,
+    );
 
-  router.put('/mark-read',
-    validate(notificationsValidation.markMultipleAsRead),
-    bankNotificationsController.markMultipleAsRead
-  );
+    router.put("/mark-all-read", bankNotificationsController.markAllAsRead);
 
-  router.delete('/clear-read', bankNotificationsController.clearRead);
+    router.put(
+        "/mark-read",
+        validate(notificationsValidation.markMultipleAsRead),
+        bankNotificationsController.markMultipleAsRead,
+    );
 
-  router.delete('/clear-old',
-    validate(notificationsValidation.clearOld),
-    bankNotificationsController.clearOldNotifications
-  );
+    router.delete("/clear-read", bankNotificationsController.clearRead);
 
-  router.delete('/bulk',
-    validate(notificationsValidation.deleteMultiple),
-    bankNotificationsController.deleteMultiple
-  );
+    router.delete(
+        "/clear-old",
+        validate(notificationsValidation.clearOld),
+        bankNotificationsController.clearOldNotifications,
+    );
 
-  router.get('/:notificationId',
-    validate(notificationsValidation.getNotification),
-    bankNotificationsController.getNotification
-  );
+    router.delete(
+        "/bulk",
+        validate(notificationsValidation.deleteMultiple),
+        bankNotificationsController.deleteMultiple,
+    );
 
-  router.put('/:notificationId/read',
-    validate(notificationsValidation.markAsRead),
-    bankNotificationsController.markAsRead
-  );
+    router.get(
+        "/:notificationId",
+        validate(notificationsValidation.getNotification),
+        bankNotificationsController.getNotification,
+    );
 
-  router.delete('/:notificationId',
-    validate(notificationsValidation.deleteNotification),
-    bankNotificationsController.deleteNotification
-  );
+    router.put(
+        "/:notificationId/read",
+        validate(notificationsValidation.markAsRead),
+        bankNotificationsController.markAsRead,
+    );
 
-  return router;
+    router.delete(
+        "/:notificationId",
+        validate(notificationsValidation.deleteNotification),
+        bankNotificationsController.deleteNotification,
+    );
+
+    return router;
 };
 
 /**
@@ -351,94 +399,109 @@ const createBankNotificationRoutes = (authenticateBank) => {
  * @param {Function} authenticateAdmin - Admin authentication middleware
  */
 const createAdminNotificationRoutes = (authenticateAdmin) => {
-  const router = express.Router();
-  
-  router.use(authenticateAdmin);
-  router.use(generalLimiter);
+    const router = express.Router();
 
-  router.get('/',
-    validate(notificationsValidation.getNotifications),
-    adminNotificationsController.getNotifications
-  );
+    router.use(authenticateAdmin);
+    if (generalLimiter) {
+        router.use(generalLimiter);
+    }
 
-  router.get('/unread-count', adminNotificationsController.getUnreadCount);
-  router.get('/types', adminNotificationsController.getNotificationTypes);
-  router.get('/summary', adminNotificationsController.getNotificationSummary);
-  router.get('/stats', adminNotificationsController.getStats);
-  router.get('/preferences', adminNotificationsController.getPreferences);
+    router.get(
+        "/",
+        validate(notificationsValidation.getNotifications),
+        adminNotificationsController.getNotifications,
+    );
 
-  router.put('/preferences',
-    validate(notificationsValidation.updatePreferences),
-    adminNotificationsController.updatePreferences
-  );
+    router.get("/unread-count", adminNotificationsController.getUnreadCount);
+    router.get("/types", adminNotificationsController.getNotificationTypes);
+    router.get("/summary", adminNotificationsController.getNotificationSummary);
+    router.get("/stats", adminNotificationsController.getStats);
+    router.get("/preferences", adminNotificationsController.getPreferences);
 
-  router.patch('/preferences/category',
-    validate(notificationsValidation.toggleCategory),
-    adminNotificationsController.toggleCategoryNotification
-  );
+    router.put(
+        "/preferences",
+        validate(notificationsValidation.updatePreferences),
+        adminNotificationsController.updatePreferences,
+    );
 
-  router.patch('/preferences/quiet-hours',
-    validate(notificationsValidation.setQuietHours),
-    adminNotificationsController.setQuietHours
-  );
+    router.patch(
+        "/preferences/category",
+        validate(notificationsValidation.toggleCategory),
+        adminNotificationsController.toggleCategoryNotification,
+    );
 
-  router.get('/settings', adminNotificationsController.getSettings);
+    router.patch(
+        "/preferences/quiet-hours",
+        validate(notificationsValidation.setQuietHours),
+        adminNotificationsController.setQuietHours,
+    );
 
-  router.put('/settings',
-    validate(notificationsValidation.updateAdminSettings),
-    adminNotificationsController.updateSettings
-  );
+    router.get("/settings", adminNotificationsController.getSettings);
 
-  router.get('/security',
-    validate(notificationsValidation.getSecurityAlerts),
-    adminNotificationsController.getSecurityAlerts
-  );
+    router.put(
+        "/settings",
+        validate(notificationsValidation.updateAdminSettings),
+        adminNotificationsController.updateSettings,
+    );
 
-  router.patch('/security/:alertId/acknowledge',
-    validate(notificationsValidation.acknowledgeAlert),
-    adminNotificationsController.acknowledgeSecurityAlert
-  );
+    router.get(
+        "/security",
+        validate(notificationsValidation.getSecurityAlerts),
+        adminNotificationsController.getSecurityAlerts,
+    );
 
-  router.put('/mark-all-read', adminNotificationsController.markAllAsRead);
+    router.patch(
+        "/security/:alertId/acknowledge",
+        validate(notificationsValidation.acknowledgeAlert),
+        adminNotificationsController.acknowledgeSecurityAlert,
+    );
 
-  router.put('/mark-read',
-    validate(notificationsValidation.markMultipleAsRead),
-    adminNotificationsController.markMultipleAsRead
-  );
+    router.put("/mark-all-read", adminNotificationsController.markAllAsRead);
 
-  router.delete('/clear-read', adminNotificationsController.clearRead);
+    router.put(
+        "/mark-read",
+        validate(notificationsValidation.markMultipleAsRead),
+        adminNotificationsController.markMultipleAsRead,
+    );
 
-  router.delete('/clear-old',
-    validate(notificationsValidation.clearOld),
-    adminNotificationsController.clearOldNotifications
-  );
+    router.delete("/clear-read", adminNotificationsController.clearRead);
 
-  router.delete('/bulk',
-    validate(notificationsValidation.deleteMultiple),
-    adminNotificationsController.deleteMultiple
-  );
+    router.delete(
+        "/clear-old",
+        validate(notificationsValidation.clearOld),
+        adminNotificationsController.clearOldNotifications,
+    );
 
-  router.get('/:notificationId',
-    validate(notificationsValidation.getNotification),
-    adminNotificationsController.getNotification
-  );
+    router.delete(
+        "/bulk",
+        validate(notificationsValidation.deleteMultiple),
+        adminNotificationsController.deleteMultiple,
+    );
 
-  router.put('/:notificationId/read',
-    validate(notificationsValidation.markAsRead),
-    adminNotificationsController.markAsRead
-  );
+    router.get(
+        "/:notificationId",
+        validate(notificationsValidation.getNotification),
+        adminNotificationsController.getNotification,
+    );
 
-  router.delete('/:notificationId',
-    validate(notificationsValidation.deleteNotification),
-    adminNotificationsController.deleteNotification
-  );
+    router.put(
+        "/:notificationId/read",
+        validate(notificationsValidation.markAsRead),
+        adminNotificationsController.markAsRead,
+    );
 
-  return router;
+    router.delete(
+        "/:notificationId",
+        validate(notificationsValidation.deleteNotification),
+        adminNotificationsController.deleteNotification,
+    );
+
+    return router;
 };
 
 module.exports = {
-  createUserNotificationRoutes,
-  createShopNotificationRoutes,
-  createBankNotificationRoutes,
-  createAdminNotificationRoutes
+    createUserNotificationRoutes,
+    createShopNotificationRoutes,
+    createBankNotificationRoutes,
+    createAdminNotificationRoutes,
 };

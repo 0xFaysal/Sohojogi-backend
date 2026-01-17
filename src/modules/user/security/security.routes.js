@@ -2,9 +2,9 @@
  * User Security Routes
  * ====================
  * Express routes for security and privacy management
- * 
+ *
  * Base path: /api/v1/user/security
- * 
+ *
  * Features:
  * - U-SEC-003: PIN Lock [M]
  * - U-SEC-005: Login Alerts [H]
@@ -13,21 +13,23 @@
  * - U-SEC-008: QR Privacy [H]
  * - U-SEC-009: Block Shops [L]
  * - U-SEC-010: Activity Log [M]
- * 
+ *
  * Note: 2FA, Biometric, Devices, Login History are in auth/profile modules
  */
 
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const securityController = require('./security.controller');
-const securityValidation = require('./security.validation');
-const { authenticate } = require('../../../middleware/auth');
-const { validate, validateQuery, validateParams } = require('../../../middleware/validate');
-const { standardLimiter, strictLimiter } = require('../../../middleware/rateLimiter');
+const securityController = require("./security.controller");
+const securityValidation = require("./security.validation");
+const {authenticate} = require("../../../middlewares/auth");
+const validate = require("../../../middlewares/validate");
+const {
+    generalLimiter,
+    strictLimiter,
+} = require("../../../middlewares/rateLimiter");
 
 // Apply authentication to all routes
 router.use(authenticate);
-
 
 /**
  * ==========================================
@@ -36,20 +38,39 @@ router.use(authenticate);
  */
 
 // GET /pin - Get PIN settings
-router.get('/pin', standardLimiter, securityController.getPinSettings);
+router.get("/pin", generalLimiter, securityController.getPinSettings);
 
 // POST /pin - Set PIN
-router.post('/pin', strictLimiter, validate(securityValidation.setPin), securityController.setPin);
+router.post(
+    "/pin",
+    strictLimiter,
+    validate(securityValidation.setPin),
+    securityController.setPin,
+);
 
 // POST /pin/verify - Verify PIN
-router.post('/pin/verify', strictLimiter, validate(securityValidation.verifyPin), securityController.verifyPin);
+router.post(
+    "/pin/verify",
+    strictLimiter,
+    validate(securityValidation.verifyPin),
+    securityController.verifyPin,
+);
 
 // PUT /pin - Change PIN
-router.put('/pin', strictLimiter, validate(securityValidation.changePin), securityController.changePin);
+router.put(
+    "/pin",
+    strictLimiter,
+    validate(securityValidation.changePin),
+    securityController.changePin,
+);
 
 // DELETE /pin - Remove PIN
-router.delete('/pin', strictLimiter, validate(securityValidation.removePin), securityController.removePin);
-
+router.delete(
+    "/pin",
+    strictLimiter,
+    validate(securityValidation.removePin),
+    securityController.removePin,
+);
 
 /**
  * ==========================================
@@ -58,14 +79,27 @@ router.delete('/pin', strictLimiter, validate(securityValidation.removePin), sec
  */
 
 // GET /login-alerts - Get login alert settings
-router.get('/login-alerts', standardLimiter, securityController.getLoginAlertSettings);
+router.get(
+    "/login-alerts",
+    generalLimiter,
+    securityController.getLoginAlertSettings,
+);
 
 // PUT /login-alerts - Update login alert settings
-router.put('/login-alerts', standardLimiter, validate(securityValidation.updateLoginAlerts), securityController.updateLoginAlerts);
+router.put(
+    "/login-alerts",
+    generalLimiter,
+    validate(securityValidation.updateLoginAlerts),
+    securityController.updateLoginAlerts,
+);
 
 // GET /alerts - Get security alerts history
-router.get('/alerts', standardLimiter, validateQuery(securityValidation.alertsQuery), securityController.getSecurityAlerts);
-
+router.get(
+    "/alerts",
+    generalLimiter,
+    validate(securityValidation.alertsQuery, "query"),
+    securityController.getSecurityAlerts,
+);
 
 /**
  * ==========================================
@@ -74,11 +108,15 @@ router.get('/alerts', standardLimiter, validateQuery(securityValidation.alertsQu
  */
 
 // GET /privacy - Get privacy settings
-router.get('/privacy', standardLimiter, securityController.getPrivacySettings);
+router.get("/privacy", generalLimiter, securityController.getPrivacySettings);
 
 // PUT /privacy - Update privacy settings
-router.put('/privacy', standardLimiter, validate(securityValidation.updatePrivacySettings), securityController.updatePrivacySettings);
-
+router.put(
+    "/privacy",
+    generalLimiter,
+    validate(securityValidation.updatePrivacySettings),
+    securityController.updatePrivacySettings,
+);
 
 /**
  * ==========================================
@@ -87,11 +125,19 @@ router.put('/privacy', standardLimiter, validate(securityValidation.updatePrivac
  */
 
 // POST /data/download - Request data download
-router.post('/data/download', strictLimiter, validate(securityValidation.requestDataDownload), securityController.requestDataDownload);
+router.post(
+    "/data/download",
+    strictLimiter,
+    validate(securityValidation.requestDataDownload),
+    securityController.requestDataDownload,
+);
 
 // GET /data/download - Get download status
-router.get('/data/download', standardLimiter, securityController.getDataDownloadStatus);
-
+router.get(
+    "/data/download",
+    generalLimiter,
+    securityController.getDataDownloadStatus,
+);
 
 /**
  * ==========================================
@@ -100,22 +146,30 @@ router.get('/data/download', standardLimiter, securityController.getDataDownload
  */
 
 // GET /qr - Get QR settings
-router.get('/qr', standardLimiter, securityController.getQRSettings);
+router.get("/qr", generalLimiter, securityController.getQRSettings);
 
 // GET /qr/image - Get QR code image
 // Query: size (default 200), errorLevel (L/M/Q/H, default M), asImage (true/false)
-router.get('/qr/image', standardLimiter, securityController.getQRCodeImage);
+router.get("/qr/image", generalLimiter, securityController.getQRCodeImage);
 
 // PUT /qr - Update QR settings
-router.put('/qr', standardLimiter, validate(securityValidation.updateQRSettings), securityController.updateQRSettings);
+router.put(
+    "/qr",
+    generalLimiter,
+    validate(securityValidation.updateQRSettings),
+    securityController.updateQRSettings,
+);
 
 // POST /qr/regenerate - Regenerate QR code
-router.post('/qr/regenerate', strictLimiter, securityController.regenerateQRCode);
+router.post(
+    "/qr/regenerate",
+    strictLimiter,
+    securityController.regenerateQRCode,
+);
 
 // POST /qr/verify - Verify a QR code (for shops)
 // Body: { qrCode: string }
-router.post('/qr/verify', standardLimiter, securityController.verifyQRCode);
-
+router.post("/qr/verify", generalLimiter, securityController.verifyQRCode);
 
 /**
  * ==========================================
@@ -124,14 +178,28 @@ router.post('/qr/verify', standardLimiter, securityController.verifyQRCode);
  */
 
 // GET /blocked-shops - Get blocked shops
-router.get('/blocked-shops', standardLimiter, validateQuery(securityValidation.paginationQuery), securityController.getBlockedShops);
+router.get(
+    "/blocked-shops",
+    generalLimiter,
+    validate(securityValidation.paginationQuery, "query"),
+    securityController.getBlockedShops,
+);
 
 // POST /blocked-shops - Block a shop
-router.post('/blocked-shops', standardLimiter, validate(securityValidation.blockShop), securityController.blockShop);
+router.post(
+    "/blocked-shops",
+    generalLimiter,
+    validate(securityValidation.blockShop),
+    securityController.blockShop,
+);
 
 // DELETE /blocked-shops/:shopId - Unblock a shop
-router.delete('/blocked-shops/:shopId', standardLimiter, validateParams(securityValidation.shopId), securityController.unblockShop);
-
+router.delete(
+    "/blocked-shops/:shopId",
+    generalLimiter,
+    validate(securityValidation.shopId, "params"),
+    securityController.unblockShop,
+);
 
 /**
  * ==========================================
@@ -140,7 +208,11 @@ router.delete('/blocked-shops/:shopId', standardLimiter, validateParams(security
  */
 
 // GET /activity - Get activity log
-router.get('/activity', standardLimiter, validateQuery(securityValidation.activityLogQuery), securityController.getActivityLog);
-
+router.get(
+    "/activity",
+    generalLimiter,
+    validate(securityValidation.activityLogQuery, "query"),
+    securityController.getActivityLog,
+);
 
 module.exports = router;

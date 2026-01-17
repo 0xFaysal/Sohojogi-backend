@@ -7,7 +7,7 @@
 const express = require('express');
 const router = express.Router();
 const reportsController = require('./reports.controller');
-const { validateQuery, validateParams } = require('../../../middlewares/validate');
+const validate = require('../../../middlewares/validate');
 const { requireRole } = require('../../../middlewares/adminAuth');
 const {
   reportQuerySchema,
@@ -34,35 +34,35 @@ router.get(
 // GET /admin/reports/revenue - Revenue report
 router.get(
   '/revenue',
-  validateQuery(reportQuerySchema),
+  validate(reportQuerySchema, 'query'),
   reportsController.getRevenueReport
 );
 
 // GET /admin/reports/users - User growth report
 router.get(
   '/users',
-  validateQuery(reportQuerySchema),
+  validate(reportQuerySchema, 'query'),
   reportsController.getUserGrowthReport
 );
 
 // GET /admin/reports/shops - Shop growth report
 router.get(
   '/shops',
-  validateQuery(reportQuerySchema),
+  validate(reportQuerySchema, 'query'),
   reportsController.getShopGrowthReport
 );
 
 // GET /admin/reports/transactions - Transaction report
 router.get(
   '/transactions',
-  validateQuery(reportQuerySchema),
+  validate(reportQuerySchema, 'query'),
   reportsController.getTransactionReport
 );
 
 // GET /admin/reports/disputes - Dispute report
 router.get(
   '/disputes',
-  validateQuery(reportQuerySchema),
+  validate(reportQuerySchema, 'query'),
   reportsController.getDisputeReport
 );
 
@@ -81,8 +81,8 @@ router.get(
 router.get(
   '/export/:reportType',
   requireRole('SUPER_ADMIN', 'ADMIN'),
-  validateParams(reportTypeParamSchema),
-  validateQuery(exportReportSchema),
+  validate(reportTypeParamSchema, 'params'),
+  validate(exportReportSchema, 'query'),
   reportsController.exportReport
 );
 
