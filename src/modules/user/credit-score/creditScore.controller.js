@@ -59,14 +59,10 @@ exports.getScoreBreakdown = asyncHandler(async (req, res) => {
     }
 
     return res.status(200).json(
-        new ApiResponse(
-            200,
-            "Score breakdown retrieved successfully",
-            {
-                score: scoreData,
-                factors,
-            },
-        ),
+        new ApiResponse(200, "Score breakdown retrieved successfully", {
+            score: scoreData,
+            factors,
+        }),
     );
 });
 
@@ -90,18 +86,14 @@ exports.getScoreHistory = asyncHandler(async (req, res) => {
     );
 
     return res.status(200).json(
-        new ApiResponse(
-            200,
-            "Score history retrieved successfully",
-            {
-                data: history,
-                pagination: {
-                    page: value.page,
-                    limit,
-                    total: history.length,
-                },
+        new ApiResponse(200, "Score history retrieved successfully", {
+            data: history,
+            pagination: {
+                page: value.page,
+                limit,
+                total: history.length,
             },
-        ),
+        }),
     );
 });
 
@@ -119,15 +111,11 @@ exports.getTierBenefits = asyncHandler(async (req, res) => {
     const benefits = await creditScoreService.getTierBenefits(scoreData.tier);
 
     return res.status(200).json(
-        new ApiResponse(
-            200,
-            "Tier benefits retrieved successfully",
-            {
-                tier: scoreData.tier,
-                score: scoreData.score,
-                benefits,
-            },
-        ),
+        new ApiResponse(200, "Tier benefits retrieved successfully", {
+            tier: scoreData.tier,
+            score: scoreData.score,
+            benefits,
+        }),
     );
 });
 
@@ -149,15 +137,11 @@ exports.getScoreFactors = asyncHandler(async (req, res) => {
     );
 
     return res.status(200).json(
-        new ApiResponse(
-            200,
-            "Score factors retrieved successfully",
-            {
-                factors,
-                totalContribution,
-                lastUpdated: factors[0]?.updated_at,
-            },
-        ),
+        new ApiResponse(200, "Score factors retrieved successfully", {
+            factors,
+            totalContribution,
+            lastUpdated: factors[0]?.updated_at,
+        }),
     );
 });
 
@@ -224,23 +208,19 @@ exports.listUsersByScore = asyncHandler(async (req, res) => {
     );
 
     return res.status(200).json(
-        new ApiResponse(
-            200,
-            "Users listed successfully",
-            {
-                data: users,
-                pagination: {
-                    page: value.page,
-                    limit,
-                },
-                filters: {
-                    tier: value.tier,
-                    min_score: value.min_score,
-                    max_score: value.max_score,
-                    sort: value.sort,
-                },
+        new ApiResponse(200, "Users listed successfully", {
+            data: users,
+            pagination: {
+                page: value.page,
+                limit,
             },
-        ),
+            filters: {
+                tier: value.tier,
+                min_score: value.min_score,
+                max_score: value.max_score,
+                sort: value.sort,
+            },
+        }),
     );
 });
 
@@ -324,17 +304,13 @@ exports.getAuditLog = asyncHandler(async (req, res) => {
     const logs = await creditScoreService.getAuditLog(value, limit, offset);
 
     return res.status(200).json(
-        new ApiResponse(
-            200,
-            "Audit log retrieved successfully",
-            {
-                data: logs,
-                pagination: {
-                    page: value.page,
-                    limit,
-                },
+        new ApiResponse(200, "Audit log retrieved successfully", {
+            data: logs,
+            pagination: {
+                page: value.page,
+                limit,
             },
-        ),
+        }),
     );
 });
 
@@ -388,17 +364,13 @@ exports.listDisputes = asyncHandler(async (req, res) => {
     const result = await pool.query(query, params);
 
     return res.status(200).json(
-        new ApiResponse(
-            200,
-            "Disputes retrieved successfully",
-            {
-                data: result.rows,
-                pagination: {
-                    page: value.page,
-                    limit,
-                },
+        new ApiResponse(200, "Disputes retrieved successfully", {
+            data: result.rows,
+            pagination: {
+                page: value.page,
+                limit,
             },
-        ),
+        }),
     );
 });
 
@@ -465,15 +437,11 @@ exports.resolveDispute = asyncHandler(async (req, res) => {
         );
 
         return res.status(200).json(
-            new ApiResponse(
-                200,
-                "Dispute resolved successfully",
-                {
-                    disputeId,
-                    resolution,
-                    adjustmentApplied: resolution === "APPROVED",
-                },
-            ),
+            new ApiResponse(200, "Dispute resolved successfully", {
+                disputeId,
+                resolution,
+                adjustmentApplied: resolution === "APPROVED",
+            }),
         );
     } catch (error) {
         await client.query("ROLLBACK");
@@ -648,16 +616,12 @@ exports.getScoreRangeConfigHistory = asyncHandler(async (req, res) => {
     );
 
     return res.status(200).json(
-        new ApiResponse(
-            200,
-            "Configuration history retrieved successfully",
-            {
-                data: history,
-                pagination: {
-                    page: value.page,
-                    limit,
-                },
+        new ApiResponse(200, "Configuration history retrieved successfully", {
+            data: history,
+            pagination: {
+                page: value.page,
+                limit,
             },
-        ),
+        }),
     );
 });

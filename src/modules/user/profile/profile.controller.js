@@ -29,7 +29,7 @@ const getProfile = asyncHandler(async (req, res) => {
     const userId = req.user.id;
     const result = await ProfileService.getFullProfile(userId);
 
-    res.json(ApiResponse.success("Profile retrieved successfully", result));
+    res.json(ApiResponse.success(result, "Profile retrieved successfully"));
 });
 
 /**
@@ -55,11 +55,11 @@ const getAddress = asyncHandler(async (req, res) => {
 
     if (!result) {
         return res.json(
-            ApiResponse.success(`${type} address not yet set`, null),
+            ApiResponse.success(null, `${type} address not yet set`),
         );
     }
 
-    res.json(ApiResponse.success("Address retrieved successfully", result));
+    res.json(ApiResponse.success(result, "Address retrieved successfully"));
 });
 
 /**
@@ -77,7 +77,7 @@ const updateProfile = asyncHandler(async (req, res) => {
 
     const result = await ProfileService.updateProfile(userId, validated.value);
 
-    res.json(ApiResponse.success(result.message, {user: result.user}));
+    res.json(ApiResponse.success({user: result.user}, result.message));
 });
 
 /**
@@ -99,7 +99,7 @@ const updateUsername = asyncHandler(async (req, res) => {
         validated.value.password,
     );
 
-    res.json(ApiResponse.success(result.message, {username: result.username}));
+    res.json(ApiResponse.success({username: result.username}, result.message));
 });
 
 /**
@@ -124,10 +124,13 @@ const requestEmailChange = asyncHandler(async (req, res) => {
     );
 
     res.json(
-        ApiResponse.success(result.message, {
-            new_email: result.new_email,
-            expires_in: result.expires_in,
-        }),
+        ApiResponse.success(
+            {
+                new_email: result.new_email,
+                expires_in: result.expires_in,
+            },
+            result.message,
+        ),
     );
 });
 
@@ -153,7 +156,7 @@ const verifyEmailChange = asyncHandler(async (req, res) => {
     );
 
     res.json(
-        ApiResponse.success(result.message, {new_email: result.new_email}),
+        ApiResponse.success({new_email: result.new_email}, result.message),
     );
 });
 
@@ -179,10 +182,13 @@ const requestPhoneChange = asyncHandler(async (req, res) => {
     );
 
     res.json(
-        ApiResponse.success(result.message, {
-            new_phone: result.new_phone,
-            expires_in: result.expires_in,
-        }),
+        ApiResponse.success(
+            {
+                new_phone: result.new_phone,
+                expires_in: result.expires_in,
+            },
+            result.message,
+        ),
     );
 });
 
@@ -208,7 +214,7 @@ const verifyPhoneChange = asyncHandler(async (req, res) => {
     );
 
     res.json(
-        ApiResponse.success(result.message, {new_phone: result.new_phone}),
+        ApiResponse.success({new_phone: result.new_phone}, result.message),
     );
 });
 
@@ -228,7 +234,7 @@ const updateAddress = asyncHandler(async (req, res) => {
     const result = await ProfileService.updateAddress(userId, validated.value);
 
     res.json(
-        ApiResponse.success(result.message, {address_id: result.address_id}),
+        ApiResponse.success({address_id: result.address_id}, result.message),
     );
 });
 
@@ -241,9 +247,12 @@ const getPreferences = asyncHandler(async (req, res) => {
     const preferences = await ProfileService.getPreferences(userId);
 
     res.json(
-        ApiResponse.success("Preferences retrieved successfully", {
-            preferences,
-        }),
+        ApiResponse.success(
+            {
+                preferences,
+            },
+            "Preferences retrieved successfully",
+        ),
     );
 });
 
@@ -268,7 +277,7 @@ const updatePreferences = asyncHandler(async (req, res) => {
     );
 
     res.json(
-        ApiResponse.success(result.message, {preferences: result.preferences}),
+        ApiResponse.success({preferences: result.preferences}, result.message),
     );
 });
 
@@ -294,9 +303,12 @@ const updateProfilePhoto = asyncHandler(async (req, res) => {
     );
 
     res.json(
-        ApiResponse.success(result.message, {
-            profile_photo: UploadService.getFileUrl(relativePath),
-        }),
+        ApiResponse.success(
+            {
+                profile_photo: UploadService.getFileUrl(relativePath),
+            },
+            result.message,
+        ),
     );
 });
 
@@ -319,9 +331,12 @@ const updateCoverPhoto = asyncHandler(async (req, res) => {
     const result = await ProfileService.updateCoverPhoto(userId, relativePath);
 
     res.json(
-        ApiResponse.success(result.message, {
-            cover_photo: UploadService.getFileUrl(relativePath),
-        }),
+        ApiResponse.success(
+            {
+                cover_photo: UploadService.getFileUrl(relativePath),
+            },
+            result.message,
+        ),
     );
 });
 
@@ -333,7 +348,7 @@ const removeProfilePhoto = asyncHandler(async (req, res) => {
     const userId = req.user.id;
     const result = await ProfileService.removeProfilePhoto(userId);
 
-    res.json(ApiResponse.success(result.message));
+    res.json(ApiResponse.success({}, result.message));
 });
 
 /**
@@ -357,7 +372,7 @@ const deactivateAccount = asyncHandler(async (req, res) => {
         validated.value.reason,
     );
 
-    res.json(ApiResponse.success(result.message));
+    res.json(ApiResponse.success({}, result.message));
 });
 
 /**
@@ -380,10 +395,13 @@ const requestAccountDeletion = asyncHandler(async (req, res) => {
     );
 
     res.json(
-        ApiResponse.success(result.message, {
-            warning: result.warning,
-            expires_in: result.expires_in,
-        }),
+        ApiResponse.success(
+            {
+                warning: result.warning,
+                expires_in: result.expires_in,
+            },
+            result.message,
+        ),
     );
 });
 
@@ -406,10 +424,13 @@ const confirmAccountDeletion = asyncHandler(async (req, res) => {
     );
 
     res.json(
-        ApiResponse.success(result.message, {
-            deletion_date: result.deletion_date,
-            note: result.note,
-        }),
+        ApiResponse.success(
+            {
+                deletion_date: result.deletion_date,
+                note: result.note,
+            },
+            result.message,
+        ),
     );
 });
 
@@ -434,7 +455,7 @@ const getLoginHistory = asyncHandler(async (req, res) => {
     );
 
     res.json(
-        ApiResponse.success("Login history retrieved successfully", result),
+        ApiResponse.success(result, "Login history retrieved successfully"),
     );
 });
 
@@ -446,7 +467,7 @@ const getDevices = asyncHandler(async (req, res) => {
     const userId = req.user.id;
     const result = await ProfileService.getDevices(userId);
 
-    res.json(ApiResponse.success("Devices retrieved successfully", result));
+    res.json(ApiResponse.success(result, "Devices retrieved successfully"));
 });
 
 /**
@@ -467,7 +488,7 @@ const trustDevice = asyncHandler(async (req, res) => {
         validated.value.deviceId,
     );
 
-    res.json(ApiResponse.success(result.message));
+    res.json(ApiResponse.success({}, result.message));
 });
 
 /**
@@ -490,7 +511,7 @@ const removeDevice = asyncHandler(async (req, res) => {
         validated.value.deviceId,
     );
 
-    res.json(ApiResponse.success(result.message));
+    res.json(ApiResponse.success({}, result.message));
 });
 
 /**
@@ -501,7 +522,7 @@ const getSessions = asyncHandler(async (req, res) => {
     const userId = req.user.id;
     const result = await ProfileService.getSessions(userId);
 
-    res.json(ApiResponse.success("Sessions retrieved successfully", result));
+    res.json(ApiResponse.success(result, "Sessions retrieved successfully"));
 });
 
 /**
@@ -514,7 +535,7 @@ const revokeSession = asyncHandler(async (req, res) => {
 
     const result = await ProfileService.revokeSession(userId, sessionId);
 
-    res.json(ApiResponse.success(result.message));
+    res.json(ApiResponse.success({}, result.message));
 });
 
 /**
@@ -541,9 +562,12 @@ const revokeAllSessions = asyncHandler(async (req, res) => {
     );
 
     res.json(
-        ApiResponse.success(result.message, {
-            sessions_revoked: result.sessions_revoked,
-        }),
+        ApiResponse.success(
+            {
+                sessions_revoked: result.sessions_revoked,
+            },
+            result.message,
+        ),
     );
 });
 
