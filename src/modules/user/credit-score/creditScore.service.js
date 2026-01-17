@@ -21,7 +21,7 @@
  * 7. Shop Diversity (5%) - Transactions across multiple shops
  */
 
-const pool = require('../../../config/database');
+const { db } = require('../../../config/database');
 const logger = require('../../../utils/logger');
 
 // Default score configuration (fallback if not in database)
@@ -56,15 +56,15 @@ class CreditScoreService {
   async getScoreConfig() {
     try {
       // Primary: Read from credit_score_config table
-      const configResult = await pool.query(
+      const configResult = await db.manyOrNone(
         `SELECT config_key, config_value 
          FROM credit_score_config 
          WHERE config_key IN ('score_min', 'score_max', 'score_new_user', 'score_significant_change_threshold', 'admin_max_adjustment_points')`
       );
 
-      if (configResult.rows.length > 0) {
+      if (configResult.length > 0) {
         const config = {};
-        configResult.rows.forEach(row => {
+        configResult.forEach(row => {
           config[row.config_key] = row.config_value;
         });
 
@@ -78,15 +78,15 @@ class CreditScoreService {
       }
 
       // Fallback: Read from credit_tier_benefits min/max
-      const tierResult = await pool.query(
+      const tierResult = await db.oneOrNone(
         `SELECT MIN(min_score) as min_score, MAX(max_score) as max_score 
          FROM credit_tier_benefits WHERE tier_name IS NOT NULL`
       );
       
-      if (tierResult.rows[0] && tierResult.rows[0].min_score !== null) {
+      if (tierResult && tierResult.min_score !== null) {
         return {
-          MIN_SCORE: parseInt(tierResult.rows[0].min_score),
-          MAX_SCORE: parseInt(tierResult.rows[0].max_score),
+          MIN_SCORE: parseInt(tierResult.min_score),
+          MAX_SCORE: parseInt(tierResult.max_score),
           NEW_USER_SCORE: DEFAULT_SCORE_CONFIG.NEW_USER_SCORE,
           SIGNIFICANT_CHANGE_THRESHOLD: 10,
           MAX_ADMIN_ADJUSTMENT: 100,
@@ -113,7 +113,7 @@ class CreditScoreService {
    */
   async getAllScoreConfig() {
     try {
-      const result = await pool.query(
+      const result = await db.manyOrNone(
         `SELECT 
            id, config_key, config_value, value_type, description,
            min_allowed, max_allowed, is_editable, requires_recalculation,
@@ -121,7 +121,7 @@ class CreditScoreService {
          FROM credit_score_config
          ORDER BY config_key`
       );
-      return result.rows;
+      return result;
     } catch (error) {
       logger.error('Error fetching all score config:', error);
       throw error;
@@ -132,23 +132,17 @@ class CreditScoreService {
    * Update a score configuration value (admin only with audit)
    */
   async updateScoreConfig(configKey, newValue, adminId, reason, ipAddress = null, userAgent = null) {
-    const client = await pool.connect();
-
-    try {
-      await client.query('BEGIN');
-
+    return await db.tx(async (t) => {
       // Get current config
-      const configResult = await client.query(
+      const config = await t.oneOrNone(
         `SELECT id, config_value, is_editable, min_allowed, max_allowed, value_type, requires_recalculation
          FROM credit_score_config WHERE config_key = $1`,
         [configKey]
       );
 
-      if (configResult.rows.length === 0) {
+      if (!config) {
         throw new Error(`Configuration key '${configKey}' not found`);
       }
-
-      const config = configResult.rows[0];
 
       if (!config.is_editable) {
         throw new Error(`Configuration '${configKey}' is not editable`);
@@ -174,7 +168,7 @@ class CreditScoreService {
       }
 
       // Log to history
-      await client.query(
+      await t.none(
         `INSERT INTO credit_score_config_history 
          (config_id, config_key, old_value, new_value, change_reason, changed_by, ip_address, user_agent)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -182,14 +176,12 @@ class CreditScoreService {
       );
 
       // Update config
-      await client.query(
+      await t.none(
         `UPDATE credit_score_config 
          SET config_value = $1, last_modified_by = $2, last_modified_at = NOW()
          WHERE config_key = $3`,
         [newValue, adminId, configKey]
       );
-
-      await client.query('COMMIT');
 
       logger.info(`Score config '${configKey}' updated by admin ${adminId}: ${config.config_value} -> ${newValue}`);
 
@@ -200,13 +192,10 @@ class CreditScoreService {
         requiresRecalculation: config.requires_recalculation,
         updatedAt: new Date(),
       };
-    } catch (error) {
-      await client.query('ROLLBACK');
+    }).catch(error => {
       logger.error(`Error updating score config '${configKey}':`, error);
       throw error;
-    } finally {
-      client.release();
-    }
+    });
   }
 
   /**
@@ -256,8 +245,7 @@ class CreditScoreService {
     query += ` LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     params.push(limit, offset);
 
-    const result = await pool.query(query, params);
-    return result.rows;
+    return await db.manyOrNone(query, params);
   }
 
   /**
@@ -265,10 +253,10 @@ class CreditScoreService {
    */
   async isMaintenanceMode() {
     try {
-      const result = await pool.query(
+      const result = await db.oneOrNone(
         `SELECT config_value FROM credit_score_config WHERE config_key = 'system_maintenance_mode'`
       );
-      return result.rows[0]?.config_value === 'true';
+      return result?.config_value === 'true';
     } catch (error) {
       return false;
     }
@@ -279,10 +267,10 @@ class CreditScoreService {
    */
   async isScoreCalculationEnabled() {
     try {
-      const result = await pool.query(
+      const result = await db.oneOrNone(
         `SELECT config_value FROM credit_score_config WHERE config_key = 'system_score_calculation_enabled'`
       );
-      return result.rows[0]?.config_value !== 'false';
+      return result?.config_value !== 'false';
     } catch (error) {
       return true; // Default to enabled
     }
@@ -294,19 +282,19 @@ class CreditScoreService {
    */
   async getFactorWeights() {
     try {
-      const result = await pool.query(
+      const result = await db.manyOrNone(
         `SELECT factor_code, weight_percentage 
          FROM credit_score_factors 
          WHERE is_active = true
          ORDER BY weight_percentage DESC`
       );
 
-      if (result.rows.length === 0) {
+      if (result.length === 0) {
         return DEFAULT_FACTOR_WEIGHTS;
       }
 
       const weights = {};
-      result.rows.forEach(row => {
+      result.forEach(row => {
         weights[row.factor_code] = parseFloat(row.weight_percentage);
       });
 
@@ -322,7 +310,7 @@ class CreditScoreService {
    */
   async getAllTiers() {
     try {
-      const result = await pool.query(
+      const result = await db.manyOrNone(
         `SELECT 
            tier_name,
            min_score,
@@ -336,7 +324,7 @@ class CreditScoreService {
          ORDER BY min_score ASC`
       );
 
-      return result.rows;
+      return result;
     } catch (error) {
       logger.error('Error loading tiers from database:', error);
       // Return default tiers as fallback
@@ -363,11 +351,7 @@ class CreditScoreService {
    * Final score scaled to configured range (default 0-1000)
    */
   async calculateUserScore(userId) {
-    const client = await pool.connect();
-
-    try {
-      await client.query('BEGIN');
-
+    return await db.tx(async (t) => {
       // 1. Load configuration from database
       const scoreConfig = await this.getScoreConfig();
       const factorWeights = await this.getFactorWeights();
@@ -425,7 +409,7 @@ class CreditScoreService {
       const creditLimit = tierBenefits?.max_due_amount || 0;
 
       // 9. Update or insert score record
-      await client.query(
+      await t.none(
         `INSERT INTO credit_scores (
            user_id, current_score, previous_score, score_tier, 
            credit_limit, available_credit, total_transactions,
@@ -461,7 +445,7 @@ class CreditScoreService {
       // 10. Log score change if significant (>= 10 points)
       if (oldScore !== null && Math.abs(clampedScore - oldScore) >= 10) {
         await this.logScoreChange(
-          client,
+          t,
           userId,
           oldScore,
           clampedScore,
@@ -473,9 +457,7 @@ class CreditScoreService {
       }
 
       // 11. Store factor breakdown
-      await this.storeFactorBreakdown(client, userId, factors, factorWeights);
-
-      await client.query('COMMIT');
+      await this.storeFactorBreakdown(t, userId, factors, factorWeights);
 
       logger.info(`Credit score calculated for user ${userId}: ${clampedScore} (${tier})`);
 
@@ -494,13 +476,10 @@ class CreditScoreService {
         calculatedAt: new Date(),
         nextCalculationAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
       };
-    } catch (error) {
-      await client.query('ROLLBACK');
+    }).catch(error => {
       logger.error(`Error calculating credit score for ${userId}:`, error);
       throw error;
-    } finally {
-      client.release();
-    }
+    });
   }
 
   /**
@@ -539,7 +518,7 @@ class CreditScoreService {
    * Lower utilization = better score
    */
   async calculateCreditUtilizationFactor(userId) {
-    const result = await pool.query(
+    const result = await db.oneOrNone(
       `SELECT 
          credit_limit,
          used_credit,
@@ -549,11 +528,11 @@ class CreditScoreService {
       [userId]
     );
 
-    if (result.rows.length === 0 || !result.rows[0].credit_limit) {
+    if (!result || !result.credit_limit) {
       return 70; // New user with no credit history
     }
 
-    const { credit_limit, used_credit } = result.rows[0];
+    const { credit_limit, used_credit } = result;
     
     if (credit_limit <= 0) return 70;
 
@@ -574,7 +553,7 @@ class CreditScoreService {
    * Older accounts demonstrate longer trust relationship
    */
   async calculateAccountAgeFactor(userId) {
-    const result = await pool.query(
+    const result = await db.oneOrNone(
       `SELECT 
          EXTRACT(DAY FROM (NOW() - created_at)) as days_old,
          created_at
@@ -583,9 +562,9 @@ class CreditScoreService {
       [userId]
     );
 
-    if (result.rows.length === 0) return 30;
+    if (!result) return 30;
 
-    const daysOld = parseInt(result.rows[0].days_old) || 0;
+    const daysOld = parseInt(result.days_old) || 0;
 
     // Score based on account age
     // < 30 days: 20
@@ -626,7 +605,7 @@ class CreditScoreService {
    */
   async calculateCreditMixFactor(userId) {
     // Check for different types of credit activity
-    const result = await pool.query(
+    const result = await db.one(
       `SELECT 
          (SELECT COUNT(DISTINCT shop_id) FROM dues WHERE user_id = $1) as shop_count,
          (SELECT COUNT(*) FROM loan_applications WHERE user_id = $1 AND status = 'APPROVED') as loan_count,
@@ -635,7 +614,7 @@ class CreditScoreService {
       [userId]
     );
 
-    const { shop_count, loan_count, due_count } = result.rows[0];
+    const { shop_count, loan_count, due_count } = result;
     const shops = parseInt(shop_count) || 0;
     const loans = parseInt(loan_count) || 0;
     const dues = parseInt(due_count) || 0;
@@ -661,7 +640,7 @@ class CreditScoreService {
    * Activity in the last 30 days shows engagement
    */
   async calculateRecentActivityFactor(userId) {
-    const result = await pool.query(
+    const result = await db.one(
       `SELECT 
          (SELECT COUNT(*) FROM payments 
           WHERE user_id = $1 AND created_at > NOW() - INTERVAL '30 days') as recent_payments,
@@ -671,8 +650,8 @@ class CreditScoreService {
       [userId]
     );
 
-    const recentPayments = parseInt(result.rows[0].recent_payments) || 0;
-    const recentDues = parseInt(result.rows[0].recent_dues) || 0;
+    const recentPayments = parseInt(result.recent_payments) || 0;
+    const recentDues = parseInt(result.recent_dues) || 0;
     const totalRecent = recentPayments + recentDues;
 
     // Score based on recent activity
@@ -691,14 +670,14 @@ class CreditScoreService {
    * Transactions across multiple shops shows broader trust
    */
   async calculateShopDiversityFactor(userId) {
-    const result = await pool.query(
+    const result = await db.one(
       `SELECT COUNT(DISTINCT shop_id) as unique_shops
        FROM dues
        WHERE user_id = $1 AND created_at > NOW() - INTERVAL '12 months'`,
       [userId]
     );
 
-    const uniqueShops = parseInt(result.rows[0].unique_shops) || 0;
+    const uniqueShops = parseInt(result.unique_shops) || 0;
 
     // Score based on shop diversity
     // 0: 30
@@ -744,7 +723,7 @@ class CreditScoreService {
    * Get tier benefits from database
    */
   async getTierBenefits(tierName) {
-    const result = await pool.query(
+    return await db.oneOrNone(
       `SELECT 
          tier_name,
          min_score,
@@ -758,8 +737,6 @@ class CreditScoreService {
        WHERE tier_name = $1`,
       [tierName]
     );
-
-    return result.rows[0] || null;
   }
 
   /**
@@ -779,7 +756,7 @@ class CreditScoreService {
    * Get current score data for user
    */
   async getCurrentScoreData(userId) {
-    const result = await pool.query(
+    const result = await db.oneOrNone(
       `SELECT 
          cs.id,
          cs.user_id,
@@ -808,7 +785,7 @@ class CreditScoreService {
       [userId]
     );
 
-    return result.rows[0] || null;
+    return result || null;
   }
 
   /**
@@ -850,7 +827,7 @@ class CreditScoreService {
    * Get score history with pagination
    */
   async getScoreHistory(userId, limit = 20, offset = 0) {
-    const result = await pool.query(
+    return await db.manyOrNone(
       `SELECT 
          csh.id,
          csh.user_id,
@@ -867,15 +844,13 @@ class CreditScoreService {
        LIMIT $2 OFFSET $3`,
       [userId, limit, offset]
     );
-
-    return result.rows;
   }
 
   /**
    * Get factor breakdown for user
    */
   async getFactorBreakdown(userId) {
-    const result = await pool.query(
+    return await db.manyOrNone(
       `SELECT 
          csf.factor_name,
          csf.factor_code,
@@ -890,15 +865,13 @@ class CreditScoreService {
        ORDER BY csf.weight_percentage DESC`,
       [userId]
     );
-
-    return result.rows;
   }
 
   /**
    * Get payment history metrics
    */
   async getPaymentHistory(userId) {
-    const result = await pool.query(
+    const row = await db.one(
       `SELECT 
          COUNT(*) as total,
          COUNT(CASE WHEN status = 'COMPLETED' OR status = 'PAID' THEN 1 END) as on_time,
@@ -909,7 +882,6 @@ class CreditScoreService {
       [userId]
     );
 
-    const row = result.rows[0];
     return {
       total: parseInt(row.total) || 0,
       onTime: parseInt(row.on_time) || 0,
@@ -978,32 +950,27 @@ class CreditScoreService {
     query += ` LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     params.push(limit, offset);
 
-    const result = await pool.query(query, params);
-    return result.rows;
+    return await db.manyOrNone(query, params);
   }
 
   /**
    * Manually adjust user score (admin only)
    */
   async adjustScore(userId, adjustment, reason, adminId, notes = null) {
-    const client = await pool.connect();
-
-    try {
-      await client.query('BEGIN');
-
+    return await db.tx(async (t) => {
       const scoreConfig = await this.getScoreConfig();
 
       // Get current score
-      const scoreResult = await client.query(
+      const scoreRecord = await t.oneOrNone(
         `SELECT current_score, score_tier FROM credit_scores WHERE user_id = $1`,
         [userId]
       );
 
-      if (scoreResult.rows.length === 0) {
+      if (!scoreRecord) {
         throw new Error('User has no credit score record');
       }
 
-      const oldScore = scoreResult.rows[0].current_score;
+      const oldScore = scoreRecord.current_score;
       const newScore = Math.max(
         scoreConfig.MIN_SCORE,
         Math.min(scoreConfig.MAX_SCORE, oldScore + adjustment)
@@ -1014,7 +981,7 @@ class CreditScoreService {
       const tierBenefits = await this.getTierBenefits(newTier);
 
       // Update score
-      await client.query(
+      await t.none(
         `UPDATE credit_scores 
          SET previous_score = current_score,
              current_score = $1, 
@@ -1028,7 +995,7 @@ class CreditScoreService {
 
       // Log adjustment
       await this.logScoreChange(
-        client,
+        t,
         userId,
         oldScore,
         newScore,
@@ -1038,8 +1005,6 @@ class CreditScoreService {
         null,
         notes
       );
-
-      await client.query('COMMIT');
 
       logger.info(
         `Score adjusted for user ${userId} by admin ${adminId}: ${oldScore} -> ${newScore} (${adjustment})`
@@ -1056,13 +1021,10 @@ class CreditScoreService {
           max: scoreConfig.MAX_SCORE,
         },
       };
-    } catch (error) {
-      await client.query('ROLLBACK');
+    }).catch(error => {
       logger.error(`Error adjusting score for ${userId}:`, error);
       throw error;
-    } finally {
-      client.release();
-    }
+    });
   }
 
   /**
@@ -1114,8 +1076,7 @@ class CreditScoreService {
     query += ` LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     params.push(limit, offset);
 
-    const result = await pool.query(query, params);
-    return result.rows;
+    return await db.manyOrNone(query, params);
   }
 
   /**
@@ -1138,8 +1099,8 @@ class CreditScoreService {
     factorBreakdown = null,
     notes = null
   ) {
-    const db = client || pool;
-    await db.query(
+    // client is now the transaction object 't' from db.tx()
+    await client.none(
       `INSERT INTO credit_score_history 
        (user_id, old_score, new_score, score_change, change_reason, trigger_type, trigger_id, factor_breakdown)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -1160,13 +1121,12 @@ class CreditScoreService {
    * Store factor breakdown for user
    */
   async storeFactorBreakdown(client, userId, factors, weights) {
-    const db = client || pool;
-
+    // client is the transaction object 't' from db.tx()
     for (const [factorCode, value] of Object.entries(factors)) {
       const weight = weights[factorCode] || 0;
       const contribution = (value * weight) / 100;
 
-      await db.query(
+      await client.none(
         `INSERT INTO user_credit_factors 
          (user_id, factor_name, current_value, contribution_to_score, weight_percentage)
          VALUES ($1, $2, $3, $4, $5)
@@ -1185,17 +1145,13 @@ class CreditScoreService {
    * Initialize score for new user
    */
   async initializeScoreForUser(userId) {
-    const client = await pool.connect();
-
-    try {
-      await client.query('BEGIN');
-
+    return await db.tx(async (t) => {
       const scoreConfig = await this.getScoreConfig();
       const newUserScore = scoreConfig.NEW_USER_SCORE;
       const tier = await this.determineTierFromScore(newUserScore);
       const tierBenefits = await this.getTierBenefits(tier);
 
-      await client.query(
+      await t.none(
         `INSERT INTO credit_scores (
            user_id, current_score, score_tier, credit_limit, 
            available_credit, last_calculated_at, next_calculation_at
@@ -1204,16 +1160,11 @@ class CreditScoreService {
         [userId, newUserScore, tier, tierBenefits?.max_due_amount || 0]
       );
 
-      await client.query('COMMIT');
-
       logger.info(`Initialized credit score for user ${userId}: ${newUserScore}`);
-    } catch (error) {
-      await client.query('ROLLBACK');
+    }).catch(error => {
       logger.error(`Error initializing score for ${userId}:`, error);
       throw error;
-    } finally {
-      client.release();
-    }
+    });
   }
 
   /**
@@ -1252,7 +1203,7 @@ class CreditScoreService {
    * Get factor configuration for admin
    */
   async getFactorConfig() {
-    const result = await pool.query(
+    return await db.manyOrNone(
       `SELECT 
          id,
          factor_name,
@@ -1266,8 +1217,6 @@ class CreditScoreService {
        FROM credit_score_factors
        ORDER BY weight_percentage DESC`
     );
-
-    return result.rows;
   }
 
   /**
@@ -1276,7 +1225,7 @@ class CreditScoreService {
   async updateFactorConfig(factorId, updates, adminId) {
     const { weight_percentage, description, is_active } = updates;
 
-    const result = await pool.query(
+    const result = await db.oneOrNone(
       `UPDATE credit_score_factors 
        SET 
          weight_percentage = COALESCE($1, weight_percentage),
@@ -1288,12 +1237,12 @@ class CreditScoreService {
       [weight_percentage, description, is_active, factorId]
     );
 
-    if (result.rows.length === 0) {
+    if (!result) {
       throw new Error('Factor not found');
     }
 
     logger.info(`Factor ${factorId} updated by admin ${adminId}`);
-    return result.rows[0];
+    return result;
   }
 }
 

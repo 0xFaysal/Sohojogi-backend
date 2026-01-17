@@ -37,7 +37,7 @@ const getProfile = asyncHandler(async (req, res) => {
  * GET /api/v1/user/profile/address?type=PRESENT
  */
 const getAddress = asyncHandler(async (req, res) => {
-    const { type } = req.query;
+    const {type} = req.query;
     const userId = req.user.id;
 
     if (!type || !["PRESENT", "PERMANENT"].includes(type)) {
@@ -46,8 +46,8 @@ const getAddress = asyncHandler(async (req, res) => {
             .json(
                 new ApiResponse(
                     400,
-                    "Address type is required and must be either PRESENT or PERMANENT"
-                )
+                    "Address type is required and must be either PRESENT or PERMANENT",
+                ),
             );
     }
 
@@ -55,10 +55,7 @@ const getAddress = asyncHandler(async (req, res) => {
 
     if (!result) {
         return res.json(
-            ApiResponse.success(
-                `${type} address not yet set`,
-                null
-            )
+            ApiResponse.success(`${type} address not yet set`, null),
         );
     }
 

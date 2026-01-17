@@ -1,7 +1,7 @@
 /**
  * User Profile Service
  * Business logic for user profile management
- * 
+ *
  * Features:
  * - Profile CRUD operations
  * - Email/Phone change with verification
@@ -11,7 +11,7 @@
  * - Login history & device management
  */
 
-const { db } = require("../../../config/database");
+const {db} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 const logger = require("../../../utils/logger");
 const OtpService = require("../../../services/otp.service");
@@ -28,7 +28,8 @@ class ProfileService {
      * @returns {Object} Complete user profile
      */
     static async getFullProfile(userId) {
-        const user = await db.oneOrNone(`
+        const user = await db.oneOrNone(
+            `
             SELECT 
                 u.id, u.username, u.email, u.phone, 
                 u.first_name, u.last_name, u.gender, u.date_of_birth,
@@ -64,7 +65,9 @@ class ProfileService {
             LEFT JOIN districts permdist ON perm.district_id = permdist.id
             LEFT JOIN thanas permth ON perm.thana_id = permth.id
             WHERE u.id = $1 AND u.deleted_at IS NULL
-        `, [userId]);
+        `,
+            [userId],
+        );
 
         if (!user) {
             throw ApiError.notFound("User not found");
@@ -96,20 +99,42 @@ class ProfileService {
                     phone_verified: user.phone_verified,
                     nid_verified: user.nid_verified,
                 },
-                present_address: user.present_address_id ? {
-                    id: user.present_address_id,
-                    division: { id: user.present_division_id, name: user.present_division },
-                    district: { id: user.present_district_id, name: user.present_district },
-                    thana: { id: user.present_thana_id, name: user.present_thana },
-                    detailed_address: user.present_detailed_address,
-                } : null,
-                permanent_address: user.permanent_address_id ? {
-                    id: user.permanent_address_id,
-                    division: { id: user.permanent_division_id, name: user.permanent_division },
-                    district: { id: user.permanent_district_id, name: user.permanent_district },
-                    thana: { id: user.permanent_thana_id, name: user.permanent_thana },
-                    detailed_address: user.permanent_detailed_address,
-                } : null,
+                present_address: user.present_address_id
+                    ? {
+                          id: user.present_address_id,
+                          division: {
+                              id: user.present_division_id,
+                              name: user.present_division,
+                          },
+                          district: {
+                              id: user.present_district_id,
+                              name: user.present_district,
+                          },
+                          thana: {
+                              id: user.present_thana_id,
+                              name: user.present_thana,
+                          },
+                          detailed_address: user.present_detailed_address,
+                      }
+                    : null,
+                permanent_address: user.permanent_address_id
+                    ? {
+                          id: user.permanent_address_id,
+                          division: {
+                              id: user.permanent_division_id,
+                              name: user.permanent_division,
+                          },
+                          district: {
+                              id: user.permanent_district_id,
+                              name: user.permanent_district,
+                          },
+                          thana: {
+                              id: user.permanent_thana_id,
+                              name: user.permanent_thana,
+                          },
+                          detailed_address: user.permanent_detailed_address,
+                      }
+                    : null,
                 last_login: user.last_login,
                 created_at: user.created_at,
                 updated_at: user.updated_at,
@@ -129,7 +154,12 @@ class ProfileService {
      * @returns {Object} Updated user
      */
     static async updateProfile(userId, data) {
-        const allowedFields = ["first_name", "last_name", "gender", "date_of_birth"];
+        const allowedFields = [
+            "first_name",
+            "last_name",
+            "gender",
+            "date_of_birth",
+        ];
         const updates = {};
         const values = [];
         let paramIndex = 1;
@@ -153,19 +183,22 @@ class ProfileService {
 
         values.push(userId);
 
-        const user = await db.oneOrNone(`
+        const user = await db.oneOrNone(
+            `
             UPDATE users 
             SET ${setClause}, updated_at = NOW()
             WHERE id = $${paramIndex} AND deleted_at IS NULL
             RETURNING id, first_name, last_name, gender, date_of_birth, updated_at
-        `, values);
+        `,
+            values,
+        );
 
         if (!user) {
             throw ApiError.notFound("User not found");
         }
 
         logger.info(`Profile updated for user ${userId}`);
-        return { user, message: "Profile updated successfully" };
+        return {user, message: "Profile updated successfully"};
     }
 
     /**
@@ -178,7 +211,7 @@ class ProfileService {
         // Get user with password
         const user = await db.oneOrNone(
             "SELECT id, password_hash FROM users WHERE id = $1 AND deleted_at IS NULL",
-            [userId]
+            [userId],
         );
 
         if (!user) {
@@ -186,7 +219,10 @@ class ProfileService {
         }
 
         // Verify password
-        const validPassword = await PasswordService.comparePassword(password, user.password_hash);
+        const validPassword = await PasswordService.comparePassword(
+            password,
+            user.password_hash,
+        );
         if (!validPassword) {
             throw ApiError.unauthorized("Incorrect password");
         }
@@ -194,7 +230,7 @@ class ProfileService {
         // Check if username is available
         const existing = await db.oneOrNone(
             "SELECT id FROM users WHERE username = $1 AND id != $2",
-            [newUsername.toLowerCase(), userId]
+            [newUsername.toLowerCase(), userId],
         );
 
         if (existing) {
@@ -204,11 +240,14 @@ class ProfileService {
         // Update username
         await db.none(
             "UPDATE users SET username = $1, updated_at = NOW() WHERE id = $2",
-            [newUsername.toLowerCase(), userId]
+            [newUsername.toLowerCase(), userId],
         );
 
         logger.info(`Username updated for user ${userId}`);
-        return { message: "Username updated successfully", username: newUsername.toLowerCase() };
+        return {
+            message: "Username updated successfully",
+            username: newUsername.toLowerCase(),
+        };
     }
 
     // ============================
@@ -224,7 +263,7 @@ class ProfileService {
     static async requestEmailChange(userId, newEmail, password) {
         const user = await db.oneOrNone(
             "SELECT id, email, password_hash FROM users WHERE id = $1 AND deleted_at IS NULL",
-            [userId]
+            [userId],
         );
 
         if (!user) {
@@ -232,7 +271,10 @@ class ProfileService {
         }
 
         // Verify password
-        const validPassword = await PasswordService.comparePassword(password, user.password_hash);
+        const validPassword = await PasswordService.comparePassword(
+            password,
+            user.password_hash,
+        );
         if (!validPassword) {
             throw ApiError.unauthorized("Incorrect password");
         }
@@ -245,7 +287,7 @@ class ProfileService {
         // Check if new email is available
         const existing = await db.oneOrNone(
             "SELECT id FROM users WHERE email = $1",
-            [newEmail.toLowerCase()]
+            [newEmail.toLowerCase()],
         );
 
         if (existing) {
@@ -287,7 +329,7 @@ class ProfileService {
         // Double-check email is still available
         const existing = await db.oneOrNone(
             "SELECT id FROM users WHERE email = $1 AND id != $2",
-            [newEmail.toLowerCase(), userId]
+            [newEmail.toLowerCase(), userId],
         );
 
         if (existing) {
@@ -299,13 +341,13 @@ class ProfileService {
             `UPDATE users 
              SET email = $1, email_verified = false, updated_at = NOW() 
              WHERE id = $2`,
-            [newEmail.toLowerCase(), userId]
+            [newEmail.toLowerCase(), userId],
         );
 
         // Send confirmation to old email (security notification)
         const user = await db.oneOrNone(
             "SELECT first_name, email FROM users WHERE id = $1",
-            [userId]
+            [userId],
         );
 
         logger.info(`Email changed for user ${userId} to ${newEmail}`);
@@ -328,7 +370,7 @@ class ProfileService {
     static async requestPhoneChange(userId, newPhone, password) {
         const user = await db.oneOrNone(
             "SELECT id, phone, password_hash FROM users WHERE id = $1 AND deleted_at IS NULL",
-            [userId]
+            [userId],
         );
 
         if (!user) {
@@ -336,7 +378,10 @@ class ProfileService {
         }
 
         // Verify password
-        const validPassword = await PasswordService.comparePassword(password, user.password_hash);
+        const validPassword = await PasswordService.comparePassword(
+            password,
+            user.password_hash,
+        );
         if (!validPassword) {
             throw ApiError.unauthorized("Incorrect password");
         }
@@ -349,7 +394,7 @@ class ProfileService {
         // Check if new phone is available
         const existing = await db.oneOrNone(
             "SELECT id FROM users WHERE phone = $1",
-            [newPhone]
+            [newPhone],
         );
 
         if (existing) {
@@ -391,7 +436,7 @@ class ProfileService {
         // Double-check phone is still available
         const existing = await db.oneOrNone(
             "SELECT id FROM users WHERE phone = $1 AND id != $2",
-            [newPhone, userId]
+            [newPhone, userId],
         );
 
         if (existing) {
@@ -403,7 +448,7 @@ class ProfileService {
             `UPDATE users 
              SET phone = $1, phone_verified = false, updated_at = NOW() 
              WHERE id = $2`,
-            [newPhone, userId]
+            [newPhone, userId],
         );
 
         logger.info(`Phone changed for user ${userId} to ${newPhone}`);
@@ -423,7 +468,10 @@ class ProfileService {
      * @param {Object} addressData - Address details
      */
     static async getAddress(userId, addressType) {
-        const addressField = addressType === "PRESENT" ? "present_address_id" : "permanent_address_id";
+        const addressField =
+            addressType === "PRESENT"
+                ? "present_address_id"
+                : "permanent_address_id";
 
         const user = await db.oneOrNone(
             `SELECT 
@@ -437,7 +485,7 @@ class ProfileService {
             LEFT JOIN thanas pth ON a.thana_id = pth.id
             LEFT JOIN post_offices po ON a.post_office_id = po.id
             WHERE u.id = $1 AND u.deleted_at IS NULL`,
-            [userId]
+            [userId],
         );
 
         if (!user) {
@@ -463,27 +511,42 @@ class ProfileService {
     }
 
     static async updateAddress(userId, addressData) {
-        const { address_type, division_id, district_id, thana_id, post_office_id, detailed_address } = addressData;
-        const addressField = address_type === "PRESENT" ? "present_address_id" : "permanent_address_id";
+        const {
+            address_type,
+            division_id,
+            district_id,
+            thana_id,
+            post_office_id,
+            detailed_address,
+        } = addressData;
+        const addressField =
+            address_type === "PRESENT"
+                ? "present_address_id"
+                : "permanent_address_id";
 
         // Validate location IDs exist
-        const locationValid = await db.oneOrNone(`
+        const locationValid = await db.oneOrNone(
+            `
             SELECT t.id 
             FROM thanas t
             JOIN districts d ON t.district_id = d.id
             JOIN divisions div ON d.division_id = div.id
             WHERE t.id = $1 AND d.id = $2 AND div.id = $3
-        `, [thana_id, district_id, division_id]);
+        `,
+            [thana_id, district_id, division_id],
+        );
 
         if (!locationValid) {
-            throw ApiError.badRequest("Invalid location combination (division/district/thana mismatch)");
+            throw ApiError.badRequest(
+                "Invalid location combination (division/district/thana mismatch)",
+            );
         }
 
         return await db.tx(async (t) => {
             // Get user's current address ID
             const user = await t.oneOrNone(
                 `SELECT ${addressField} as address_id FROM users WHERE id = $1 AND deleted_at IS NULL`,
-                [userId]
+                [userId],
             );
 
             if (!user) {
@@ -494,27 +557,47 @@ class ProfileService {
 
             if (user.address_id) {
                 // Update existing address
-                await t.none(`
+                await t.none(
+                    `
                     UPDATE addresses 
                     SET division_id = $1, district_id = $2, thana_id = $3, 
                         post_office_id = $4, detailed_address = $5, updated_at = NOW()
                     WHERE id = $6
-                `, [division_id, district_id, thana_id, post_office_id || null, detailed_address, user.address_id]);
+                `,
+                    [
+                        division_id,
+                        district_id,
+                        thana_id,
+                        post_office_id || null,
+                        detailed_address,
+                        user.address_id,
+                    ],
+                );
                 addressId = user.address_id;
             } else {
                 // Create new address
-                const newAddress = await t.one(`
+                const newAddress = await t.one(
+                    `
                     INSERT INTO addresses (entity_type, entity_id, division_id, district_id, thana_id, post_office_id, detailed_address)
                     VALUES ('USER', $1, $2, $3, $4, $5, $6)
                     RETURNING id
-                `, [userId, division_id, district_id, thana_id, post_office_id || null, detailed_address]);
+                `,
+                    [
+                        userId,
+                        division_id,
+                        district_id,
+                        thana_id,
+                        post_office_id || null,
+                        detailed_address,
+                    ],
+                );
 
                 addressId = newAddress.id;
 
                 // Link address to user
                 await t.none(
                     `UPDATE users SET ${addressField} = $1, updated_at = NOW() WHERE id = $2`,
-                    [addressId, userId]
+                    [addressId, userId],
                 );
             }
 
@@ -537,16 +620,19 @@ class ProfileService {
     static async getPreferences(userId) {
         let preferences = await db.oneOrNone(
             "SELECT * FROM user_preferences WHERE user_id = $1",
-            [userId]
+            [userId],
         );
 
         if (!preferences) {
             // Create default preferences
-            preferences = await db.one(`
+            preferences = await db.one(
+                `
                 INSERT INTO user_preferences (user_id)
                 VALUES ($1)
                 RETURNING *
-            `, [userId]);
+            `,
+                [userId],
+            );
         }
 
         // Remove internal fields
@@ -565,10 +651,17 @@ class ProfileService {
      */
     static async updatePreferences(userId, data) {
         const allowedFields = [
-            "language", "currency", "notification_email", "notification_sms",
-            "notification_push", "notification_due_reminder", "notification_payment_confirm",
-            "notification_score_update", "notification_loan_updates", "notification_promotional",
-            "dark_mode"
+            "language",
+            "currency",
+            "notification_email",
+            "notification_sms",
+            "notification_push",
+            "notification_due_reminder",
+            "notification_payment_confirm",
+            "notification_score_update",
+            "notification_loan_updates",
+            "notification_promotional",
+            "dark_mode",
         ];
 
         const updates = {};
@@ -599,23 +692,29 @@ class ProfileService {
             .join(", ");
 
         // First ensure preferences exist
-        await db.none(`
+        await db.none(
+            `
             INSERT INTO user_preferences (user_id)
             VALUES ($1)
             ON CONFLICT (user_id) DO NOTHING
-        `, [userId]);
+        `,
+            [userId],
+        );
 
         // Then update
-        await db.none(`
+        await db.none(
+            `
             UPDATE user_preferences 
             SET ${setClause}, updated_at = NOW()
             WHERE user_id = $${paramIndex}
-        `, values);
+        `,
+            values,
+        );
 
         const preferences = await this.getPreferences(userId);
-        
+
         logger.info(`Preferences updated for user ${userId}`);
-        return { message: "Preferences updated successfully", preferences };
+        return {message: "Preferences updated successfully", preferences};
     }
 
     // ============================
@@ -633,7 +732,7 @@ class ProfileService {
              SET profile_photo = $1, updated_at = NOW() 
              WHERE id = $2 AND deleted_at IS NULL
              RETURNING id, profile_photo`,
-            [photoPath, userId]
+            [photoPath, userId],
         );
 
         if (!user) {
@@ -641,7 +740,10 @@ class ProfileService {
         }
 
         logger.info(`Profile photo updated for user ${userId}`);
-        return { message: "Profile photo updated successfully", profile_photo: photoPath };
+        return {
+            message: "Profile photo updated successfully",
+            profile_photo: photoPath,
+        };
     }
 
     /**
@@ -655,7 +757,7 @@ class ProfileService {
              SET cover_photo = $1, updated_at = NOW() 
              WHERE id = $2 AND deleted_at IS NULL
              RETURNING id, cover_photo`,
-            [photoPath, userId]
+            [photoPath, userId],
         );
 
         if (!user) {
@@ -663,7 +765,10 @@ class ProfileService {
         }
 
         logger.info(`Cover photo updated for user ${userId}`);
-        return { message: "Cover photo updated successfully", cover_photo: photoPath };
+        return {
+            message: "Cover photo updated successfully",
+            cover_photo: photoPath,
+        };
     }
 
     /**
@@ -673,11 +778,11 @@ class ProfileService {
     static async removeProfilePhoto(userId) {
         await db.none(
             "UPDATE users SET profile_photo = NULL, updated_at = NOW() WHERE id = $1",
-            [userId]
+            [userId],
         );
 
         logger.info(`Profile photo removed for user ${userId}`);
-        return { message: "Profile photo removed successfully" };
+        return {message: "Profile photo removed successfully"};
     }
 
     // ============================
@@ -693,7 +798,7 @@ class ProfileService {
     static async deactivateAccount(userId, password, reason) {
         const user = await db.oneOrNone(
             "SELECT id, password_hash, email FROM users WHERE id = $1 AND deleted_at IS NULL",
-            [userId]
+            [userId],
         );
 
         if (!user) {
@@ -701,32 +806,44 @@ class ProfileService {
         }
 
         // Verify password
-        const validPassword = await PasswordService.comparePassword(password, user.password_hash);
+        const validPassword = await PasswordService.comparePassword(
+            password,
+            user.password_hash,
+        );
         if (!validPassword) {
             throw ApiError.unauthorized("Incorrect password");
         }
 
         // Deactivate account
-        await db.none(`
+        await db.none(
+            `
             UPDATE users 
             SET status = 'DEACTIVATED', updated_at = NOW() 
             WHERE id = $1
-        `, [userId]);
+        `,
+            [userId],
+        );
 
         // Terminate all sessions
         await db.none(
             "UPDATE user_sessions SET is_active = FALSE WHERE user_id = $1",
-            [userId]
+            [userId],
         );
 
         // Log the deactivation
-        await db.none(`
+        await db.none(
+            `
             INSERT INTO audit_trails (actor_type, actor_id, entity_type, entity_id, action, description)
             VALUES ('USER', $1, 'USER', $1, 'DEACTIVATE', $2)
-        `, [userId, reason || "User requested deactivation"]);
+        `,
+            [userId, reason || "User requested deactivation"],
+        );
 
         logger.info(`Account deactivated for user ${userId}`);
-        return { message: "Account deactivated successfully. You can reactivate by logging in again." };
+        return {
+            message:
+                "Account deactivated successfully. You can reactivate by logging in again.",
+        };
     }
 
     /**
@@ -736,7 +853,7 @@ class ProfileService {
     static async reactivateAccount(userId) {
         const user = await db.oneOrNone(
             "SELECT id, status FROM users WHERE id = $1 AND deleted_at IS NULL",
-            [userId]
+            [userId],
         );
 
         if (!user) {
@@ -747,14 +864,17 @@ class ProfileService {
             throw ApiError.badRequest("Account is not deactivated");
         }
 
-        await db.none(`
+        await db.none(
+            `
             UPDATE users 
             SET status = 'ACTIVE', updated_at = NOW() 
             WHERE id = $1
-        `, [userId]);
+        `,
+            [userId],
+        );
 
         logger.info(`Account reactivated for user ${userId}`);
-        return { message: "Account reactivated successfully" };
+        return {message: "Account reactivated successfully"};
     }
 
     // ============================
@@ -770,7 +890,7 @@ class ProfileService {
     static async requestAccountDeletion(userId, password, reason) {
         const user = await db.oneOrNone(
             "SELECT id, password_hash, email FROM users WHERE id = $1 AND deleted_at IS NULL",
-            [userId]
+            [userId],
         );
 
         if (!user) {
@@ -778,7 +898,10 @@ class ProfileService {
         }
 
         // Verify password
-        const validPassword = await PasswordService.comparePassword(password, user.password_hash);
+        const validPassword = await PasswordService.comparePassword(
+            password,
+            user.password_hash,
+        );
         if (!validPassword) {
             throw ApiError.unauthorized("Incorrect password");
         }
@@ -786,23 +909,23 @@ class ProfileService {
         // Check for active dues or loans
         const activeDues = await db.oneOrNone(
             "SELECT COUNT(*) as count FROM dues WHERE user_id = $1 AND status IN ('PENDING', 'PARTIAL', 'OVERDUE')",
-            [userId]
+            [userId],
         );
 
         if (activeDues && parseInt(activeDues.count) > 0) {
             throw ApiError.badRequest(
-                `Cannot delete account with ${activeDues.count} active due(s). Please clear all dues first.`
+                `Cannot delete account with ${activeDues.count} active due(s). Please clear all dues first.`,
             );
         }
 
         const activeLoans = await db.oneOrNone(
             "SELECT COUNT(*) as count FROM loans WHERE user_id = $1 AND status IN ('ACTIVE', 'OVERDUE')",
-            [userId]
+            [userId],
         );
 
         if (activeLoans && parseInt(activeLoans.count) > 0) {
             throw ApiError.badRequest(
-                `Cannot delete account with ${activeLoans.count} active loan(s). Please repay all loans first.`
+                `Cannot delete account with ${activeLoans.count} active loan(s). Please repay all loans first.`,
             );
         }
 
@@ -817,8 +940,10 @@ class ProfileService {
 
         logger.info(`Account deletion requested for user ${userId}`);
         return {
-            message: "Verification code sent to your email. Account will be scheduled for deletion after verification.",
-            warning: "This action is irreversible. Your data will be permanently deleted after 30 days.",
+            message:
+                "Verification code sent to your email. Account will be scheduled for deletion after verification.",
+            warning:
+                "This action is irreversible. Your data will be permanently deleted after 30 days.",
             expires_in: otpResult.expires_in,
         };
     }
@@ -841,27 +966,38 @@ class ProfileService {
         const deletionDate = new Date();
         deletionDate.setDate(deletionDate.getDate() + 30);
 
-        await db.none(`
+        await db.none(
+            `
             UPDATE users 
             SET status = 'PENDING_DELETION', 
                 deleted_at = $1,
                 updated_at = NOW() 
             WHERE id = $2
-        `, [deletionDate, userId]);
+        `,
+            [deletionDate, userId],
+        );
 
         // Terminate all sessions
         await db.none(
             "UPDATE user_sessions SET is_active = FALSE WHERE user_id = $1",
-            [userId]
+            [userId],
         );
 
         // Log deletion request
-        await db.none(`
+        await db.none(
+            `
             INSERT INTO audit_trails (actor_type, actor_id, entity_type, entity_id, action, description)
             VALUES ('USER', $1, 'USER', $1, 'DELETE_REQUEST', $2)
-        `, [userId, `Account scheduled for deletion on ${deletionDate.toISOString()}`]);
+        `,
+            [
+                userId,
+                `Account scheduled for deletion on ${deletionDate.toISOString()}`,
+            ],
+        );
 
-        logger.info(`Account deletion confirmed for user ${userId}, scheduled for ${deletionDate}`);
+        logger.info(
+            `Account deletion confirmed for user ${userId}, scheduled for ${deletionDate}`,
+        );
         return {
             message: "Account scheduled for deletion",
             deletion_date: deletionDate,
@@ -878,16 +1014,20 @@ class ProfileService {
      * @param {string} userId - User UUID
      * @param {Object} options - Pagination options
      */
-    static async getLoginHistory(userId, { page = 1, limit = 20, success_only = false }) {
+    static async getLoginHistory(
+        userId,
+        {page = 1, limit = 20, success_only = false},
+    ) {
         const offset = (page - 1) * limit;
-        
+
         let whereClause = "entity_type = 'USER' AND entity_id = $1";
         if (success_only) {
             whereClause += " AND success = true";
         }
 
         const [history, total] = await Promise.all([
-            db.manyOrNone(`
+            db.manyOrNone(
+                `
                 SELECT 
                     id, identifier, ip_address, user_agent, 
                     device_fingerprint, success, failure_reason,
@@ -896,16 +1036,21 @@ class ProfileService {
                 WHERE ${whereClause}
                 ORDER BY created_at DESC
                 LIMIT $2 OFFSET $3
-            `, [userId, limit, offset]),
-            db.one(`
+            `,
+                [userId, limit, offset],
+            ),
+            db.one(
+                `
                 SELECT COUNT(*) as count 
                 FROM login_attempts 
                 WHERE ${whereClause}
-            `, [userId])
+            `,
+                [userId],
+            ),
         ]);
 
         return {
-            history: history.map(h => ({
+            history: history.map((h) => ({
                 ...h,
                 // Parse user agent for device info
                 device_info: this.parseUserAgent(h.user_agent),
@@ -924,7 +1069,7 @@ class ProfileService {
      */
     static parseUserAgent(userAgent) {
         if (!userAgent) return null;
-        
+
         const ua = userAgent.toLowerCase();
         let device = "Unknown";
         let os = "Unknown";
@@ -945,10 +1090,11 @@ class ProfileService {
         // Browser
         if (ua.includes("chrome") && !ua.includes("edge")) browser = "Chrome";
         else if (ua.includes("firefox")) browser = "Firefox";
-        else if (ua.includes("safari") && !ua.includes("chrome")) browser = "Safari";
+        else if (ua.includes("safari") && !ua.includes("chrome"))
+            browser = "Safari";
         else if (ua.includes("edge")) browser = "Edge";
 
-        return { device, os, browser };
+        return {device, os, browser};
     }
 
     // ============================
@@ -960,15 +1106,18 @@ class ProfileService {
      * @param {string} userId - User UUID
      */
     static async getDevices(userId) {
-        const devices = await db.manyOrNone(`
+        const devices = await db.manyOrNone(
+            `
             SELECT id, device_name, device_type, device_os, browser,
                    ip_address, is_trusted, is_active, last_active_at, created_at
             FROM user_devices
             WHERE user_id = $1
             ORDER BY last_active_at DESC NULLS LAST
-        `, [userId]);
+        `,
+            [userId],
+        );
 
-        return { devices };
+        return {devices};
     }
 
     /**
@@ -979,7 +1128,7 @@ class ProfileService {
     static async trustDevice(userId, deviceId) {
         const device = await db.oneOrNone(
             "UPDATE user_devices SET is_trusted = true, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING id, device_name",
-            [deviceId, userId]
+            [deviceId, userId],
         );
 
         if (!device) {
@@ -987,7 +1136,7 @@ class ProfileService {
         }
 
         logger.info(`Device ${deviceId} trusted for user ${userId}`);
-        return { message: `Device "${device.device_name}" is now trusted` };
+        return {message: `Device "${device.device_name}" is now trusted`};
     }
 
     /**
@@ -998,7 +1147,7 @@ class ProfileService {
     static async removeDevice(userId, deviceId) {
         const device = await db.oneOrNone(
             "DELETE FROM user_devices WHERE id = $1 AND user_id = $2 RETURNING id, device_name",
-            [deviceId, userId]
+            [deviceId, userId],
         );
 
         if (!device) {
@@ -1006,7 +1155,7 @@ class ProfileService {
         }
 
         logger.info(`Device ${deviceId} removed for user ${userId}`);
-        return { message: `Device "${device.device_name}" removed successfully` };
+        return {message: `Device "${device.device_name}" removed successfully`};
     }
 
     // ============================
@@ -1018,16 +1167,19 @@ class ProfileService {
      * @param {string} userId - User UUID
      */
     static async getSessions(userId) {
-        const sessions = await db.manyOrNone(`
+        const sessions = await db.manyOrNone(
+            `
             SELECT id, device_info, ip_address, user_agent, 
                    is_active, remember_me, expires_at, created_at, last_activity
             FROM user_sessions
             WHERE user_id = $1 AND is_active = true AND expires_at > NOW()
             ORDER BY last_activity DESC
-        `, [userId]);
+        `,
+            [userId],
+        );
 
         return {
-            sessions: sessions.map(s => ({
+            sessions: sessions.map((s) => ({
                 ...s,
                 device_info: this.parseUserAgent(s.user_agent),
             })),
@@ -1042,7 +1194,7 @@ class ProfileService {
     static async revokeSession(userId, sessionId) {
         const session = await db.oneOrNone(
             "UPDATE user_sessions SET is_active = false WHERE id = $1 AND user_id = $2 RETURNING id",
-            [sessionId, userId]
+            [sessionId, userId],
         );
 
         if (!session) {
@@ -1050,7 +1202,7 @@ class ProfileService {
         }
 
         logger.info(`Session ${sessionId} revoked for user ${userId}`);
-        return { message: "Session revoked successfully" };
+        return {message: "Session revoked successfully"};
     }
 
     /**
@@ -1059,18 +1211,26 @@ class ProfileService {
      * @param {string} currentSessionId - Current session to keep
      * @param {string} password - Current password for verification
      */
-    static async revokeAllSessions(userId, currentSessionId, password, keepCurrent = true) {
+    static async revokeAllSessions(
+        userId,
+        currentSessionId,
+        password,
+        keepCurrent = true,
+    ) {
         // Verify password
         const user = await db.oneOrNone(
             "SELECT password_hash FROM users WHERE id = $1",
-            [userId]
+            [userId],
         );
 
         if (!user) {
             throw ApiError.notFound("User not found");
         }
 
-        const validPassword = await PasswordService.comparePassword(password, user.password_hash);
+        const validPassword = await PasswordService.comparePassword(
+            password,
+            user.password_hash,
+        );
         if (!validPassword) {
             throw ApiError.unauthorized("Incorrect password");
         }
@@ -1079,16 +1239,18 @@ class ProfileService {
         if (keepCurrent && currentSessionId) {
             result = await db.result(
                 "UPDATE user_sessions SET is_active = false WHERE user_id = $1 AND id != $2 AND is_active = true",
-                [userId, currentSessionId]
+                [userId, currentSessionId],
             );
         } else {
             result = await db.result(
                 "UPDATE user_sessions SET is_active = false WHERE user_id = $1 AND is_active = true",
-                [userId]
+                [userId],
             );
         }
 
-        logger.info(`All sessions revoked for user ${userId} (${result.rowCount} sessions)`);
+        logger.info(
+            `All sessions revoked for user ${userId} (${result.rowCount} sessions)`,
+        );
         return {
             message: `${result.rowCount} session(s) revoked successfully`,
             sessions_revoked: result.rowCount,
