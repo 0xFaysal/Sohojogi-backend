@@ -40,8 +40,8 @@ exports.getUserScore = asyncHandler(async (req, res) => {
         .json(
             new ApiResponse(
                 200,
-                scoreData,
                 "Credit score retrieved successfully",
+                scoreData,
             ),
         );
 });
@@ -61,11 +61,11 @@ exports.getScoreBreakdown = asyncHandler(async (req, res) => {
     return res.status(200).json(
         new ApiResponse(
             200,
+            "Score breakdown retrieved successfully",
             {
                 score: scoreData,
                 factors,
             },
-            "Score breakdown retrieved successfully",
         ),
     );
 });
@@ -92,6 +92,7 @@ exports.getScoreHistory = asyncHandler(async (req, res) => {
     return res.status(200).json(
         new ApiResponse(
             200,
+            "Score history retrieved successfully",
             {
                 data: history,
                 pagination: {
@@ -100,7 +101,6 @@ exports.getScoreHistory = asyncHandler(async (req, res) => {
                     total: history.length,
                 },
             },
-            "Score history retrieved successfully",
         ),
     );
 });
@@ -121,12 +121,12 @@ exports.getTierBenefits = asyncHandler(async (req, res) => {
     return res.status(200).json(
         new ApiResponse(
             200,
+            "Tier benefits retrieved successfully",
             {
                 tier: scoreData.tier,
                 score: scoreData.score,
                 benefits,
             },
-            "Tier benefits retrieved successfully",
         ),
     );
 });
@@ -151,12 +151,12 @@ exports.getScoreFactors = asyncHandler(async (req, res) => {
     return res.status(200).json(
         new ApiResponse(
             200,
+            "Score factors retrieved successfully",
             {
                 factors,
                 totalContribution,
                 lastUpdated: factors[0]?.updated_at,
             },
-            "Score factors retrieved successfully",
         ),
     );
 });
@@ -189,12 +189,12 @@ exports.disputeScore = asyncHandler(async (req, res) => {
     return res.status(201).json(
         new ApiResponse(
             201,
+            "Dispute submitted successfully. Admin will review within 48 hours.",
             {
                 disputeId: result.rows[0].id,
                 status: "PENDING",
                 createdAt: result.rows[0].created_at,
             },
-            "Dispute submitted successfully. Admin will review within 48 hours.",
         ),
     );
 });
@@ -226,6 +226,7 @@ exports.listUsersByScore = asyncHandler(async (req, res) => {
     return res.status(200).json(
         new ApiResponse(
             200,
+            "Users listed successfully",
             {
                 data: users,
                 pagination: {
@@ -239,7 +240,6 @@ exports.listUsersByScore = asyncHandler(async (req, res) => {
                     sort: value.sort,
                 },
             },
-            "Users listed successfully",
         ),
     );
 });
@@ -272,7 +272,7 @@ exports.recalculateScore = asyncHandler(async (req, res) => {
 
     return res
         .status(200)
-        .json(new ApiResponse(200, result, "Score recalculated successfully"));
+        .json(new ApiResponse(200, "Score recalculated successfully", result));
 });
 
 /**
@@ -305,7 +305,7 @@ exports.adjustScore = asyncHandler(async (req, res) => {
 
     return res
         .status(200)
-        .json(new ApiResponse(200, result, "Score adjusted successfully"));
+        .json(new ApiResponse(200, "Score adjusted successfully", result));
 });
 
 /**
@@ -326,6 +326,7 @@ exports.getAuditLog = asyncHandler(async (req, res) => {
     return res.status(200).json(
         new ApiResponse(
             200,
+            "Audit log retrieved successfully",
             {
                 data: logs,
                 pagination: {
@@ -333,7 +334,6 @@ exports.getAuditLog = asyncHandler(async (req, res) => {
                     limit,
                 },
             },
-            "Audit log retrieved successfully",
         ),
     );
 });
@@ -390,6 +390,7 @@ exports.listDisputes = asyncHandler(async (req, res) => {
     return res.status(200).json(
         new ApiResponse(
             200,
+            "Disputes retrieved successfully",
             {
                 data: result.rows,
                 pagination: {
@@ -397,7 +398,6 @@ exports.listDisputes = asyncHandler(async (req, res) => {
                     limit,
                 },
             },
-            "Disputes retrieved successfully",
         ),
     );
 });
@@ -467,12 +467,12 @@ exports.resolveDispute = asyncHandler(async (req, res) => {
         return res.status(200).json(
             new ApiResponse(
                 200,
+                "Dispute resolved successfully",
                 {
                     disputeId,
                     resolution,
                     adjustmentApplied: resolution === "APPROVED",
                 },
-                "Dispute resolved successfully",
             ),
         );
     } catch (error) {
@@ -508,8 +508,8 @@ exports.getFactorConfig = asyncHandler(async (req, res) => {
         .json(
             new ApiResponse(
                 200,
-                result.rows,
                 "Factor configuration retrieved successfully",
+                result.rows,
             ),
         );
 });
@@ -553,8 +553,8 @@ exports.updateFactorConfig = asyncHandler(async (req, res) => {
         .json(
             new ApiResponse(
                 200,
-                result.rows[0],
                 "Factor configuration updated successfully",
+                result.rows[0],
             ),
         );
 });
@@ -576,11 +576,11 @@ exports.getScoreRangeConfig = asyncHandler(async (req, res) => {
     return res.status(200).json(
         new ApiResponse(
             200,
+            "Score range configuration retrieved successfully",
             {
                 currentRange,
                 allSettings: config,
             },
-            "Score range configuration retrieved successfully",
         ),
     );
 });
@@ -623,8 +623,8 @@ exports.updateScoreRangeConfig = asyncHandler(async (req, res) => {
         .json(
             new ApiResponse(
                 200,
-                result,
                 `Configuration '${configKey}' updated successfully${result.requiresRecalculation ? ". Note: This change may require score recalculation." : ""}`,
+                result,
             ),
         );
 });
@@ -650,6 +650,7 @@ exports.getScoreRangeConfigHistory = asyncHandler(async (req, res) => {
     return res.status(200).json(
         new ApiResponse(
             200,
+            "Configuration history retrieved successfully",
             {
                 data: history,
                 pagination: {
@@ -657,7 +658,6 @@ exports.getScoreRangeConfigHistory = asyncHandler(async (req, res) => {
                     limit,
                 },
             },
-            "Configuration history retrieved successfully",
         ),
     );
 });
