@@ -15,7 +15,10 @@ const {
     strictLimiter,
     otpLimiter,
 } = require("../../../middlewares/rateLimiter");
-const {profileUpload} = require("../../../services/upload.service");
+const {
+    profileUpload,
+    coverPhotoUpload,
+} = require("../../../services/upload.service");
 
 // All profile routes require authentication
 router.use(authenticate);
@@ -156,7 +159,7 @@ router.post("/photo", profileUpload, profileController.updateProfilePhoto);
  * @access  Private
  * @body    FormData with 'cover_photo' field
  */
-router.post("/cover", profileUpload, profileController.updateCoverPhoto);
+router.post("/cover", coverPhotoUpload, profileController.updateCoverPhoto);
 
 /**
  * @route   DELETE /api/v1/user/profile/photo
