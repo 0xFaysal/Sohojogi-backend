@@ -21,6 +21,9 @@ const {
     reportsRoutes,
     banksRoutes,
     auditRoutes,
+    revenueRoutes,
+    communicationRoutes,
+    appRoutes,
 } = require("../../admin");
 
 // ============================
@@ -278,5 +281,35 @@ router.use("/reports", reportsRoutes);
  * @desc    Audit logs, security alerts, blacklist, sessions, backup, DB health
  */
 router.use("/audit", auditRoutes);
+
+// ============================
+// REVENUE & BILLING SUB-ROUTES
+// ============================
+
+/**
+ * @route   /api/v1/admin/revenue/*
+ * @desc    Revenue management (subscriptions, commissions, invoices, refunds, forecast)
+ */
+router.use("/revenue", revenueRoutes);
+
+// ============================
+// COMMUNICATION SUB-ROUTES
+// ============================
+
+/**
+ * @route   /api/v1/admin/communication/*
+ * @desc    Communication management (broadcast, targeted, email, sms, announcements, message history)
+ */
+router.use("/communication", communicationRoutes);
+
+// ============================
+// CONTENT & APP MANAGEMENT SUB-ROUTES
+// ============================
+
+/**
+ * @route   /api/v1/admin/app/*
+ * @desc    Content & App management (FAQ, help articles, legal docs, banners, shop types, locations, push config, feature flags, app versions)
+ */
+router.use("/app", appRoutes);
 
 module.exports = router;
