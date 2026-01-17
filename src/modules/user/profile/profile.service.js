@@ -422,6 +422,46 @@ class ProfileService {
      * @param {string} userId - User UUID
      * @param {Object} addressData - Address details
      */
+    static async getAddress(userId, addressType) {
+        const addressField = addressType === "PRESENT" ? "present_address_id" : "permanent_address_id";
+
+        const user = await db.oneOrNone(
+            `SELECT 
+                u.${addressField} as address_id,
+                a.id, a.division_id, a.district_id, a.thana_id, a.post_office_id, a.detailed_address,
+                pdiv.division_name, pdist.district_name, pth.thana_name, po.post_office_name
+            FROM users u
+            LEFT JOIN addresses a ON u.${addressField} = a.id
+            LEFT JOIN divisions pdiv ON a.division_id = pdiv.id
+            LEFT JOIN districts pdist ON a.district_id = pdist.id
+            LEFT JOIN thanas pth ON a.thana_id = pth.id
+            LEFT JOIN post_offices po ON a.post_office_id = po.id
+            WHERE u.id = $1 AND u.deleted_at IS NULL`,
+            [userId]
+        );
+
+        if (!user) {
+            throw ApiError.notFound("User not found");
+        }
+
+        if (!user.address_id) {
+            return null; // User hasn't set this address type yet
+        }
+
+        return {
+            id: user.address_id,
+            division_id: user.division_id,
+            district_id: user.district_id,
+            thana_id: user.thana_id,
+            post_office_id: user.post_office_id,
+            detailed_address: user.detailed_address,
+            division_name: user.division_name,
+            district_name: user.district_name,
+            thana_name: user.thana_name,
+            post_office_name: user.post_office_name,
+        };
+    }
+
     static async updateAddress(userId, addressData) {
         const { address_type, division_id, district_id, thana_id, post_office_id, detailed_address } = addressData;
         const addressField = address_type === "PRESENT" ? "present_address_id" : "permanent_address_id";

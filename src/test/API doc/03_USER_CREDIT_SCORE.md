@@ -1,6 +1,6 @@
 # USER - CREDIT SCORE MODULE ENDPOINTS
 
-**Base URL:** `http://localhost:3000/api/v1/user/credit-score`
+**Base URL:** `http://localhost:5001/api/v1/user/credit`
 
 **Module:** User Credit Score  
 **Description:** Credit score calculation, history, breakdown, and tier benefits
@@ -10,6 +10,7 @@
 ## 1. Get User Credit Score
 
 **Endpoint:** `GET /score`  
+**Full URL:** `http://localhost:5001/api/v1/user/credit/score`  
 **Authentication:** Required (Bearer Token)  
 **Rate Limit:** General Limiter (100 req/hour)
 
@@ -43,6 +44,7 @@ Authorization: Bearer {access_token}
 ## 2. Get Score Breakdown
 
 **Endpoint:** `GET /score/breakdown`  
+**Full URL:** `http://localhost:5001/api/v1/user/credit/score/breakdown`  
 **Authentication:** Required (Bearer Token)  
 **Rate Limit:** General Limiter (100 req/hour)
 
@@ -103,6 +105,7 @@ Authorization: Bearer {access_token}
 ## 3. Get Score History
 
 **Endpoint:** `GET /history`  
+**Full URL:** `http://localhost:5001/api/v1/user/credit/history`  
 **Authentication:** Required (Bearer Token)  
 **Rate Limit:** General Limiter (100 req/hour)
 
@@ -159,6 +162,7 @@ Authorization: Bearer {access_token}
 ## 4. Get Score Factors
 
 **Endpoint:** `GET /factors`  
+**Full URL:** `http://localhost:5001/api/v1/user/credit/factors`  
 **Authentication:** Required (Bearer Token)  
 **Rate Limit:** General Limiter (100 req/hour)
 
@@ -207,6 +211,7 @@ Authorization: Bearer {access_token}
 ## 5. Get Tier Benefits
 
 **Endpoint:** `GET /tier-benefits`  
+**Full URL:** `http://localhost:5001/api/v1/user/credit/tier-benefits`  
 **Authentication:** Required (Bearer Token)  
 **Rate Limit:** General Limiter (100 req/hour)
 
@@ -267,47 +272,58 @@ Authorization: Bearer {access_token}
 
 ---
 
-## 6. Get Credit Limit Recommendation
+## 6. Dispute Credit Score
 
-**Endpoint:** `GET /recommended-limit`  
+**Endpoint:** `POST /dispute`  
+**Full URL:** `http://localhost:5001/api/v1/user/credit/dispute`  
 **Authentication:** Required (Bearer Token)  
-**Rate Limit:** General Limiter (100 req/hour)
+**Rate Limit:** Strict Limiter (5 req/hour)
 
 ### Headers
 
 ```
 Authorization: Bearer {access_token}
+Content-Type: application/json
 ```
 
-### Response (200 OK)
+### Request Body
+
+```json
+{
+    "reason": "Incorrect payment history recorded",
+    "description": "I made payment on time but it shows as late",
+    "evidence_urls": ["https://example.com/proof1.pdf"]
+}
+```
+
+### Response (201 Created)
 
 ```json
 {
     "success": true,
-    "message": "Recommended credit limit retrieved",
+    "message": "Dispute submitted successfully",
     "data": {
-        "recommended_limit": 75000,
-        "current_limit": 50000,
-        "available_increase": 25000,
-        "recommendation_date": "2024-01-16T12:00:00Z",
-        "valid_until": "2024-04-16T12:00:00Z",
-        "reason": "Consistent payment history and high credit score"
+        "dispute_id": "DISP-123456",
+        "status": "pending",
+        "created_at": "2024-01-16T12:00:00Z",
+        "expected_resolution": "2024-01-23T12:00:00Z"
     }
 }
 ```
 
 ---
 
-## 7. Get Score Comparison (Peer Comparison)
+## 7. Get Tier Benefits Configuration (Admin)
 
-**Endpoint:** `GET /peer-comparison`  
-**Authentication:** Required (Bearer Token)  
+**Endpoint:** `GET /admin/config/factors`  
+**Full URL:** `http://localhost:5001/api/v1/user/credit/admin/config/factors`  
+**Authentication:** Required (Admin Bearer Token)  
 **Rate Limit:** General Limiter (100 req/hour)
 
 ### Headers
 
 ```
-Authorization: Bearer {access_token}
+Authorization: Bearer {admin_access_token}
 ```
 
 ### Response (200 OK)
@@ -315,72 +331,22 @@ Authorization: Bearer {access_token}
 ```json
 {
     "success": true,
-    "message": "Peer comparison retrieved",
+    "message": "Factor configuration retrieved",
     "data": {
-        "your_score": 750,
-        "your_tier": "gold",
-        "average_score": 680,
-        "percentile": 78,
-        "comparison": {
-            "message": "Your credit score is in the top 22% of users",
-            "rank": "Excellent"
-        },
-        "similar_users": {
-            "count": 1250,
-            "average_score": 745,
-            "score_range": "700-799"
-        }
-    }
-}
-```
-
----
-
-## 8. Get Score Improvement Tips
-
-**Endpoint:** `GET /improvement-tips`  
-**Authentication:** Required (Bearer Token)  
-**Rate Limit:** General Limiter (100 req/hour)
-
-### Headers
-
-```
-Authorization: Bearer {access_token}
-```
-
-### Response (200 OK)
-
-```json
-{
-    "success": true,
-    "message": "Improvement tips retrieved",
-    "data": {
-        "current_issues": [
+        "factors": [
             {
-                "issue": "Occasional late payments",
-                "impact": -25,
-                "tip": "Set payment reminders to make on-time payments",
-                "priority": "high"
-            }
-        ],
-        "recommendations": [
-            {
-                "title": "Increase Transaction Frequency",
-                "description": "Make more regular transactions at shops",
-                "potential_gain": 20,
-                "difficulty": "easy"
+                "factor_id": "payment_history",
+                "name": "Payment History",
+                "weight": 35,
+                "description": "On-time payment performance",
+                "status": "active"
             },
             {
-                "title": "Maintain Consistent Payment History",
-                "description": "Continue making on-time payments",
-                "potential_gain": 15,
-                "difficulty": "easy"
-            },
-            {
-                "title": "Diversify Credit Usage",
-                "description": "Use credit at different shops",
-                "potential_gain": 10,
-                "difficulty": "medium"
+                "factor_id": "transaction_frequency",
+                "name": "Transaction Frequency",
+                "weight": 25,
+                "description": "Number of transactions",
+                "status": "active"
             }
         ]
     }
@@ -389,84 +355,17 @@ Authorization: Bearer {access_token}
 
 ---
 
-## 9. Get Default/Delinquency Status
-
-**Endpoint:** `GET /delinquency-status`  
-**Authentication:** Required (Bearer Token)  
-**Rate Limit:** General Limiter (100 req/hour)
-
-### Headers
-
-```
-Authorization: Bearer {access_token}
-```
-
-### Response (200 OK)
-
-```json
-{
-    "success": true,
-    "message": "Delinquency status retrieved",
-    "data": {
-        "status": "clean",
-        "delinquent_dues": 0,
-        "total_outstanding": 0,
-        "overdue_days": 0,
-        "last_delinquency": null,
-        "days_since_resolution": null,
-        "flags": []
-    }
-}
-```
-
----
-
-## 10. Get Score Transparency Report
-
-**Endpoint:** `GET /transparency-report`  
-**Authentication:** Required (Bearer Token)  
-**Rate Limit:** General Limiter (100 req/hour)
-
-### Headers
-
-```
-Authorization: Bearer {access_token}
-```
-
-### Response (200 OK)
-
-```json
-{
-    "success": true,
-    "message": "Transparency report retrieved",
-    "data": {
-        "report_date": "2024-01-16T12:00:00Z",
-        "score_summary": {
-            "current_score": 750,
-            "score_range": "700-849",
-            "tier": "gold"
-        },
-        "calculation_methodology": "Weighted sum of payment history (35%), transaction frequency (25%), due completion (20%), account age (10%), and credit inquiries (10%)",
-        "data_accuracy": {
-            "last_verified": "2024-01-16T12:00:00Z",
-            "data_sources": [
-                "shop_transactions",
-                "payment_records",
-                "account_data"
-            ],
-            "confidence_score": 98
-        },
-        "rights_and_complaints": {
-            "message": "You have the right to dispute any information in your credit score",
-            "contact": "support@sohojogi.com"
-        }
-    }
-}
-```
-
----
-
 ## Error Responses
+
+### 400 Bad Request
+
+```json
+{
+    "success": false,
+    "message": "Invalid dispute reason",
+    "code": "VALIDATION_ERROR"
+}
+```
 
 ### 401 Unauthorized
 
@@ -478,13 +377,23 @@ Authorization: Bearer {access_token}
 }
 ```
 
-### 404 Not Found
+### 403 Forbidden
 
 ```json
 {
     "success": false,
-    "message": "Credit score data not found",
-    "code": "NOT_FOUND"
+    "message": "Admin access required",
+    "code": "FORBIDDEN"
+}
+```
+
+### 429 Too Many Requests
+
+```json
+{
+    "success": false,
+    "message": "Rate limit exceeded. Try again later",
+    "code": "RATE_LIMIT_EXCEEDED"
 }
 ```
 
@@ -492,24 +401,85 @@ Authorization: Bearer {access_token}
 
 ## Postman Collection Setup
 
-**Environment Variables:**
+### 1. Create Environment Variables
+
+In Postman, create a new environment called `Sohojogi Local` with:
 
 ```
-BASE_URL: http://localhost:3000/api/v1
-USER_TOKEN: {access_token from login}
+BASE_URL: http://localhost:5001/api/v1
+USER_TOKEN: {your_access_token_from_login}
+ADMIN_TOKEN: {admin_access_token}
 ```
 
-**Tests Script:**
+### 2. Test Collection
+
+**Request 1: Get User Score**
+
+- Method: GET
+- URL: {{BASE_URL}}/user/credit/score
+- Headers: Authorization: Bearer {{USER_TOKEN}}
+
+**Request 2: Get Score Breakdown**
+
+- Method: GET
+- URL: {{BASE_URL}}/user/credit/score/breakdown
+- Headers: Authorization: Bearer {{USER_TOKEN}}
+
+**Request 3: Get Score History**
+
+- Method: GET
+- URL: {{BASE_URL}}/user/credit/history?page=1&limit=10
+- Headers: Authorization: Bearer {{USER_TOKEN}}
+
+**Request 4: Get Score Factors**
+
+- Method: GET
+- URL: {{BASE_URL}}/user/credit/factors
+- Headers: Authorization: Bearer {{USER_TOKEN}}
+
+**Request 5: Get Tier Benefits**
+
+- Method: GET
+- URL: {{BASE_URL}}/user/credit/tier-benefits
+- Headers: Authorization: Bearer {{USER_TOKEN}}
+
+**Request 6: Dispute Score**
+
+- Method: POST
+- URL: {{BASE_URL}}/user/credit/dispute
+- Headers:
+    - Authorization: Bearer {{USER_TOKEN}}
+    - Content-Type: application/json
+- Body (raw JSON):
+
+```json
+{
+    "reason": "Incorrect payment history recorded",
+    "description": "I made payment on time but it shows as late",
+    "evidence_urls": []
+}
+```
+
+### 3. Tests Script (Add to each request)
 
 ```javascript
-pm.test("Score is a number", function () {
+pm.test("Response status is success", function () {
     var jsonData = pm.response.json();
-    pm.expect(jsonData.data.credit_score).to.be.a("number");
+    pm.expect(jsonData.success).to.be.true;
 });
 
-pm.test("Score is between 0 and 1000", function () {
+pm.test("Response has data", function () {
     var jsonData = pm.response.json();
-    pm.expect(jsonData.data.credit_score).to.be.above(0);
-    pm.expect(jsonData.data.credit_score).to.be.below(1000);
+    pm.expect(jsonData.data).to.exist;
 });
 ```
+
+---
+
+## Notes
+
+- All timestamps are in ISO 8601 format
+- All monetary values are in BDT (Bangladesh Taka)
+- Pagination defaults: page=1, limit=10, max_limit=50
+- Admin endpoints require admin authentication
+- User endpoints require standard user authentication

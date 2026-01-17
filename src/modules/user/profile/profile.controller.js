@@ -33,6 +33,39 @@ const getProfile = asyncHandler(async (req, res) => {
 });
 
 /**
+ * Get user address
+ * GET /api/v1/user/profile/address?type=PRESENT
+ */
+const getAddress = asyncHandler(async (req, res) => {
+    const { type } = req.query;
+    const userId = req.user.id;
+
+    if (!type || !["PRESENT", "PERMANENT"].includes(type)) {
+        return res
+            .status(400)
+            .json(
+                new ApiResponse(
+                    400,
+                    "Address type is required and must be either PRESENT or PERMANENT"
+                )
+            );
+    }
+
+    const result = await ProfileService.getAddress(userId, type);
+
+    if (!result) {
+        return res.json(
+            ApiResponse.success(
+                `${type} address not yet set`,
+                null
+            )
+        );
+    }
+
+    res.json(ApiResponse.success("Address retrieved successfully", result));
+});
+
+/**
  * Update basic profile information
  * PATCH /api/v1/user/profile
  */
@@ -525,6 +558,7 @@ module.exports = {
     verifyEmailChange,
     requestPhoneChange,
     verifyPhoneChange,
+    getAddress,
     updateAddress,
     getPreferences,
     updatePreferences,

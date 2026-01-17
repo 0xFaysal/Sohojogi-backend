@@ -115,6 +115,14 @@ router.post(
 // ============================
 
 /**
+ * @route   GET /api/v1/user/profile/address
+ * @desc    Get user address (present or permanent)
+ * @access  Private
+ * @query   { type: "PRESENT" | "PERMANENT" }
+ */
+router.get("/address", profileController.getAddress);
+
+/**
  * @route   PUT /api/v1/user/profile/address
  * @desc    Update address (present or permanent)
  * @access  Private
