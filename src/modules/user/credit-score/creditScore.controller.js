@@ -11,7 +11,7 @@ const {asyncHandler} = require("../../../utils/asyncHandler");
 const ApiResponse = require("../../../utils/ApiResponse");
 const ApiError = require("../../../utils/ApiError");
 const logger = require("../../../utils/logger");
-const pool = require("../../../config/database");
+const {db} = require("../../../config/database");
 
 /**
  * ==========================================
@@ -27,12 +27,12 @@ exports.getUserScore = asyncHandler(async (req, res) => {
     const {error, value} = creditScoreValidation.getScore.body.validate(
         req.body,
     );
-    if (error) throw new ApiError(error.details[0].message, 400);
+    if (error) throw new ApiError(400, error.details[0].message);
 
     const scoreData = await creditScoreService.getScoreWithDetails(req.user.id);
 
     if (!scoreData) {
-        throw new ApiError("Score data not found", 404);
+        throw new ApiError(404, "Score data not found");
     }
 
     return res
@@ -55,7 +55,7 @@ exports.getScoreBreakdown = asyncHandler(async (req, res) => {
     const factors = await creditScoreService.getFactorBreakdown(req.user.id);
 
     if (!scoreData) {
-        throw new ApiError("Score data not found", 404);
+        throw new ApiError(404, "Score data not found");
     }
 
     return res.status(200).json(
@@ -74,7 +74,7 @@ exports.getScoreHistory = asyncHandler(async (req, res) => {
     const {error, value} = creditScoreValidation.getScoreHistory.query.validate(
         req.query,
     );
-    if (error) throw new ApiError(error.details[0].message, 400);
+    if (error) throw new ApiError(400, error.details[0].message);
 
     const limit = value.limit || 20;
     const offset = (value.page - 1) * limit;
@@ -127,7 +127,7 @@ exports.getScoreFactors = asyncHandler(async (req, res) => {
     const factors = await creditScoreService.getFactorBreakdown(req.user.id);
 
     if (factors.length === 0) {
-        throw new ApiError("No factor data available", 404);
+        throw new ApiError(404, "No factor data available");
     }
 
     // Calculate total contribution
@@ -153,31 +153,36 @@ exports.disputeScore = asyncHandler(async (req, res) => {
     const {error, value} = creditScoreValidation.disputeScore.body.validate(
         req.body,
     );
-    if (error) throw new ApiError(error.details[0].message, 400);
+    if (error) throw new ApiError(400, error.details[0].message);
 
-    const {reason, evidence_url, contact_method} = value;
+    const {reason, evidence_url, evidence_urls, contact_method} = value;
+
+    // Handle both single URL and multiple URLs
+    let finalEvidenceUrl = evidence_url;
+    if (evidence_urls && evidence_urls.length > 0) {
+        // If multiple URLs provided, store as JSON array
+        finalEvidenceUrl = JSON.stringify(evidence_urls);
+    }
 
     // Insert dispute record
-    const result = await pool.query(
+    const result = await db.one(
         `INSERT INTO credit_score_disputes 
      (user_id, reason, evidence_url, contact_method, status)
      VALUES ($1, $2, $3, $4, 'PENDING')
      RETURNING id, created_at`,
-        [req.user.id, reason, evidence_url, contact_method],
+        [req.user.id, reason, finalEvidenceUrl, contact_method],
     );
 
-    logger.info(
-        `Score dispute created for user ${req.user.id}: ${result.rows[0].id}`,
-    );
+    logger.info(`Score dispute created for user ${req.user.id}: ${result.id}`);
 
     return res.status(201).json(
         new ApiResponse(
             201,
             "Dispute submitted successfully. Admin will review within 48 hours.",
             {
-                disputeId: result.rows[0].id,
+                disputeId: result.id,
                 status: "PENDING",
-                createdAt: result.rows[0].created_at,
+                createdAt: result.created_at,
             },
         ),
     );
@@ -196,7 +201,7 @@ exports.disputeScore = asyncHandler(async (req, res) => {
 exports.listUsersByScore = asyncHandler(async (req, res) => {
     const {error, value} =
         creditScoreValidation.listUsersByScore.query.validate(req.query);
-    if (error) throw new ApiError(error.details[0].message, 400);
+    if (error) throw new ApiError(400, error.details[0].message);
 
     const limit = value.limit || 20;
     const offset = (value.page - 1) * limit;
@@ -231,11 +236,11 @@ exports.listUsersByScore = asyncHandler(async (req, res) => {
 exports.recalculateScore = asyncHandler(async (req, res) => {
     const {error: paramError, value: paramValue} =
         creditScoreValidation.recalculateScore.params.validate(req.params);
-    if (paramError) throw new ApiError(paramError.details[0].message, 400);
+    if (paramError) throw new ApiError(400, paramError.details[0].message);
 
     const {error: bodyError, value: bodyValue} =
         creditScoreValidation.recalculateScore.body.validate(req.body);
-    if (bodyError) throw new ApiError(bodyError.details[0].message, 400);
+    if (bodyError) throw new ApiError(400, bodyError.details[0].message);
 
     const {userId} = paramValue;
     const {reason} = bodyValue;
@@ -262,11 +267,11 @@ exports.recalculateScore = asyncHandler(async (req, res) => {
 exports.adjustScore = asyncHandler(async (req, res) => {
     const {error: paramError, value: paramValue} =
         creditScoreValidation.adjustScore.params.validate(req.params);
-    if (paramError) throw new ApiError(paramError.details[0].message, 400);
+    if (paramError) throw new ApiError(400, paramError.details[0].message);
 
     const {error: bodyError, value: bodyValue} =
         creditScoreValidation.adjustScore.body.validate(req.body);
-    if (bodyError) throw new ApiError(bodyError.details[0].message, 400);
+    if (bodyError) throw new ApiError(400, bodyError.details[0].message);
 
     const {userId} = paramValue;
     const {adjustment_points, reason, notes} = bodyValue;
@@ -296,7 +301,7 @@ exports.getAuditLog = asyncHandler(async (req, res) => {
     const {error, value} = creditScoreValidation.getAuditLog.query.validate(
         req.query,
     );
-    if (error) throw new ApiError(error.details[0].message, 400);
+    if (error) throw new ApiError(400, error.details[0].message);
 
     const limit = value.limit || 50;
     const offset = (value.page - 1) * limit;
@@ -322,7 +327,7 @@ exports.listDisputes = asyncHandler(async (req, res) => {
     const {error, value} = creditScoreValidation.listDisputes.query.validate(
         req.query,
     );
-    if (error) throw new ApiError(error.details[0].message, 400);
+    if (error) throw new ApiError(400, error.details[0].message);
 
     const limit = value.limit || 20;
     const offset = (value.page - 1) * limit;
@@ -361,11 +366,11 @@ exports.listDisputes = asyncHandler(async (req, res) => {
     query += ` LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     params.push(limit, offset);
 
-    const result = await pool.query(query, params);
+    const result = await db.manyOrNone(query, params);
 
     return res.status(200).json(
         new ApiResponse(200, "Disputes retrieved successfully", {
-            data: result.rows,
+            data: result,
             pagination: {
                 page: value.page,
                 limit,
@@ -381,34 +386,30 @@ exports.listDisputes = asyncHandler(async (req, res) => {
 exports.resolveDispute = asyncHandler(async (req, res) => {
     const {error: paramError, value: paramValue} =
         creditScoreValidation.resolveDispute.params.validate(req.params);
-    if (paramError) throw new ApiError(paramError.details[0].message, 400);
+    if (paramError) throw new ApiError(400, paramError.details[0].message);
 
     const {error: bodyError, value: bodyValue} =
         creditScoreValidation.resolveDispute.body.validate(req.body);
-    if (bodyError) throw new ApiError(bodyError.details[0].message, 400);
+    if (bodyError) throw new ApiError(400, bodyError.details[0].message);
 
     const {disputeId} = paramValue;
     const {resolution, score_adjustment, notes} = bodyValue;
 
-    const client = await pool.connect();
-
-    try {
-        await client.query("BEGIN");
-
+    return await db.tx(async (t) => {
         // Get dispute details
-        const disputeResult = await client.query(
+        const disputeResult = await t.oneOrNone(
             `SELECT user_id FROM credit_score_disputes WHERE id = $1`,
             [disputeId],
         );
 
-        if (disputeResult.rows.length === 0) {
-            throw new ApiError("Dispute not found", 404);
+        if (!disputeResult) {
+            throw new ApiError(404, "Dispute not found");
         }
 
-        const {user_id} = disputeResult.rows[0];
+        const {user_id} = disputeResult;
 
         // Update dispute
-        await client.query(
+        await t.none(
             `UPDATE credit_score_disputes 
        SET status = $1, resolved_by = $2, resolved_at = NOW(), admin_notes = $3
        WHERE id = $4`,
@@ -430,8 +431,6 @@ exports.resolveDispute = asyncHandler(async (req, res) => {
             );
         }
 
-        await client.query("COMMIT");
-
         logger.info(
             `Dispute ${disputeId} resolved by admin ${req.user.id}: ${resolution}`,
         );
@@ -443,12 +442,7 @@ exports.resolveDispute = asyncHandler(async (req, res) => {
                 adjustmentApplied: resolution === "APPROVED",
             }),
         );
-    } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-    } finally {
-        client.release();
-    }
+    });
 });
 
 /**
@@ -456,7 +450,7 @@ exports.resolveDispute = asyncHandler(async (req, res) => {
  * Get factor configuration
  */
 exports.getFactorConfig = asyncHandler(async (req, res) => {
-    const result = await pool.query(
+    const result = await db.manyOrNone(
         `SELECT 
       id,
       factor_name,
@@ -477,7 +471,7 @@ exports.getFactorConfig = asyncHandler(async (req, res) => {
             new ApiResponse(
                 200,
                 "Factor configuration retrieved successfully",
-                result.rows,
+                result,
             ),
         );
 });
@@ -489,16 +483,16 @@ exports.getFactorConfig = asyncHandler(async (req, res) => {
 exports.updateFactorConfig = asyncHandler(async (req, res) => {
     const {error: paramError, value: paramValue} =
         creditScoreValidation.updateFactorConfig.params.validate(req.params);
-    if (paramError) throw new ApiError(paramError.details[0].message, 400);
+    if (paramError) throw new ApiError(400, paramError.details[0].message);
 
     const {error: bodyError, value: bodyValue} =
         creditScoreValidation.updateFactorConfig.body.validate(req.body);
-    if (bodyError) throw new ApiError(bodyError.details[0].message, 400);
+    if (bodyError) throw new ApiError(400, bodyError.details[0].message);
 
     const {factorId} = paramValue;
     const {weight, min_threshold, description} = bodyValue;
 
-    const result = await pool.query(
+    const result = await db.oneOrNone(
         `UPDATE credit_score_factors 
      SET 
        weight = COALESCE($1, weight),
@@ -510,8 +504,8 @@ exports.updateFactorConfig = asyncHandler(async (req, res) => {
         [weight, min_threshold, description, factorId],
     );
 
-    if (result.rows.length === 0) {
-        throw new ApiError("Factor not found", 404);
+    if (!result) {
+        throw new ApiError(404, "Factor not found");
     }
 
     logger.info(`Factor ${factorId} updated by admin ${req.user.id}`);
@@ -522,7 +516,7 @@ exports.updateFactorConfig = asyncHandler(async (req, res) => {
             new ApiResponse(
                 200,
                 "Factor configuration updated successfully",
-                result.rows[0],
+                result,
             ),
         );
 });
@@ -562,11 +556,11 @@ exports.updateScoreRangeConfig = asyncHandler(async (req, res) => {
         creditScoreValidation.updateScoreRangeConfig.params.validate(
             req.params,
         );
-    if (paramError) throw new ApiError(paramError.details[0].message, 400);
+    if (paramError) throw new ApiError(400, paramError.details[0].message);
 
     const {error: bodyError, value: bodyValue} =
         creditScoreValidation.updateScoreRangeConfig.body.validate(req.body);
-    if (bodyError) throw new ApiError(bodyError.details[0].message, 400);
+    if (bodyError) throw new ApiError(400, bodyError.details[0].message);
 
     const {configKey} = paramValue;
     const {value, reason} = bodyValue;
@@ -604,7 +598,7 @@ exports.updateScoreRangeConfig = asyncHandler(async (req, res) => {
 exports.getScoreRangeConfigHistory = asyncHandler(async (req, res) => {
     const {error, value} =
         creditScoreValidation.getConfigHistory.query.validate(req.query);
-    if (error) throw new ApiError(error.details[0].message, 400);
+    if (error) throw new ApiError(400, error.details[0].message);
 
     const limit = value.limit || 50;
     const offset = (value.page - 1) * limit;
