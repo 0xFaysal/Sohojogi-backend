@@ -1,11 +1,11 @@
-const express = require('express');
-const cors = require('cors');
-const helmet = require('helmet');
-const morgan = require('morgan');
-const path = require('path');
-const cookieParser = require('cookie-parser');
-const config = require('./config');
-const logger = require('./utils/logger');
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const morgan = require("morgan");
+const path = require("path");
+const cookieParser = require("cookie-parser");
+const config = require("./config");
+const logger = require("./utils/logger");
 const {sanitizeInput} = require("./middlewares/sanitize.middleware");
 
 // Import routes
@@ -28,6 +28,7 @@ const {locationRoutes} = require("./modules/location");
 const {shopRoutes} = require("./modules/auth/shop");
 const {bankRoutes} = require("./modules/auth/bank");
 const {adminRoutes} = require("./modules/auth/admin");
+const {creditScoreAdminRoutes} = require("./modules/admin");
 
 // Shop Module routes (profile, customers, dues, etc.)
 const {profileRoutes: shopProfileRoutes} = require("./modules/shop/profile");
@@ -63,13 +64,13 @@ app.use(
         methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
         credentials: true,
         allowedHeaders: ["Content-Type", "Authorization"],
-    })
+    }),
 ); // Enable CORS
 
 app.use(
     morgan(config.app.isDevelopment ? "dev" : "combined", {
         stream: logger.stream,
-    })
+    }),
 ); // HTTP request logging
 
 app.use(express.json({limit: "10mb"})); // Body parser
@@ -115,7 +116,7 @@ app.use(`/api/${config.app.apiVersion}/user/transactions`, transactionsRoutes);
 // User Notifications routes (alerts, preferences, reminders) - Using common module
 app.use(
     `/api/${config.app.apiVersion}/user/notifications`,
-    createUserNotificationRoutes(authenticateUser)
+    createUserNotificationRoutes(authenticateUser),
 );
 
 // User Bank Loans routes (eligibility, offers, applications, repayment)
@@ -164,7 +165,7 @@ app.use(`/api/${config.app.apiVersion}/shop/pos`, shopPosRoutes);
 // Shop Communication routes (bulk SMS, templates, reminders)
 app.use(
     `/api/${config.app.apiVersion}/shop/communication`,
-    shopCommunicationRoutes
+    shopCommunicationRoutes,
 );
 
 // Shop Reviews routes (ratings, reviews, responses, analytics)
@@ -173,7 +174,7 @@ app.use(`/api/${config.app.apiVersion}/shop/reviews`, shopReviewsRoutes);
 // Shop Notifications routes (push alerts, approval alerts, payment alerts, etc.)
 app.use(
     `/api/${config.app.apiVersion}/shop/notifications`,
-    createShopNotificationRoutes(authenticateShop)
+    createShopNotificationRoutes(authenticateShop),
 );
 
 // Bank routes (login, profile - banks are created by admin)
@@ -181,6 +182,9 @@ app.use(`/api/${config.app.apiVersion}/bank`, bankRoutes);
 
 // Admin routes (login, platform management, approvals)
 app.use(`/api/${config.app.apiVersion}/admin`, adminRoutes);
+
+// Admin Credit Score routes (user scores, disputes, configuration)
+app.use(`/api/${config.app.apiVersion}/admin/credit`, creditScoreAdminRoutes);
 
 // Location routes (public - for registration forms)
 app.use(`/api/${config.app.apiVersion}/locations`, locationRoutes);
@@ -206,28 +210,28 @@ CleanupService.startScheduledCleanup();
 
 //404 Not Found handler
 app.use((req, res, next) => {
-    const ApiError = require('./utils/ApiError');
+    const ApiError = require("./utils/ApiError");
     next(ApiError.notFound(`Route ${req.originalUrl} not found`));
 });
 
-// Global error handler 
+// Global error handler
 app.use((err, req, res, next) => {
-    const logger = require('./utils/logger');
-    
+    const logger = require("./utils/logger");
+
     // Log the error
     logger.logError(err, req);
-    
+
     // Determine status code
     const statusCode = err.statusCode || 500;
-    
+
     // Prepare error response
     const errorResponse = {
         success: false,
-        message: err.message || 'Internal Server Error',
-        ...(config.app.isDevelopment && { stack: err.stack }),
-        ...(err.errors && err.errors.length && { errors: err.errors })
+        message: err.message || "Internal Server Error",
+        ...(config.app.isDevelopment && {stack: err.stack}),
+        ...(err.errors && err.errors.length && {errors: err.errors}),
     };
-    
+
     res.status(statusCode).json(errorResponse);
 });
 
