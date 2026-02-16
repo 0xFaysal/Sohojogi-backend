@@ -5,16 +5,24 @@
  * This service only provides address CRUD with text-based fields.
  */
 
-const { db } = require('../../config/database');
-const ApiError = require('../../utils/ApiError');
-const logger = require('../../utils/logger');
+const {db} = require("../../config/database");
+const ApiError = require("../../utils/ApiError");
+const logger = require("../../utils/logger");
 
 class LocationService {
     /**
      * Create an address record (text-based fields)
      */
     static async createAddress(entityType, entityId, addressData) {
-        const { division, district, thana, post_office, detailed_address, latitude, longitude } = addressData;
+        const {
+            division,
+            district,
+            thana,
+            post_office,
+            detailed_address,
+            latitude,
+            longitude,
+        } = addressData;
 
         const address = await db.one(
             `INSERT INTO addresses (
@@ -32,11 +40,13 @@ class LocationService {
                 post_office || null,
                 detailed_address,
                 latitude || null,
-                longitude || null
-            ]
+                longitude || null,
+            ],
         );
 
-        logger.info(`Address created: ${address.id} for ${entityType} ${entityId}`);
+        logger.info(
+            `Address created: ${address.id} for ${entityType} ${entityId}`,
+        );
         return address;
     }
 
@@ -51,7 +61,7 @@ class LocationService {
                 division, district, thana, post_office
              FROM addresses
              WHERE id = $1`,
-            [addressId]
+            [addressId],
         );
         return address;
     }
@@ -68,7 +78,7 @@ class LocationService {
              FROM addresses
              WHERE entity_type LIKE $1 AND entity_id = $2
              ORDER BY created_at`,
-            [`${entityType}%`, entityId]
+            [`${entityType}%`, entityId],
         );
         return addresses;
     }
@@ -77,7 +87,15 @@ class LocationService {
      * Update an address (text-based fields)
      */
     static async updateAddress(addressId, addressData) {
-        const { division, district, thana, post_office, detailed_address, latitude, longitude } = addressData;
+        const {
+            division,
+            district,
+            thana,
+            post_office,
+            detailed_address,
+            latitude,
+            longitude,
+        } = addressData;
 
         const address = await db.oneOrNone(
             `UPDATE addresses SET
@@ -91,11 +109,20 @@ class LocationService {
                 updated_at = NOW()
              WHERE id = $8
              RETURNING *`,
-            [division, district, thana, post_office || null, detailed_address, latitude || null, longitude || null, addressId]
+            [
+                division,
+                district,
+                thana,
+                post_office || null,
+                detailed_address,
+                latitude || null,
+                longitude || null,
+                addressId,
+            ],
         );
 
         if (!address) {
-            throw ApiError.notFound('Address not found');
+            throw ApiError.notFound("Address not found");
         }
 
         return address;

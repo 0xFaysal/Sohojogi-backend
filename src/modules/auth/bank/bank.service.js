@@ -35,14 +35,14 @@ class BankService {
     static generateAccessToken(payload) {
         return TokenService.generateAccessToken(
             {...payload, entity_type: "BANK"},
-            "15m"
+            "15m",
         );
     }
 
     static generateRefreshToken(payload) {
         return TokenService.generateRefreshToken(
             {...payload, entity_type: "BANK"},
-            `${BANK_SESSION_HOURS}h`
+            `${BANK_SESSION_HOURS}h`,
         );
     }
 
@@ -73,7 +73,7 @@ class BankService {
                     status, failed_login_attempts, lockout_until
              FROM banks 
              WHERE (bank_email = $1 OR bank_phone = $1)`,
-            [identifier.toLowerCase()]
+            [identifier.toLowerCase()],
         );
 
         if (!bank) {
@@ -83,17 +83,17 @@ class BankService {
         // Check if account is locked
         if (bank.lockout_until && new Date(bank.lockout_until) > new Date()) {
             const remainingMinutes = Math.ceil(
-                (new Date(bank.lockout_until) - new Date()) / 60000
+                (new Date(bank.lockout_until) - new Date()) / 60000,
             );
             throw ApiError.forbidden(
-                `Account is locked. Try again in ${remainingMinutes} minutes.`
+                `Account is locked. Try again in ${remainingMinutes} minutes.`,
             );
         }
 
         // Verify password
         const isValidPassword = await this.comparePassword(
             password,
-            bank.password_hash
+            bank.password_hash,
         );
         if (!isValidPassword) {
             // Increment failed attempts with strict lockout
@@ -106,7 +106,7 @@ class BankService {
                          ELSE lockout_until 
                      END
                  WHERE id = $1`,
-                [bank.id, BANK_MAX_FAILED_ATTEMPTS]
+                [bank.id, BANK_MAX_FAILED_ATTEMPTS],
             );
 
             // Log failed attempt for security audit
@@ -118,14 +118,14 @@ class BankService {
         // Check bank status
         if (bank.status !== "ACTIVE") {
             throw ApiError.forbidden(
-                "Bank account is not active. Please contact administrator."
+                "Bank account is not active. Please contact administrator.",
             );
         }
 
         // Reset failed attempts on successful password
         await db.none(
             "UPDATE banks SET failed_login_attempts = 0, lockout_until = NULL WHERE id = $1",
-            [bank.id]
+            [bank.id],
         );
 
         // Generate and send 2FA OTP
@@ -159,7 +159,7 @@ class BankService {
         const bank = await db.oneOrNone(
             `SELECT id, bank_name, bank_email as business_email, status
              FROM banks WHERE id = $1 AND status = 'ACTIVE'`,
-            [bank_id]
+            [bank_id],
         );
 
         if (!bank) {
@@ -178,13 +178,13 @@ class BankService {
         const sessionToken = TokenService.generateRandomToken(32);
         const hashedSessionToken = this.hashToken(sessionToken);
         const expiresAt = new Date(
-            Date.now() + BANK_SESSION_HOURS * 60 * 60 * 1000
+            Date.now() + BANK_SESSION_HOURS * 60 * 60 * 1000,
         );
 
         await db.none(
             `INSERT INTO bank_sessions (id, bank_id, ip_address, user_agent, expires_at)
              VALUES ($1, $2, $3, $4, $5)`,
-            [hashedSessionToken, bank_id, ip, userAgent, expiresAt]
+            [hashedSessionToken, bank_id, ip, userAgent, expiresAt],
         );
 
         // Generate tokens
@@ -197,10 +197,9 @@ class BankService {
         const refreshToken = this.generateRefreshToken(tokenPayload);
 
         // Update last login
-        await db.none(
-            "UPDATE banks SET last_login = NOW() WHERE id = $1",
-            [bank_id]
-        );
+        await db.none("UPDATE banks SET last_login = NOW() WHERE id = $1", [
+            bank_id,
+        ]);
 
         // Log successful login
         await this.logSecurityEvent(bank_id, "LOGIN_SUCCESS", ip);
@@ -239,7 +238,7 @@ class BankService {
                     eventType,
                     ip,
                     details ? JSON.stringify(details) : null,
-                ]
+                ],
             );
         } catch (error) {
             // Don't fail the main operation if logging fails
@@ -257,7 +256,7 @@ class BankService {
     static async forgotPassword(email) {
         const bank = await db.oneOrNone(
             "SELECT id, bank_name, bank_email, status FROM banks WHERE bank_email = $1",
-            [email.toLowerCase()]
+            [email.toLowerCase()],
         );
 
         // Always return success to prevent email enumeration
@@ -278,14 +277,14 @@ class BankService {
         // Invalid previous tokens
         await db.none(
             "UPDATE password_resets SET is_used = TRUE WHERE entity_type = 'BANK' AND entity_id = $1",
-            [bank.id]
+            [bank.id],
         );
 
         // Store token in Generic password_resets
         await db.none(
             `INSERT INTO password_resets (entity_type, entity_id, token, expires_at)
              VALUES ('BANK', $1, $2, $3)`,
-            [bank.id, hashedToken, expiry]
+            [bank.id, hashedToken, expiry],
         );
 
         // Create OTP using shared service (without sending email yet)
@@ -302,7 +301,7 @@ class BankService {
             bank.bank_email,
             resetToken,
             otpCode,
-            bank.bank_name
+            bank.bank_name,
         );
 
         logger.info(`Bank password reset requested: ${bank.id}`);
@@ -326,7 +325,7 @@ class BankService {
             `SELECT id, entity_id as bank_id
              FROM password_resets
              WHERE token = $1 AND entity_type = 'BANK' AND is_used = false AND expires_at > NOW()`,
-            [hashedToken]
+            [hashedToken],
         );
 
         if (!reset) {
@@ -351,7 +350,7 @@ class BankService {
             ]);
             await t.none(
                 "UPDATE password_resets SET is_used = true WHERE id = $1",
-                [reset.id]
+                [reset.id],
             );
             // Invalidate all sessions
             await t.none("DELETE FROM bank_sessions WHERE bank_id = $1", [
@@ -378,7 +377,7 @@ class BankService {
 
         const bank = await db.oneOrNone(
             "SELECT id, password_hash FROM banks WHERE id = $1",
-            [bankId]
+            [bankId],
         );
 
         if (!bank) {
@@ -387,7 +386,7 @@ class BankService {
 
         const isValidPassword = await this.comparePassword(
             current_password,
-            bank.password_hash
+            bank.password_hash,
         );
         if (!isValidPassword) {
             throw ApiError.unauthorized("Current password is incorrect");
@@ -424,7 +423,7 @@ class BankService {
 
         const bank = await db.oneOrNone(
             "SELECT id, bank_name, status FROM banks WHERE id = $1 AND status = 'ACTIVE'",
-            [decoded.bank_id]
+            [decoded.bank_id],
         );
 
         if (!bank) {
@@ -451,7 +450,7 @@ class BankService {
         // Invalidate all sessions for this bank
         await db.none(
             "UPDATE bank_sessions SET is_active = FALSE WHERE bank_id = $1",
-            [bankId]
+            [bankId],
         );
 
         await this.logSecurityEvent(bankId, "LOGOUT", ip);
@@ -470,7 +469,7 @@ class BankService {
             `SELECT id, bank_name, bank_email, bank_phone, bank_logo, status,
                     email_verified, last_login, created_at
              FROM banks WHERE id = $1`,
-            [bankId]
+            [bankId],
         );
 
         if (!bank) {
@@ -479,18 +478,21 @@ class BankService {
 
         // Get bank settings
         const settings = await db.oneOrNone(
-            'SELECT * FROM bank_settings WHERE bank_id = $1',
-            [bankId]
+            "SELECT * FROM bank_settings WHERE bank_id = $1",
+            [bankId],
         );
 
         // Get loan stats
-        const stats = await db.one(`
+        const stats = await db.one(
+            `
             SELECT 
                 (SELECT COUNT(*) FROM loans WHERE bank_id = $1 AND status = 'ACTIVE') as active_loans,
                 (SELECT COUNT(*) FROM loans WHERE bank_id = $1) as total_loans,
                 (SELECT COALESCE(SUM(principal_amount), 0) FROM loans WHERE bank_id = $1) as total_disbursed,
                 (SELECT COUNT(*) FROM loan_applications WHERE bank_id = $1 AND status = 'SUBMITTED') as pending_applications
-        `, [bankId]);
+        `,
+            [bankId],
+        );
 
         return {
             bank: {
@@ -518,7 +520,7 @@ class BankService {
              FROM bank_sessions 
              WHERE bank_id = $1 AND expires_at > NOW()
              ORDER BY created_at DESC`,
-            [bankId]
+            [bankId],
         );
 
         return {
@@ -540,7 +542,7 @@ class BankService {
     static async terminateSession(bankId, sessionId, ip) {
         const result = await db.result(
             "DELETE FROM bank_sessions WHERE id = $1 AND bank_id = $2",
-            [sessionId, bankId]
+            [sessionId, bankId],
         );
 
         if (result.rowCount === 0) {
@@ -563,7 +565,7 @@ class BankService {
         // Invalidate all sessions
         await db.none(
             "UPDATE bank_sessions SET is_active = FALSE WHERE bank_id = $1",
-            [bankId]
+            [bankId],
         );
 
         await this.logSecurityEvent(bankId, "ALL_SESSIONS_TERMINATED", ip);
@@ -580,7 +582,7 @@ class BankService {
     static async resendOtp(bankId, purpose) {
         const bank = await db.oneOrNone(
             "SELECT id, bank_name, bank_email as business_email, status FROM banks WHERE id = $1",
-            [bankId]
+            [bankId],
         );
 
         if (!bank) {

@@ -5,17 +5,22 @@
  * These endpoints are deprecated and return a notice to use frontend data instead.
  */
 
-const ApiResponse = require('../../utils/ApiResponse');
-const { asyncHandler } = require('../../utils/asyncHandler');
+const ApiResponse = require("../../utils/ApiResponse");
+const {asyncHandler} = require("../../utils/asyncHandler");
 
-const deprecatedNotice = (dataType) => asyncHandler(async (req, res) => {
-    return new ApiResponse(410, `Location ${dataType} are now handled client-side. Use bangladeshGeo.js static data.`, null).send(res);
-});
+const deprecatedNotice = (dataType) =>
+    asyncHandler(async (req, res) => {
+        return new ApiResponse(
+            410,
+            `Location ${dataType} are now handled client-side. Use bangladeshGeo.js static data.`,
+            null,
+        ).send(res);
+    });
 
 module.exports = {
-    getDivisions: deprecatedNotice('divisions'),
-    getDistricts: deprecatedNotice('districts'),
-    getThanas: deprecatedNotice('thanas'),
-    getPostOffices: deprecatedNotice('post offices'),
-    searchLocations: deprecatedNotice('search'),
+    getDivisions: deprecatedNotice("divisions"),
+    getDistricts: deprecatedNotice("districts"),
+    getThanas: deprecatedNotice("thanas"),
+    getPostOffices: deprecatedNotice("post offices"),
+    searchLocations: deprecatedNotice("search"),
 };

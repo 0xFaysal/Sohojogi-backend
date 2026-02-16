@@ -24,13 +24,9 @@ const addressSchema = Joi.object({
         "string.min": "Thana name is too short",
         "any.required": "Thana/Upazila is required",
     }),
-    post_office: Joi.string()
-        .max(100)
-        .optional()
-        .allow(null, "")
-        .messages({
-            "string.base": "Post Office must be a string",
-        }),
+    post_office: Joi.string().max(100).optional().allow(null, "").messages({
+        "string.base": "Post Office must be a string",
+    }),
     detailed_address: Joi.string().min(10).max(500).required().messages({
         "string.min": "Detailed address must be at least 10 characters",
         "string.max": "Detailed address cannot exceed 500 characters",

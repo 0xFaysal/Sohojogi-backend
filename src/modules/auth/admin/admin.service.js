@@ -42,14 +42,14 @@ class AdminService {
     static generateAccessToken(payload) {
         return TokenService.generateAccessToken(
             {...payload, entity_type: "ADMIN"},
-            "10m"
+            "10m",
         );
     }
 
     static generateRefreshToken(payload) {
         return TokenService.generateRefreshToken(
             {...payload, entity_type: "ADMIN"},
-            `${ADMIN_SESSION_HOURS}h`
+            `${ADMIN_SESSION_HOURS}h`,
         );
     }
 
@@ -72,7 +72,7 @@ class AdminService {
             `SELECT id, first_name, last_name, email, password_hash, role,
                     is_active, failed_login_attempts, lockout_until
              FROM admins WHERE email = $1`,
-            [email.toLowerCase()]
+            [email.toLowerCase()],
         );
 
         if (!admin) {
@@ -81,7 +81,7 @@ class AdminService {
                 null,
                 "LOGIN_FAILED_UNKNOWN_EMAIL",
                 ip,
-                {email}
+                {email},
             );
             throw ApiError.unauthorized("Invalid credentials");
         }
@@ -89,18 +89,18 @@ class AdminService {
         // Check if account is locked
         if (admin.lockout_until && new Date(admin.lockout_until) > new Date()) {
             const remainingMinutes = Math.ceil(
-                (new Date(admin.lockout_until) - new Date()) / 60000
+                (new Date(admin.lockout_until) - new Date()) / 60000,
             );
             await this.logSecurityEvent(admin.id, "LOGIN_BLOCKED_LOCKOUT", ip);
             throw ApiError.forbidden(
-                `Account is locked. Try again in ${remainingMinutes} minutes.`
+                `Account is locked. Try again in ${remainingMinutes} minutes.`,
             );
         }
 
         // Verify password
         const isValidPassword = await this.comparePassword(
             password,
-            admin.password_hash
+            admin.password_hash,
         );
         if (!isValidPassword) {
             await db.none(
@@ -112,13 +112,13 @@ class AdminService {
                          ELSE lockout_until 
                      END
                  WHERE id = $1`,
-                [admin.id, ADMIN_MAX_FAILED_ATTEMPTS]
+                [admin.id, ADMIN_MAX_FAILED_ATTEMPTS],
             );
 
             await this.logSecurityEvent(
                 admin.id,
                 "LOGIN_FAILED_WRONG_PASSWORD",
-                ip
+                ip,
             );
             throw ApiError.unauthorized("Invalid credentials");
         }
@@ -127,14 +127,14 @@ class AdminService {
         if (!admin.is_active) {
             await this.logSecurityEvent(admin.id, "LOGIN_BLOCKED_INACTIVE", ip);
             throw ApiError.forbidden(
-                "Account is deactivated. Contact super admin."
+                "Account is deactivated. Contact super admin.",
             );
         }
 
         // Reset failed attempts
         await db.none(
             "UPDATE admins SET failed_login_attempts = 0, lockout_until = NULL WHERE id = $1",
-            [admin.id]
+            [admin.id],
         );
 
         // Generate and send 2FA OTP using OtpService (Strict 2 min expiry)
@@ -171,7 +171,7 @@ class AdminService {
         const admin = await db.oneOrNone(
             `SELECT id, first_name, last_name, email, role, permissions, is_active
              FROM admins WHERE id = $1 AND is_active = true`, // status is usually ACTIVE, but schema has status VARCHAR
-            [admin_id]
+            [admin_id],
         );
 
         // Actually schema has 'status' column, default 'ACTIVE'
@@ -194,13 +194,13 @@ class AdminService {
         const sessionToken = TokenService.generateRandomToken(32);
         const hashedSessionToken = this.hashToken(sessionToken);
         const expiresAt = new Date(
-            Date.now() + ADMIN_SESSION_HOURS * 60 * 60 * 1000
+            Date.now() + ADMIN_SESSION_HOURS * 60 * 60 * 1000,
         );
 
         await db.none(
             `INSERT INTO admin_sessions (id, admin_id, ip_address, user_agent, expires_at)
              VALUES ($1, $2, $3, $4, $5)`,
-            [hashedSessionToken, admin_id, ip, userAgent, expiresAt]
+            [hashedSessionToken, admin_id, ip, userAgent, expiresAt],
         );
 
         // Generate tokens
@@ -217,7 +217,7 @@ class AdminService {
         // Update last login
         await db.none(
             "UPDATE admins SET last_login = NOW(), login_count = COALESCE(login_count, 0) + 1 WHERE id = $1",
-            [admin_id]
+            [admin_id],
         );
 
         await this.logSecurityEvent(admin_id, "LOGIN_SUCCESS", ip);
@@ -246,7 +246,7 @@ class AdminService {
     static async resendOtp(identifier, purpose = "LOGIN") {
         const admin = await db.oneOrNone(
             `SELECT id, first_name, last_name, email FROM admins WHERE id = $1`,
-            [identifier]
+            [identifier],
         );
         if (!admin) throw ApiError.notFound("Admin not found");
 
@@ -281,7 +281,7 @@ class AdminService {
                     eventType.substring(0, 15), // Truncate to match VARCHAR(15)
                     ip,
                     details ? JSON.stringify(details) : null,
-                ]
+                ],
             );
         } catch (error) {
             logger.error("Failed to log admin security event:", error);
@@ -297,7 +297,7 @@ class AdminService {
 
         const admin = await db.oneOrNone(
             "SELECT id, password_hash FROM admins WHERE id = $1",
-            [adminId]
+            [adminId],
         );
 
         if (!admin) {
@@ -306,7 +306,7 @@ class AdminService {
 
         const isValidPassword = await this.comparePassword(
             current_password,
-            admin.password_hash
+            admin.password_hash,
         );
         if (!isValidPassword) {
             throw ApiError.unauthorized("Current password is incorrect");
@@ -348,7 +348,7 @@ class AdminService {
 
         const admin = await db.oneOrNone(
             "SELECT id, first_name, last_name, email, role, is_active FROM admins WHERE id = $1",
-            [decoded.admin_id]
+            [decoded.admin_id],
         );
 
         if (!admin) {
@@ -381,7 +381,7 @@ class AdminService {
         // Invalidate all sessions for this admin
         await db.none(
             "UPDATE admin_sessions SET is_active = FALSE WHERE admin_id = $1",
-            [adminId]
+            [adminId],
         );
 
         await this.logSecurityEvent(adminId, "LOGOUT", ip);
@@ -402,7 +402,7 @@ class AdminService {
              FROM admin_sessions
              WHERE admin_id = $1 AND is_active = TRUE AND expires_at > NOW()
              ORDER BY last_activity DESC`,
-            [adminId]
+            [adminId],
         );
 
         return {sessions};
@@ -414,7 +414,7 @@ class AdminService {
     static async revokeSession(adminId, sessionId, ip) {
         const result = await db.result(
             "DELETE FROM admin_sessions WHERE id = $1 AND admin_id = $2",
-            [sessionId, adminId]
+            [sessionId, adminId],
         );
 
         if (result.rowCount === 0) {
@@ -441,7 +441,7 @@ class AdminService {
         // Check if email exists
         const existing = await db.oneOrNone(
             "SELECT id FROM admins WHERE email = $1",
-            [email.toLowerCase()]
+            [email.toLowerCase()],
         );
 
         if (existing) {
@@ -462,7 +462,7 @@ class AdminService {
                 role,
                 hashedPassword,
                 createdBy,
-            ]
+            ],
         );
 
         await this.logSecurityEvent(createdBy, "ADMIN_CREATED", ip, {
@@ -471,7 +471,7 @@ class AdminService {
         });
 
         logger.info(
-            `New admin created: ${newAdmin.id} (${role}) by ${createdBy}`
+            `New admin created: ${newAdmin.id} (${role}) by ${createdBy}`,
         );
 
         return {
@@ -491,7 +491,7 @@ class AdminService {
         const admins = await db.manyOrNone(
             `SELECT id, first_name, last_name, email, phone, role, is_active, 
                     last_login, login_count, created_at
-             FROM admins ORDER BY created_at DESC`
+             FROM admins ORDER BY created_at DESC`,
         );
 
         return {admins};
@@ -503,7 +503,7 @@ class AdminService {
     static async updateAdmin(adminId, updateData, updatedBy, ip) {
         const admin = await db.oneOrNone(
             "SELECT id, role FROM admins WHERE id = $1",
-            [adminId]
+            [adminId],
         );
 
         if (!admin) {
@@ -516,7 +516,7 @@ class AdminService {
             (updateData.role || updateData.is_active !== undefined)
         ) {
             throw ApiError.forbidden(
-                "Cannot modify your own role or active status"
+                "Cannot modify your own role or active status",
             );
         }
 
@@ -556,7 +556,7 @@ class AdminService {
             `UPDATE admins SET ${updates.join(", ")} 
              WHERE id = $${paramIndex}
              RETURNING id, first_name, last_name, email, role, is_active`,
-            values
+            values,
         );
 
         await this.logSecurityEvent(updatedBy, "ADMIN_UPDATED", ip, {
@@ -591,11 +591,11 @@ class AdminService {
              WHERE s.status = 'EMAIL_VERIFIED' AND s.email_verified = true
              ORDER BY s.created_at ASC
              LIMIT $1 OFFSET $2`,
-            [limit, offset]
+            [limit, offset],
         );
 
         const total = await db.one(
-            "SELECT COUNT(*) as count FROM shops WHERE status = 'EMAIL_VERIFIED' AND email_verified = true"
+            "SELECT COUNT(*) as count FROM shops WHERE status = 'EMAIL_VERIFIED' AND email_verified = true",
         );
 
         return {
@@ -615,7 +615,7 @@ class AdminService {
     static async approveShop(shopId, action, rejectionReason, adminId, ip) {
         const shop = await db.oneOrNone(
             "SELECT id, shop_name, shop_email, owner_id, status FROM shops WHERE id = $1",
-            [shopId]
+            [shopId],
         );
 
         if (!shop) {
@@ -624,7 +624,7 @@ class AdminService {
 
         if (shop.status !== "EMAIL_VERIFIED") {
             throw ApiError.badRequest(
-                `Shop is already ${shop.status.toLowerCase()}`
+                `Shop is already ${shop.status.toLowerCase()}`,
             );
         }
 
@@ -638,7 +638,7 @@ class AdminService {
                     approved_at = NOW(),
                     rejection_reason = $3
                  WHERE id = $4`,
-                [newStatus, adminId, rejectionReason || null, shopId]
+                [newStatus, adminId, rejectionReason || null, shopId],
             );
 
             // Create notification for shop owner
@@ -653,7 +653,7 @@ class AdminService {
                     action === "APPROVE"
                         ? `Your shop "${shop.shop_name}" has been approved. You can now login and start using SOHOJOGI!`
                         : `Your shop "${shop.shop_name}" registration was rejected. Reason: ${rejectionReason}`,
-                ]
+                ],
             );
         });
 
@@ -661,13 +661,13 @@ class AdminService {
         if (action === "APPROVE") {
             await emailService.sendShopApproved(
                 shop.shop_email,
-                shop.shop_name
+                shop.shop_name,
             );
         } else {
             await emailService.sendShopRejected(
                 shop.shop_email,
                 shop.shop_name,
-                rejectionReason
+                rejectionReason,
             );
         }
 
@@ -677,7 +677,7 @@ class AdminService {
         });
 
         logger.info(
-            `Shop ${action.toLowerCase()}d: ${shopId} by admin ${adminId}`
+            `Shop ${action.toLowerCase()}d: ${shopId} by admin ${adminId}`,
         );
 
         return {
@@ -698,22 +698,19 @@ class AdminService {
      * Create bank (SUPER_ADMIN only) - Single bank only
      */
     static async createBank(bankData, adminId, ip) {
-        const {
-            bank_name,
-            bank_email,
-            bank_phone,
-            password,
-        } = bankData;
+        const {bank_name, bank_email, bank_phone, password} = bankData;
 
         // Check if a bank already exists (single bank system)
         const existingBank = await db.oneOrNone("SELECT id FROM banks LIMIT 1");
         if (existingBank) {
-            throw ApiError.conflict("A bank already exists in the system. Only one bank is allowed.");
+            throw ApiError.conflict(
+                "A bank already exists in the system. Only one bank is allowed.",
+            );
         }
 
         const existingEmail = await db.oneOrNone(
             "SELECT id FROM banks WHERE bank_email = $1",
-            [bank_email.toLowerCase()]
+            [bank_email.toLowerCase()],
         );
         if (existingEmail) {
             throw ApiError.conflict("Bank email already registered");
@@ -726,12 +723,7 @@ class AdminService {
                 bank_name, bank_email, bank_phone, password_hash, status
             ) VALUES ($1, $2, $3, $4, 'ACTIVE')
             RETURNING id, bank_name, bank_email, status, created_at`,
-            [
-                bank_name,
-                bank_email.toLowerCase(),
-                bank_phone,
-                hashedPassword,
-            ]
+            [bank_name, bank_email.toLowerCase(), bank_phone, hashedPassword],
         );
 
         await this.logSecurityEvent(adminId, "BANK_CREATED", ip, {
@@ -759,7 +751,7 @@ class AdminService {
             `SELECT id, first_name, last_name, email, phone, role, 
                     is_active, last_login, login_count, created_at
              FROM admins WHERE id = $1`,
-            [adminId]
+            [adminId],
         );
 
         if (!admin) {
@@ -781,12 +773,12 @@ class AdminService {
              WHERE admin_id = $1
              ORDER BY created_at DESC
              LIMIT $2 OFFSET $3`,
-            [adminId, limit, offset]
+            [adminId, limit, offset],
         );
 
         const total = await db.one(
             "SELECT COUNT(*) as count FROM admin_audit_logs WHERE admin_id = $1",
-            [adminId]
+            [adminId],
         );
 
         return {

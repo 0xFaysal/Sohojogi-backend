@@ -21,20 +21,20 @@ const authValidation = require("./auth.validation");
  * @header  Authorization: Bearer {accessToken}
  * @body    No body required
  * @returns { user: { id, email, name, role } }
- * 
+ *
  * This endpoint validates the access token for ALL user types:
  * - USER: Regular users
  * - SHOP: Shop owners/staff
  * - BANK: Bank users
  * - ADMIN: Platform administrators
- * 
+ *
  * Usage: Frontend can call this to verify token validity and get user info
  */
 router.post(
     "/validate",
     generalLimiter,
     validate(authValidation.validateToken),
-    authController.validateToken
+    authController.validateToken,
 );
 
 module.exports = router;

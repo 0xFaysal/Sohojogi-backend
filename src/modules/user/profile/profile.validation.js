@@ -7,7 +7,7 @@ const Joi = require("joi");
 
 // Common patterns
 const patterns = {
-    phone: /^01[3-9]\d{8}$/,  // Bangladesh phone format
+    phone: /^01[3-9]\d{8}$/, // Bangladesh phone format
     name: /^[A-Za-z\s'-]+$/,
     username: /^[a-zA-Z0-9_]+$/,
 };
@@ -24,26 +24,26 @@ const profileValidation = {
                 .max(50)
                 .pattern(patterns.name)
                 .messages({
-                    "string.pattern.base": "First name can only contain letters, spaces, hyphens and apostrophes",
+                    "string.pattern.base":
+                        "First name can only contain letters, spaces, hyphens and apostrophes",
                 }),
             last_name: Joi.string()
                 .min(2)
                 .max(50)
                 .pattern(patterns.name)
                 .messages({
-                    "string.pattern.base": "Last name can only contain letters, spaces, hyphens and apostrophes",
+                    "string.pattern.base":
+                        "Last name can only contain letters, spaces, hyphens and apostrophes",
                 }),
-            gender: Joi.string()
-                .valid("MALE", "FEMALE", "OTHER"),
-            date_of_birth: Joi.date()
-                .max("now")
-                .min("1900-01-01")
-                .messages({
-                    "date.max": "Date of birth cannot be in the future",
-                }),
-        }).min(1).messages({
-            "object.min": "At least one field is required for update",
-        }),
+            gender: Joi.string().valid("MALE", "FEMALE", "OTHER"),
+            date_of_birth: Joi.date().max("now").min("1900-01-01").messages({
+                "date.max": "Date of birth cannot be in the future",
+            }),
+        })
+            .min(1)
+            .messages({
+                "object.min": "At least one field is required for update",
+            }),
     },
 
     /**
@@ -58,13 +58,13 @@ const profileValidation = {
                 .lowercase()
                 .required()
                 .messages({
-                    "string.pattern.base": "Username can only contain letters, numbers, and underscores",
+                    "string.pattern.base":
+                        "Username can only contain letters, numbers, and underscores",
                 }),
-            password: Joi.string()
-                .required()
-                .messages({
-                    "any.required": "Current password is required to change username",
-                }),
+            password: Joi.string().required().messages({
+                "any.required":
+                    "Current password is required to change username",
+            }),
         }),
     },
 
@@ -73,17 +73,12 @@ const profileValidation = {
      */
     requestEmailChange: {
         body: Joi.object({
-            new_email: Joi.string()
-                .email()
-                .required()
-                .messages({
-                    "string.email": "Please provide a valid email address",
-                }),
-            password: Joi.string()
-                .required()
-                .messages({
-                    "any.required": "Current password is required to change email",
-                }),
+            new_email: Joi.string().email().required().messages({
+                "string.email": "Please provide a valid email address",
+            }),
+            password: Joi.string().required().messages({
+                "any.required": "Current password is required to change email",
+            }),
         }),
     },
 
@@ -99,9 +94,7 @@ const profileValidation = {
                 .messages({
                     "string.pattern.base": "OTP must be 6 digits",
                 }),
-            new_email: Joi.string()
-                .email()
-                .required(),
+            new_email: Joi.string().email().required(),
         }),
     },
 
@@ -114,13 +107,13 @@ const profileValidation = {
                 .pattern(patterns.phone)
                 .required()
                 .messages({
-                    "string.pattern.base": "Please provide a valid Bangladesh phone number (e.g., 01712345678)",
+                    "string.pattern.base":
+                        "Please provide a valid Bangladesh phone number (e.g., 01712345678)",
                 }),
-            password: Joi.string()
-                .required()
-                .messages({
-                    "any.required": "Current password is required to change phone number",
-                }),
+            password: Joi.string().required().messages({
+                "any.required":
+                    "Current password is required to change phone number",
+            }),
         }),
     },
 
@@ -136,9 +129,7 @@ const profileValidation = {
                 .messages({
                     "string.pattern.base": "OTP must be 6 digits",
                 }),
-            new_phone: Joi.string()
-                .pattern(patterns.phone)
-                .required(),
+            new_phone: Joi.string().pattern(patterns.phone).required(),
         }),
     },
 
@@ -147,28 +138,12 @@ const profileValidation = {
      */
     updateAddress: {
         body: Joi.object({
-            address_type: Joi.string()
-                .valid("PRESENT", "PERMANENT")
-                .required(),
-            division: Joi.string()
-                .min(2)
-                .max(100)
-                .required(),
-            district: Joi.string()
-                .min(2)
-                .max(100)
-                .required(),
-            thana: Joi.string()
-                .min(2)
-                .max(100)
-                .required(),
-            post_office: Joi.string()
-                .max(100)
-                .allow(null, ""),
-            detailed_address: Joi.string()
-                .min(5)
-                .max(500)
-                .required(),
+            address_type: Joi.string().valid("PRESENT", "PERMANENT").required(),
+            division: Joi.string().min(2).max(100).required(),
+            district: Joi.string().min(2).max(100).required(),
+            thana: Joi.string().min(2).max(100).required(),
+            post_office: Joi.string().max(100).allow(null, ""),
+            detailed_address: Joi.string().min(5).max(500).required(),
         }),
     },
 
@@ -177,15 +152,10 @@ const profileValidation = {
      */
     updatePreferences: {
         body: Joi.object({
-            language: Joi.string()
-                .valid("en", "bn")
-                .messages({
-                    "any.only": "Language must be 'en' (English) or 'bn' (Bangla)",
-                }),
-            currency: Joi.string()
-                .length(3)
-                .uppercase()
-                .default("BDT"),
+            language: Joi.string().valid("en", "bn").messages({
+                "any.only": "Language must be 'en' (English) or 'bn' (Bangla)",
+            }),
+            currency: Joi.string().length(3).uppercase().default("BDT"),
             notification_email: Joi.boolean(),
             notification_sms: Joi.boolean(),
             notification_push: Joi.boolean(),
@@ -195,9 +165,11 @@ const profileValidation = {
             notification_loan_updates: Joi.boolean(),
             notification_promotional: Joi.boolean(),
             dark_mode: Joi.boolean(),
-        }).min(1).messages({
-            "object.min": "At least one preference field is required",
-        }),
+        })
+            .min(1)
+            .messages({
+                "object.min": "At least one preference field is required",
+            }),
     },
 
     /**
@@ -205,16 +177,13 @@ const profileValidation = {
      */
     deactivateAccount: {
         body: Joi.object({
-            password: Joi.string()
-                .required()
-                .messages({
-                    "any.required": "Current password is required to deactivate account",
-                }),
-            reason: Joi.string()
-                .max(500)
-                .messages({
-                    "string.max": "Reason must be less than 500 characters",
-                }),
+            password: Joi.string().required().messages({
+                "any.required":
+                    "Current password is required to deactivate account",
+            }),
+            reason: Joi.string().max(500).messages({
+                "string.max": "Reason must be less than 500 characters",
+            }),
         }),
     },
 
@@ -223,13 +192,11 @@ const profileValidation = {
      */
     requestDeletion: {
         body: Joi.object({
-            password: Joi.string()
-                .required()
-                .messages({
-                    "any.required": "Current password is required to delete account",
-                }),
-            reason: Joi.string()
-                .max(500),
+            password: Joi.string().required().messages({
+                "any.required":
+                    "Current password is required to delete account",
+            }),
+            reason: Joi.string().max(500),
             confirmation: Joi.string()
                 .valid("DELETE MY ACCOUNT")
                 .required()
@@ -244,10 +211,7 @@ const profileValidation = {
      */
     confirmDeletion: {
         body: Joi.object({
-            otp_code: Joi.string()
-                .length(6)
-                .pattern(/^\d+$/)
-                .required(),
+            otp_code: Joi.string().length(6).pattern(/^\d+$/).required(),
         }),
     },
 
@@ -256,17 +220,9 @@ const profileValidation = {
      */
     getLoginHistory: {
         query: Joi.object({
-            page: Joi.number()
-                .integer()
-                .min(1)
-                .default(1),
-            limit: Joi.number()
-                .integer()
-                .min(1)
-                .max(100)
-                .default(20),
-            success_only: Joi.boolean()
-                .default(false),
+            page: Joi.number().integer().min(1).default(1),
+            limit: Joi.number().integer().min(1).max(100).default(20),
+            success_only: Joi.boolean().default(false),
         }),
     },
 
@@ -275,10 +231,7 @@ const profileValidation = {
      */
     trustDevice: {
         params: Joi.object({
-            deviceId: Joi.number()
-                .integer()
-                .positive()
-                .required(),
+            deviceId: Joi.number().integer().positive().required(),
         }),
     },
 
@@ -287,10 +240,7 @@ const profileValidation = {
      */
     removeDevice: {
         params: Joi.object({
-            deviceId: Joi.number()
-                .integer()
-                .positive()
-                .required(),
+            deviceId: Joi.number().integer().positive().required(),
         }),
     },
 
@@ -299,13 +249,11 @@ const profileValidation = {
      */
     revokeAllSessions: {
         body: Joi.object({
-            password: Joi.string()
-                .required()
-                .messages({
-                    "any.required": "Current password is required to revoke all sessions",
-                }),
-            keep_current: Joi.boolean()
-                .default(true),
+            password: Joi.string().required().messages({
+                "any.required":
+                    "Current password is required to revoke all sessions",
+            }),
+            keep_current: Joi.boolean().default(true),
         }),
     },
 };

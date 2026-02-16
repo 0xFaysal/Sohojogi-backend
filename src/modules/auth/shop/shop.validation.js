@@ -29,13 +29,9 @@ const addressSchema = Joi.object({
         "string.min": "Thana name is too short",
         "any.required": "Thana/Upazila is required",
     }),
-    post_office: Joi.string()
-        .max(100)
-        .optional()
-        .allow(null, "")
-        .messages({
-            "string.base": "Post Office must be a string",
-        }),
+    post_office: Joi.string().max(100).optional().allow(null, "").messages({
+        "string.base": "Post Office must be a string",
+    }),
     detailed_address: Joi.string().min(10).max(500).required().messages({
         "string.min": "Detailed address must be at least 10 characters",
         "string.max": "Detailed address cannot exceed 500 characters",
@@ -49,7 +45,8 @@ const addressSchemaFlexible = Joi.alternatives()
         Joi.string().custom((value, helpers) => {
             try {
                 const parsed = JSON.parse(value);
-                const { error, value: validated } = addressSchema.validate(parsed);
+                const {error, value: validated} =
+                    addressSchema.validate(parsed);
                 if (error) {
                     return helpers.error("any.invalid", {
                         message: error.details[0].message,
@@ -62,7 +59,7 @@ const addressSchemaFlexible = Joi.alternatives()
                 });
             }
         }, "JSON string parsing"),
-        addressSchema
+        addressSchema,
     )
     .messages({
         "alternatives.match": "Address must be a valid object or JSON string",

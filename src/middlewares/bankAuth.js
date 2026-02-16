@@ -6,8 +6,8 @@
 const jwt = require("jsonwebtoken");
 const config = require("../config");
 const ApiError = require("../utils/ApiError");
-const { asyncHandler } = require("../utils/asyncHandler");
-const { db } = require("../config/database");
+const {asyncHandler} = require("../utils/asyncHandler");
+const {db} = require("../config/database");
 
 /**
  * Authenticate bank via JWT access token
@@ -38,7 +38,7 @@ const authenticateBank = asyncHandler(async (req, res, next) => {
         const bank = await db.oneOrNone(
             `SELECT id, bank_name, bank_email, status
              FROM banks WHERE id = $1`,
-            [decoded.bank_id]
+            [decoded.bank_id],
         );
 
         if (!bank) {
@@ -96,7 +96,7 @@ const optionalBankAuth = asyncHandler(async (req, res, next) => {
         const bank = await db.oneOrNone(
             `SELECT id, bank_name, bank_email, status
              FROM banks WHERE id = $1 AND status = 'ACTIVE'`,
-            [decoded.bank_id]
+            [decoded.bank_id],
         );
 
         if (bank) {

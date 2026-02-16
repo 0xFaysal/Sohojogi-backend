@@ -43,7 +43,7 @@ class ShopService {
     static generateAccessToken(payload) {
         return TokenService.generateAccessToken(
             {...payload, entity_type: "SHOP"},
-            "30m"
+            "30m",
         );
     }
 
@@ -53,7 +53,7 @@ class ShopService {
     static generateRefreshToken(payload) {
         return TokenService.generateRefreshToken(
             {...payload, entity_type: "SHOP"},
-            `${SHOP_SESSION_HOURS}h`
+            `${SHOP_SESSION_HOURS}h`,
         );
     }
 
@@ -118,18 +118,18 @@ class ShopService {
             `SELECT id, email, first_name, last_name, nid_number, 
                     email_verified, phone_verified, status
              FROM users WHERE LOWER(username) = LOWER($1)`,
-            [owner_username]
+            [owner_username],
         );
 
         if (!owner) {
             throw ApiError.notFound(
-                `User with username "${owner_username}" not found. Please register as a user first.`
+                `User with username "${owner_username}" not found. Please register as a user first.`,
             );
         }
 
         if (!owner.email_verified) {
             throw ApiError.badRequest(
-                "Owner must verify their email before registering a shop"
+                "Owner must verify their email before registering a shop",
             );
         }
 
@@ -142,7 +142,7 @@ class ShopService {
         // Check business email
         const existingEmail = await db.oneOrNone(
             "SELECT id FROM shops WHERE shop_email = $1",
-            [business_email.toLowerCase()]
+            [business_email.toLowerCase()],
         );
         if (existingEmail) {
             throw ApiError.conflict("Business email already registered");
@@ -151,7 +151,7 @@ class ShopService {
         // Check business phone
         const existingPhone = await db.oneOrNone(
             "SELECT id FROM shops WHERE shop_phone = $1",
-            [business_phone]
+            [business_phone],
         );
         if (existingPhone) {
             throw ApiError.conflict("Business phone already registered");
@@ -160,18 +160,18 @@ class ShopService {
         // Check TIN number
         const existingTin = await db.oneOrNone(
             "SELECT id FROM shops WHERE tin_number = $1",
-            [tin_number]
+            [tin_number],
         );
         if (existingTin) {
             throw ApiError.conflict(
-                "TIN number already registered to another shop"
+                "TIN number already registered to another shop",
             );
         }
 
         // Check trade license
         const existingLicense = await db.oneOrNone(
             "SELECT id FROM shops WHERE trade_license_no = $1",
-            [trade_license_number]
+            [trade_license_number],
         );
         if (existingLicense) {
             throw ApiError.conflict("Trade license already registered");
@@ -180,18 +180,18 @@ class ShopService {
         // Check if user already owns a shop (one shop per user initially)
         const existingOwnership = await db.oneOrNone(
             "SELECT id FROM shops WHERE owner_id = $1",
-            [owner.id]
+            [owner.id],
         );
         if (existingOwnership) {
             throw ApiError.conflict(
-                "You already own a shop. Contact support to register additional shops."
+                "You already own a shop. Contact support to register additional shops.",
             );
         }
 
         // ========== VALIDATE SHOP TYPE ==========
         const shopType = await db.oneOrNone(
             "SELECT id, type_name FROM shop_types WHERE id = $1 AND is_active = true",
-            [shop_type_id]
+            [shop_type_id],
         );
         if (!shopType) {
             throw ApiError.badRequest("Invalid or inactive shop type");
@@ -249,7 +249,7 @@ class ShopService {
                     tin_number,
                     trade_license_number,
                     qrCode,
-                ]
+                ],
             );
 
             // Create shop address using polymorphic addresses table
@@ -267,7 +267,7 @@ class ShopService {
                     parsedAddress.thana,
                     parsedAddress.post_office || null,
                     parsedAddress.detailed_address,
-                ]
+                ],
             );
 
             // Store documents in shop_documents table
@@ -282,7 +282,7 @@ class ShopService {
                     tradeLicenseFile.path.replace(/\\/g, "/"),
                     tradeLicenseFile.size,
                     tradeLicenseFile.mimetype,
-                ]
+                ],
             );
 
             await t.none(
@@ -293,7 +293,7 @@ class ShopService {
                     tinCertFile.path.replace(/\\/g, "/"),
                     tinCertFile.size,
                     tinCertFile.mimetype,
-                ]
+                ],
             );
 
             // Generate email verification OTP using shared logic (but passed 't' for transaction)
@@ -313,11 +313,11 @@ class ShopService {
                     business_email,
                     otpCode,
                     "REGISTRATION",
-                    shop_name
+                    shop_name,
                 );
             } catch (emailError) {
                 logger.error(
-                    `Failed to send shop registration OTP: ${emailError.message}`
+                    `Failed to send shop registration OTP: ${emailError.message}`,
                 );
             }
 
@@ -325,7 +325,7 @@ class ShopService {
         });
 
         logger.info(
-            `Shop registered: ${shop.id} - ${shop.shop_name} by owner: ${owner_username}`
+            `Shop registered: ${shop.id} - ${shop.shop_name} by owner: ${owner_username}`,
         );
 
         return {
@@ -366,7 +366,7 @@ class ShopService {
                 approved_at
              FROM shops 
              WHERE id = $1`,
-            [shopId]
+            [shopId],
         );
 
         if (!shop) {
@@ -445,7 +445,7 @@ class ShopService {
     static async generateShopCode(shopTypeId) {
         const shopType = await db.oneOrNone(
             "SELECT type_name FROM shop_types WHERE id = $1",
-            [shopTypeId]
+            [shopTypeId],
         );
         const prefix = shopType
             ? shopType.type_name.substring(0, 3).toUpperCase()
@@ -472,7 +472,7 @@ class ShopService {
                     status, email_verified as is_email_verified, failed_login_attempts, lockout_until
              FROM shops 
              WHERE (shop_email = $1 OR shop_phone = $1)`,
-            [identifier.toLowerCase()]
+            [identifier.toLowerCase()],
         );
 
         if (!shop) {
@@ -482,17 +482,17 @@ class ShopService {
         // Check if account is locked
         if (shop.lockout_until && new Date(shop.lockout_until) > new Date()) {
             const remainingMinutes = Math.ceil(
-                (new Date(shop.lockout_until) - new Date()) / 60000
+                (new Date(shop.lockout_until) - new Date()) / 60000,
             );
             throw ApiError.forbidden(
-                `Account is locked. Try again in ${remainingMinutes} minutes.`
+                `Account is locked. Try again in ${remainingMinutes} minutes.`,
             );
         }
 
         // Verify password
         const isValidPassword = await this.comparePassword(
             password,
-            shop.password_hash
+            shop.password_hash,
         );
         if (!isValidPassword) {
             // Increment failed attempts
@@ -505,7 +505,7 @@ class ShopService {
                          ELSE lockout_until 
                      END
                  WHERE id = $1`,
-                [shop.id, SHOP_MAX_FAILED_ATTEMPTS]
+                [shop.id, SHOP_MAX_FAILED_ATTEMPTS],
             );
 
             // Log failed login attempt
@@ -520,19 +520,19 @@ class ShopService {
         // Check shop status
         if (shop.status === "PENDING") {
             throw ApiError.forbidden(
-                "Your shop is pending admin approval. Please wait for verification."
+                "Your shop is pending admin approval. Please wait for verification.",
             );
         }
 
         if (shop.status === "SUSPENDED") {
             throw ApiError.forbidden(
-                "Your shop has been suspended. Please contact support."
+                "Your shop has been suspended. Please contact support.",
             );
         }
 
         if (shop.status === "REJECTED") {
             throw ApiError.forbidden(
-                "Your shop registration was rejected. Please contact support."
+                "Your shop registration was rejected. Please contact support.",
             );
         }
 
@@ -547,7 +547,7 @@ class ShopService {
         // Reset failed attempts on successful password
         await db.none(
             "UPDATE shops SET failed_login_attempts = 0, lockout_until = NULL WHERE id = $1",
-            [shop.id]
+            [shop.id],
         );
 
         // Generate and send 2FA OTP using Shared Service
@@ -579,7 +579,7 @@ class ShopService {
 
         if (!identifier || !otp || !purpose) {
             throw ApiError.badRequest(
-                "Identifier, OTP, and Purpose are required"
+                "Identifier, OTP, and Purpose are required",
             );
         }
 
@@ -598,7 +598,7 @@ class ShopService {
             const shop = await db.oneOrNone(
                 `SELECT id, shop_name, shop_email, status 
                  FROM shops WHERE id = $1`,
-                [identifier]
+                [identifier],
             );
 
             if (!shop) throw ApiError.notFound("Shop not found");
@@ -611,7 +611,7 @@ class ShopService {
                  SET email_verified = true, 
                      status = CASE WHEN status = 'SUBMITTED' THEN 'EMAIL_VERIFIED' ELSE status END
                  WHERE id = $1`,
-                [identifier]
+                [identifier],
             );
 
             return {
@@ -628,7 +628,7 @@ class ShopService {
             const shop = await db.oneOrNone(
                 `SELECT id, shop_name, shop_email as business_email, status, owner_id
                 FROM shops WHERE id = $1 AND status = 'ACTIVE'`,
-                [identifier]
+                [identifier],
             );
 
             if (!shop) {
@@ -638,13 +638,13 @@ class ShopService {
             // Create session
             const sessionToken = TokenService.generateRandomToken(32);
             const expiresAt = new Date(
-                Date.now() + SHOP_SESSION_HOURS * 60 * 60 * 1000
+                Date.now() + SHOP_SESSION_HOURS * 60 * 60 * 1000,
             );
 
             await db.none(
                 `INSERT INTO shop_sessions (shop_id, session_token, ip_address, user_agent, expires_at)
                 VALUES ($1, $2, $3, $4, $5)`,
-                [shop.id, sessionToken, ip, userAgent, expiresAt]
+                [shop.id, sessionToken, ip, userAgent, expiresAt],
             );
 
             // Update last_login timestamp
@@ -692,7 +692,7 @@ class ShopService {
     static async resendOtp(shopId, purpose = "LOGIN") {
         const shop = await db.oneOrNone(
             `SELECT id, shop_name, shop_email as business_email FROM shops WHERE id = $1`,
-            [shopId]
+            [shopId],
         );
 
         if (!shop) throw ApiError.notFound("Shop not found");
@@ -721,7 +721,7 @@ class ShopService {
             // Invalidate all sessions for security (or specific session if tracked)
             await db.none(
                 "UPDATE shop_sessions SET is_active = FALSE WHERE shop_id = $1",
-                [shopId]
+                [shopId],
             );
         }
 
@@ -740,7 +740,7 @@ class ShopService {
              FROM shop_sessions
              WHERE shop_id = $1 AND is_active = TRUE AND expires_at > NOW()
              ORDER BY last_activity DESC`,
-            [shopId]
+            [shopId],
         );
         return {sessions};
     }
@@ -751,7 +751,7 @@ class ShopService {
     static async revokeSession(shopId, sessionId) {
         const result = await db.result(
             "DELETE FROM shop_sessions WHERE id = $1 AND shop_id = $2",
-            [sessionId, shopId]
+            [sessionId, shopId],
         );
 
         if (result.rowCount === 0) {
@@ -771,7 +771,7 @@ class ShopService {
     static async forgotPassword(email) {
         const shop = await db.oneOrNone(
             "SELECT id, shop_name, shop_email, status FROM shops WHERE shop_email = $1",
-            [email.toLowerCase()]
+            [email.toLowerCase()],
         );
 
         // Always return success to prevent email enumeration
@@ -791,14 +791,14 @@ class ShopService {
         // Invalidate old tokens
         await db.none(
             "UPDATE password_resets SET is_used = TRUE WHERE entity_type = 'SHOP' AND entity_id = $1",
-            [shop.id]
+            [shop.id],
         );
 
         // Store token in Generic password_resets
         await db.none(
             `INSERT INTO password_resets (entity_type, entity_id, token, expires_at)
              VALUES ('SHOP', $1, $2, $3)`,
-            [shop.id, hashedToken, expiry]
+            [shop.id, hashedToken, expiry],
         );
 
         // Create OTP using OtpService (manual email for token+otp)
@@ -815,7 +815,7 @@ class ShopService {
             shop.shop_email,
             resetToken,
             otpCode,
-            shop.shop_name
+            shop.shop_name,
         );
 
         logger.info(`Shop password reset requested: ${shop.id}`);
@@ -839,7 +839,7 @@ class ShopService {
             `SELECT id, entity_id as shop_id
              FROM password_resets
              WHERE token = $1 AND entity_type = 'SHOP' AND is_used = false AND expires_at > NOW()`,
-            [hashedToken]
+            [hashedToken],
         );
 
         if (!reset) {
@@ -864,7 +864,7 @@ class ShopService {
             ]);
             await t.none(
                 "UPDATE password_resets SET is_used = true WHERE id = $1",
-                [reset.id]
+                [reset.id],
             );
             // Invalidate all sessions
             await t.none("DELETE FROM shop_sessions WHERE shop_id = $1", [
@@ -888,7 +888,7 @@ class ShopService {
 
         const shop = await db.oneOrNone(
             "SELECT id, password_hash FROM shops WHERE id = $1",
-            [shopId]
+            [shopId],
         );
 
         if (!shop) {
@@ -897,7 +897,7 @@ class ShopService {
 
         const isValidPassword = await this.comparePassword(
             current_password,
-            shop.password_hash
+            shop.password_hash,
         );
         if (!isValidPassword) {
             throw ApiError.unauthorized("Current password is incorrect");
@@ -934,7 +934,7 @@ class ShopService {
 
         const shop = await db.oneOrNone(
             "SELECT id, shop_name, status FROM shops WHERE id = $1 AND status = 'ACTIVE'",
-            [decoded.shop_id]
+            [decoded.shop_id],
         );
 
         if (!shop) {
@@ -974,7 +974,7 @@ class ShopService {
              JOIN shop_types st ON st.id = s.shop_type_id
              JOIN users u ON u.id = s.owner_id
              WHERE s.id = $1`,
-            [shopId]
+            [shopId],
         );
 
         if (!shop) {
@@ -1081,10 +1081,10 @@ class ShopService {
                 log.action === "LOGIN"
                     ? "SUCCESS"
                     : log.action === "LOGIN_FAILED"
-                    ? "FAILED"
-                    : log.action === "LOGOUT"
-                    ? "LOGOUT"
-                    : "OTHER",
+                      ? "FAILED"
+                      : log.action === "LOGOUT"
+                        ? "LOGOUT"
+                        : "OTHER",
             ip_address: log.ip_address,
             user_agent: log.user_agent,
             device: this._parseUserAgent(log.user_agent),
@@ -1114,7 +1114,7 @@ class ShopService {
                 `INSERT INTO audit_trails 
                     (actor_type, actor_id, action, entity_type, entity_id, ip_address, user_agent, new_values)
                  VALUES ('SHOP', $1, $2, 'SHOP', $1, $3, $4, $5)`,
-                [shopId, action, ip, userAgent, JSON.stringify(details)]
+                [shopId, action, ip, userAgent, JSON.stringify(details)],
             );
         } catch (error) {
             logger.error("Failed to log login event:", error.message);
@@ -1138,7 +1138,7 @@ class ShopService {
              WHERE actor_type = 'SHOP' 
                AND actor_id = $1 
                AND action IN ('LOGIN', 'LOGIN_FAILED')`,
-            [shopId]
+            [shopId],
         );
 
         return {

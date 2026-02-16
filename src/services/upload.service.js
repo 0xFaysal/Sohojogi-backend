@@ -212,9 +212,7 @@ const bankUpload = multer({
         fileSize: MAX_DOC_SIZE,
         files: 1,
     },
-}).fields([
-    {name: "bank_logo", maxCount: 1},
-]);
+}).fields([{name: "bank_logo", maxCount: 1}]);
 
 class UploadService {
     /**

@@ -101,7 +101,8 @@ const adminValidation = {
             .pattern(/^(?:\+?88)?01[3-9]\d{8}$/)
             .required()
             .messages({
-                "string.pattern.base": "Please provide a valid Bangladesh phone number",
+                "string.pattern.base":
+                    "Please provide a valid Bangladesh phone number",
                 "any.required": "Phone number is required",
             }),
         role: Joi.string()
@@ -133,7 +134,9 @@ const adminValidation = {
         phone: Joi.string()
             .pattern(/^(?:\+?88)?01[3-9]\d{8}$/)
             .optional(),
-        role: Joi.string().valid("SUPER_ADMIN", "ADMIN", "MODERATOR").optional(),
+        role: Joi.string()
+            .valid("SUPER_ADMIN", "ADMIN", "MODERATOR")
+            .optional(),
         is_active: Joi.boolean().optional(),
     }),
 
@@ -165,15 +168,21 @@ const adminValidation = {
             "string.max": "Bank name cannot exceed 100 characters",
             "any.required": "Bank name is required",
         }),
-        bank_email: Joi.string().email().max(100).lowercase().required().messages({
-            "string.email": "Please provide a valid bank email",
-            "any.required": "Bank email is required",
-        }),
+        bank_email: Joi.string()
+            .email()
+            .max(100)
+            .lowercase()
+            .required()
+            .messages({
+                "string.email": "Please provide a valid bank email",
+                "any.required": "Bank email is required",
+            }),
         bank_phone: Joi.string()
             .pattern(/^(?:\+?88)?01[3-9]\d{8}$/)
             .required()
             .messages({
-                "string.pattern.base": "Please provide a valid Bangladesh phone number",
+                "string.pattern.base":
+                    "Please provide a valid Bangladesh phone number",
                 "any.required": "Bank phone is required",
             }),
         password: Joi.string()

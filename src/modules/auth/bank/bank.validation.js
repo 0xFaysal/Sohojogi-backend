@@ -148,10 +148,15 @@ const bankValidation = {
             "string.max": "Bank name cannot exceed 100 characters",
             "any.required": "Bank name is required",
         }),
-        business_email: Joi.string().email().max(100).lowercase().required().messages({
-            "string.email": "Please provide a valid business email",
-            "any.required": "Business email is required",
-        }),
+        business_email: Joi.string()
+            .email()
+            .max(100)
+            .lowercase()
+            .required()
+            .messages({
+                "string.email": "Please provide a valid business email",
+                "any.required": "Business email is required",
+            }),
         business_phone: Joi.string().pattern(phoneRegex).required().messages({
             "string.pattern.base":
                 "Please provide a valid Bangladesh phone number",
