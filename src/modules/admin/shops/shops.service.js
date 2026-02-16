@@ -88,13 +88,13 @@ class AdminShopService {
     }
 
     if (divisionId) {
-      conditions.push(`s.division_id = $${paramIndex}`);
+      conditions.push(`a.division = $${paramIndex}`);
       params.push(divisionId);
       paramIndex++;
     }
 
     if (districtId) {
-      conditions.push(`s.district_id = $${paramIndex}`);
+      conditions.push(`a.district = $${paramIndex}`);
       params.push(districtId);
       paramIndex++;
     }
@@ -148,8 +148,8 @@ class AdminShopService {
         u.first_name as owner_first_name,
         u.last_name as owner_last_name,
         u.phone as owner_phone,
-        div.name as division_name,
-        dis.name as district_name,
+        a.division as division_name,
+        a.district as district_name,
         COALESCE(customer_count.total, 0) as total_customers,
         COALESCE(due_count.total, 0) as total_dues,
         COALESCE(due_count.total_amount, 0) as total_due_amount,
@@ -158,8 +158,7 @@ class AdminShopService {
       FROM shops s
       JOIN shop_types st ON st.id = s.shop_type_id
       JOIN users u ON u.id = s.owner_id
-      LEFT JOIN divisions div ON div.id = s.division_id
-      LEFT JOIN districts dis ON dis.id = s.district_id
+      LEFT JOIN addresses a ON a.id = s.address_id
       LEFT JOIN (
         SELECT shop_id, COUNT(*) as total
         FROM shop_customers
@@ -253,18 +252,16 @@ class AdminShopService {
         u.nid_number as owner_nid,
         u.profile_photo as owner_photo,
         u.created_at as owner_since,
-        div.name as division_name,
-        dis.name as district_name,
-        upa.name as upazila_name,
-        a.first_name as approver_first_name,
-        a.last_name as approver_last_name
+        a.division as division_name,
+        a.district as district_name,
+        a.thana as upazila_name,
+        ap.first_name as approver_first_name,
+        ap.last_name as approver_last_name
       FROM shops s
       JOIN shop_types st ON st.id = s.shop_type_id
       JOIN users u ON u.id = s.owner_id
-      LEFT JOIN divisions div ON div.id = s.division_id
-      LEFT JOIN districts dis ON dis.id = s.district_id
-      LEFT JOIN upazilas upa ON upa.id = s.upazila_id
-      LEFT JOIN admins a ON a.id = s.approved_by
+      LEFT JOIN addresses a ON a.id = s.address_id
+      LEFT JOIN admins ap ON ap.id = s.approved_by
       WHERE s.id = $1
     `, [shopId]);
 
@@ -427,7 +424,7 @@ class AdminShopService {
     const allowedFields = [
       'shop_name', 'shop_email', 'shop_phone', 'description',
       'address', 'shop_type_id', 'tier_type', 'is_open',
-      'operating_hours', 'division_id', 'district_id', 'upazila_id'
+      'operating_hours'
     ];
 
     const updates = [];
@@ -444,10 +441,7 @@ class AdminShopService {
       shopTypeId: 'shop_type_id',
       tier: 'tier_type',
       isOpen: 'is_open',
-      operatingHours: 'operating_hours',
-      divisionId: 'division_id',
-      districtId: 'district_id',
-      upazilaId: 'upazila_id'
+      operatingHours: 'operating_hours'
     };
 
     for (const [key, value] of Object.entries(updateData)) {
@@ -869,10 +863,11 @@ class AdminShopService {
 
     // Get shops by division
     const shopsByDivision = await db.manyOrNone(`
-      SELECT d.name as division, COUNT(s.id) as count
-      FROM divisions d
-      LEFT JOIN shops s ON s.division_id = d.id AND s.status != 'DELETED'
-      GROUP BY d.id, d.name
+      SELECT a.division as division, COUNT(s.id) as count
+      FROM shops s
+      LEFT JOIN addresses a ON a.id = s.address_id
+      WHERE s.status != 'DELETED' AND a.division IS NOT NULL
+      GROUP BY a.division
       ORDER BY count DESC
     `);
 

@@ -1211,7 +1211,7 @@ class AdminAuditService {
           'BANK' as entity_type,
           bsess.id as session_id,
           bsess.bank_id as entity_id,
-          b.bank_code as entity_name,
+          b.bank_name as entity_name,
           b.bank_name as display_name,
           'BANK' as role,
           bsess.device_info,

@@ -1,21 +1,9 @@
 /**
- * Admin Bank Management Controller
- * =================================
+ * Admin Bank Management Controller (Simplified)
+ * ===============================================
  * HTTP handlers for admin bank management endpoints
  * 
- * Features:
- * - A-BNK-001: View All Banks [H]
- * - A-BNK-002: Create Bank Account [H]
- * - A-BNK-003: View Bank Profile [H]
- * - A-BNK-004: Edit Bank Details [M]
- * - A-BNK-005: View Bank Loan Portfolio [H]
- * - A-BNK-006: View Bank Commission [H]
- * - A-BNK-007: Generate API Keys [M]
- * - A-BNK-008: Revoke API Keys [M]
- * - A-BNK-009: Suspend Bank [H]
- * - A-BNK-010: Activate Bank [M]
- * - A-BNK-011: Delete Bank [H]
- * - A-BNK-012: View Bank Activity [M]
+ * NOTE: Single bank system. No branches, contacts, documents, API keys.
  */
 
 const banksService = require('./banks.service');
@@ -23,15 +11,15 @@ const logger = require('../../../utils/logger');
 
 class AdminBankController {
   /**
-   * A-BNK-001: Get all banks with filters
+   * A-BNK-001: Get the platform bank
    * GET /api/v1/admin/banks
    */
-  async getBanks(req, res, next) {
+  async getBank(req, res, next) {
     try {
-      const result = await banksService.getBanks(req.query);
+      const result = await banksService.getBank();
       res.json({
         success: true,
-        message: 'Banks retrieved successfully',
+        message: 'Bank retrieved successfully',
         data: result
       });
     } catch (error) {
@@ -57,7 +45,7 @@ class AdminBankController {
   }
 
   /**
-   * A-BNK-002: Create new bank
+   * A-BNK-002: Create the platform bank
    * POST /api/v1/admin/banks
    */
   async createBank(req, res, next) {
@@ -155,66 +143,6 @@ class AdminBankController {
   }
 
   /**
-   * Get bank API keys
-   * GET /api/v1/admin/banks/:bankId/api-keys
-   */
-  async getBankApiKeys(req, res, next) {
-    try {
-      const keys = await banksService.getBankApiKeys(req.params.bankId);
-      res.json({
-        success: true,
-        message: 'Bank API keys retrieved successfully',
-        data: { api_keys: keys }
-      });
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  /**
-   * A-BNK-007: Generate API key for bank
-   * POST /api/v1/admin/banks/:bankId/api-keys
-   */
-  async generateApiKey(req, res, next) {
-    try {
-      const result = await banksService.generateApiKey(
-        req.params.bankId,
-        { ...req.body, ipAddress: req.ip },
-        req.admin.id
-      );
-      res.status(201).json({
-        success: true,
-        message: 'API key generated successfully',
-        data: result
-      });
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  /**
-   * A-BNK-008: Revoke API key
-   * DELETE /api/v1/admin/banks/:bankId/api-keys/:keyId
-   */
-  async revokeApiKey(req, res, next) {
-    try {
-      const result = await banksService.revokeApiKey(
-        req.params.bankId,
-        req.params.keyId,
-        req.admin.id,
-        req.body.reason
-      );
-      res.json({
-        success: true,
-        message: 'API key revoked successfully',
-        data: result
-      });
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  /**
    * A-BNK-009: Suspend bank
    * POST /api/v1/admin/banks/:bankId/suspend
    */
@@ -290,27 +218,6 @@ class AdminBankController {
       res.json({
         success: true,
         message: 'Bank activity retrieved successfully',
-        data: result
-      });
-    } catch (error) {
-      next(error);
-    }
-  }
-
-  /**
-   * Add bank branch
-   * POST /api/v1/admin/banks/:bankId/branches
-   */
-  async addBankBranch(req, res, next) {
-    try {
-      const result = await banksService.addBankBranch(
-        req.params.bankId,
-        req.body,
-        req.admin.id
-      );
-      res.status(201).json({
-        success: true,
-        message: 'Bank branch added successfully',
         data: result
       });
     } catch (error) {

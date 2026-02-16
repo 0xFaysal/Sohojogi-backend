@@ -40,30 +40,20 @@ class ProfileService {
                 -- Present Address
                 pa.id as present_address_id,
                 pa.detailed_address as present_detailed_address,
-                pdiv.id as present_division_id,
-                pdiv.division_name as present_division,
-                pdist.id as present_district_id,
-                pdist.district_name as present_district,
-                pth.id as present_thana_id,
-                pth.thana_name as present_thana,
+                pa.division as present_division,
+                pa.district as present_district,
+                pa.thana as present_thana,
+                pa.post_office as present_post_office,
                 -- Permanent Address
                 perm.id as permanent_address_id,
                 perm.detailed_address as permanent_detailed_address,
-                permdiv.id as permanent_division_id,
-                permdiv.division_name as permanent_division,
-                permdist.id as permanent_district_id,
-                permdist.district_name as permanent_district,
-                permth.id as permanent_thana_id,
-                permth.thana_name as permanent_thana
+                perm.division as permanent_division,
+                perm.district as permanent_district,
+                perm.thana as permanent_thana,
+                perm.post_office as permanent_post_office
             FROM users u
             LEFT JOIN addresses pa ON u.present_address_id = pa.id
-            LEFT JOIN divisions pdiv ON pa.division_id = pdiv.id
-            LEFT JOIN districts pdist ON pa.district_id = pdist.id
-            LEFT JOIN thanas pth ON pa.thana_id = pth.id
             LEFT JOIN addresses perm ON u.permanent_address_id = perm.id
-            LEFT JOIN divisions permdiv ON perm.division_id = permdiv.id
-            LEFT JOIN districts permdist ON perm.district_id = permdist.id
-            LEFT JOIN thanas permth ON perm.thana_id = permth.id
             WHERE u.id = $1 AND u.deleted_at IS NULL
         `,
             [userId],
@@ -102,36 +92,20 @@ class ProfileService {
                 present_address: user.present_address_id
                     ? {
                           id: user.present_address_id,
-                          division: {
-                              id: user.present_division_id,
-                              name: user.present_division,
-                          },
-                          district: {
-                              id: user.present_district_id,
-                              name: user.present_district,
-                          },
-                          thana: {
-                              id: user.present_thana_id,
-                              name: user.present_thana,
-                          },
+                          division: user.present_division,
+                          district: user.present_district,
+                          thana: user.present_thana,
+                          post_office: user.present_post_office,
                           detailed_address: user.present_detailed_address,
                       }
                     : null,
                 permanent_address: user.permanent_address_id
                     ? {
                           id: user.permanent_address_id,
-                          division: {
-                              id: user.permanent_division_id,
-                              name: user.permanent_division,
-                          },
-                          district: {
-                              id: user.permanent_district_id,
-                              name: user.permanent_district,
-                          },
-                          thana: {
-                              id: user.permanent_thana_id,
-                              name: user.permanent_thana,
-                          },
+                          division: user.permanent_division,
+                          district: user.permanent_district,
+                          thana: user.permanent_thana,
+                          post_office: user.permanent_post_office,
                           detailed_address: user.permanent_detailed_address,
                       }
                     : null,
@@ -476,14 +450,9 @@ class ProfileService {
         const user = await db.oneOrNone(
             `SELECT 
                 u.${addressField} as address_id,
-                a.id, a.division_id, a.district_id, a.thana_id, a.post_office_id, a.detailed_address,
-                pdiv.division_name, pdist.district_name, pth.thana_name, po.post_office_name
+                a.id, a.division, a.district, a.thana, a.post_office, a.detailed_address
             FROM users u
             LEFT JOIN addresses a ON u.${addressField} = a.id
-            LEFT JOIN divisions pdiv ON a.division_id = pdiv.id
-            LEFT JOIN districts pdist ON a.district_id = pdist.id
-            LEFT JOIN thanas pth ON a.thana_id = pth.id
-            LEFT JOIN post_offices po ON a.post_office_id = po.id
             WHERE u.id = $1 AND u.deleted_at IS NULL`,
             [userId],
         );
@@ -498,25 +467,21 @@ class ProfileService {
 
         return {
             id: user.address_id,
-            division_id: user.division_id,
-            district_id: user.district_id,
-            thana_id: user.thana_id,
-            post_office_id: user.post_office_id,
+            division: user.division,
+            district: user.district,
+            thana: user.thana,
+            post_office: user.post_office,
             detailed_address: user.detailed_address,
-            division_name: user.division_name,
-            district_name: user.district_name,
-            thana_name: user.thana_name,
-            post_office_name: user.post_office_name,
         };
     }
 
     static async updateAddress(userId, addressData) {
         const {
             address_type,
-            division_id,
-            district_id,
-            thana_id,
-            post_office_id,
+            division,
+            district,
+            thana,
+            post_office,
             detailed_address,
         } = addressData;
         const addressField =
@@ -524,23 +489,7 @@ class ProfileService {
                 ? "present_address_id"
                 : "permanent_address_id";
 
-        // Validate location IDs exist
-        const locationValid = await db.oneOrNone(
-            `
-            SELECT t.id 
-            FROM thanas t
-            JOIN districts d ON t.district_id = d.id
-            JOIN divisions div ON d.division_id = div.id
-            WHERE t.id = $1 AND d.id = $2 AND div.id = $3
-        `,
-            [thana_id, district_id, division_id],
-        );
-
-        if (!locationValid) {
-            throw ApiError.badRequest(
-                "Invalid location combination (division/district/thana mismatch)",
-            );
-        }
+        // Address fields are text-based - no database lookup needed
 
         return await db.tx(async (t) => {
             // Get user's current address ID
@@ -560,15 +509,15 @@ class ProfileService {
                 await t.none(
                     `
                     UPDATE addresses 
-                    SET division_id = $1, district_id = $2, thana_id = $3, 
-                        post_office_id = $4, detailed_address = $5, updated_at = NOW()
+                    SET division = $1, district = $2, thana = $3, 
+                        post_office = $4, detailed_address = $5, updated_at = NOW()
                     WHERE id = $6
                 `,
                     [
-                        division_id,
-                        district_id,
-                        thana_id,
-                        post_office_id || null,
+                        division,
+                        district,
+                        thana,
+                        post_office || null,
                         detailed_address,
                         user.address_id,
                     ],
@@ -578,16 +527,16 @@ class ProfileService {
                 // Create new address
                 const newAddress = await t.one(
                     `
-                    INSERT INTO addresses (entity_type, entity_id, division_id, district_id, thana_id, post_office_id, detailed_address)
+                    INSERT INTO addresses (entity_type, entity_id, division, district, thana, post_office, detailed_address)
                     VALUES ('USER', $1, $2, $3, $4, $5, $6)
                     RETURNING id
                 `,
                     [
                         userId,
-                        division_id,
-                        district_id,
-                        thana_id,
-                        post_office_id || null,
+                        division,
+                        district,
+                        thana,
+                        post_office || null,
                         detailed_address,
                     ],
                 );

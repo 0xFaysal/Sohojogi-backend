@@ -313,8 +313,7 @@ class LoansService {
           lp.required_documents,
           b.id as bank_id,
           b.bank_name,
-          b.bank_code,
-          b.logo as bank_logo,
+          b.bank_logo,
           CASE WHEN $1 >= lp.min_credit_score THEN true ELSE false END as is_eligible
         FROM loan_products lp
         INNER JOIN banks b ON lp.bank_id = b.id AND b.status = 'ACTIVE'
@@ -385,10 +384,9 @@ class LoansService {
           lp.required_documents,
           b.id as bank_id,
           b.bank_name,
-          b.bank_code,
-          b.logo as bank_logo,
-          b.contact_email as bank_email,
-          b.contact_phone as bank_phone
+          b.bank_logo,
+          b.bank_email,
+          b.bank_phone
         FROM loan_products lp
         INNER JOIN banks b ON lp.bank_id = b.id
         WHERE lp.id = $1 AND lp.is_active = true`,
@@ -775,7 +773,7 @@ class LoansService {
           lp.product_name,
           lp.interest_type,
           b.bank_name,
-          b.logo as bank_logo,
+          b.bank_logo,
           s.shop_name
         FROM loan_applications la
         INNER JOIN loan_products lp ON la.product_id = lp.id
@@ -893,7 +891,7 @@ class LoansService {
           la.created_at,
           lp.product_name,
           b.bank_name,
-          b.logo as bank_logo,
+          b.bank_logo,
           s.shop_name
         FROM loan_applications la
         INNER JOIN loan_products lp ON la.product_id = lp.id
@@ -1025,7 +1023,7 @@ class LoansService {
           l.late_fees_accumulated,
           l.created_at,
           b.bank_name,
-          b.logo as bank_logo,
+          b.bank_logo,
           s.shop_name,
           lp.product_name
         FROM loans l
@@ -1076,8 +1074,8 @@ class LoansService {
         `SELECT 
           l.*,
           b.bank_name,
-          b.logo as bank_logo,
-          b.contact_phone as bank_phone,
+          b.bank_logo,
+          b.bank_phone,
           s.shop_name,
           lp.product_name,
           lp.interest_type,
@@ -1425,7 +1423,7 @@ class LoansService {
           l.closed_at,
           l.created_at,
           b.bank_name,
-          b.logo as bank_logo,
+          b.bank_logo,
           lp.product_name
         FROM loans l
         INNER JOIN banks b ON l.bank_id = b.id
@@ -1539,7 +1537,7 @@ class LoansService {
           lp.processing_fee_fixed,
           b.id as bank_id,
           b.bank_name,
-          b.logo as bank_logo,
+          b.bank_logo,
           LEAST(lp.max_amount, $2 * $3) as pre_approved_amount
         FROM loan_products lp
         INNER JOIN banks b ON lp.bank_id = b.id
@@ -1658,15 +1656,14 @@ class LoansService {
         `SELECT 
           b.id,
           b.bank_name,
-          b.bank_code,
-          b.logo,
+          b.bank_logo,
           COUNT(lp.id) as product_count,
           MIN(lp.interest_rate) as min_interest_rate,
           MAX(lp.max_amount) as max_loan_amount
         FROM banks b
         INNER JOIN loan_products lp ON b.id = lp.bank_id AND lp.is_active = true
         WHERE b.status = 'ACTIVE'
-        GROUP BY b.id, b.bank_name, b.bank_code, b.logo
+        GROUP BY b.id, b.bank_name, b.bank_logo
         ORDER BY b.bank_name`
       );
 

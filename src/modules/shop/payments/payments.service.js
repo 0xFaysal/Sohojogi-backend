@@ -1348,7 +1348,7 @@ class ShopPaymentsService {
         l.loan_code, l.approved_amount, l.interest_rate, l.tenure_months,
         l.monthly_emi, l.status as loan_status, l.approved_at,
         u.id as user_id, u.first_name, u.last_name, u.phone, u.email,
-        b.id as bank_id, b.bank_name, b.bank_code,
+        b.id as bank_id, b.bank_name,
         sba.account_number, sba.bank_name as shop_bank, sba.account_holder_name
        FROM loan_disbursements ld
        JOIN loans l ON l.id = ld.loan_id
@@ -1393,8 +1393,7 @@ class ShopPaymentsService {
       },
       bank: {
         id: d.bank_id,
-        name: d.bank_name,
-        code: d.bank_code
+        name: d.bank_name
       },
       receiving_account: {
         bank: d.shop_bank,

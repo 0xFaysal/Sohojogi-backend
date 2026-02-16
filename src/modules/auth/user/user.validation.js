@@ -7,27 +7,29 @@ const passwordRegex =
 const nidRegex = /^(\d{10}|\d{17})$/; // Bangladesh NID: 10 or 17 digits
 const usernameRegex = /^[a-zA-Z0-9_]+$/; // Alphanumeric with underscore
 
-// Address schema (reusable)
+// Address schema (reusable) - stores text values directly (no FK IDs)
 const addressSchema = Joi.object({
-    division_id: Joi.number().integer().positive().required().messages({
-        "number.base": "Division must be selected",
+    division: Joi.string().min(2).max(100).required().messages({
+        "string.base": "Division must be selected",
+        "string.min": "Division name is too short",
         "any.required": "Division is required",
     }),
-    district_id: Joi.number().integer().positive().required().messages({
-        "number.base": "District must be selected",
+    district: Joi.string().min(2).max(100).required().messages({
+        "string.base": "District must be selected",
+        "string.min": "District name is too short",
         "any.required": "District is required",
     }),
-    thana_id: Joi.number().integer().positive().required().messages({
-        "number.base": "Thana/Upazila must be selected",
+    thana: Joi.string().min(2).max(100).required().messages({
+        "string.base": "Thana/Upazila must be selected",
+        "string.min": "Thana name is too short",
         "any.required": "Thana/Upazila is required",
     }),
-    post_office_id: Joi.number()
-        .integer()
-        .positive()
+    post_office: Joi.string()
+        .max(100)
         .optional()
-        .allow(null)
+        .allow(null, "")
         .messages({
-            "number.base": "Post Office must be selected",
+            "string.base": "Post Office must be a string",
         }),
     detailed_address: Joi.string().min(10).max(500).required().messages({
         "string.min": "Detailed address must be at least 10 characters",

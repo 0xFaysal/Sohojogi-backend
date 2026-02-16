@@ -62,17 +62,17 @@ class ShopDiscoveryService {
       }
 
       if (divisionId) {
-        conditions.push(`a.division_id = $${paramIndex++}`);
+        conditions.push(`a.division = $${paramIndex++}`);
         params.push(divisionId);
       }
 
       if (districtId) {
-        conditions.push(`a.district_id = $${paramIndex++}`);
+        conditions.push(`a.district = $${paramIndex++}`);
         params.push(districtId);
       }
 
       if (thanaId) {
-        conditions.push(`a.thana_id = $${paramIndex++}`);
+        conditions.push(`a.thana = $${paramIndex++}`);
         params.push(thanaId);
       }
 
@@ -141,12 +141,9 @@ class ShopDiscoveryService {
           st.type_name as shop_type,
           st.icon as shop_type_icon,
           a.detailed_address,
-          d.division_name,
-          d.division_name_bn,
-          di.district_name,
-          di.district_name_bn,
-          t.thana_name,
-          t.thana_name_bn,
+          a.division as division_name,
+          a.district as district_name,
+          a.thana as thana_name,
           a.latitude,
           a.longitude,
           COALESCE((
@@ -168,9 +165,6 @@ class ShopDiscoveryService {
         FROM shops s
         INNER JOIN shop_types st ON s.shop_type_id = st.type_id
         INNER JOIN addresses a ON s.address_id = a.address_id
-        INNER JOIN divisions d ON a.division_id = d.division_id
-        INNER JOIN districts di ON a.district_id = di.district_id
-        INNER JOIN thanas t ON a.thana_id = t.thana_id
         ${favoriteJoin}
         WHERE ${conditions.join(' AND ')}
         ORDER BY ${sortColumn} ${order}
@@ -258,17 +252,10 @@ class ShopDiscoveryService {
           a.detailed_address,
           a.latitude,
           a.longitude,
-          d.division_id,
-          d.division_name,
-          d.division_name_bn,
-          di.district_id,
-          di.district_name,
-          di.district_name_bn,
-          t.thana_id,
-          t.thana_name,
-          t.thana_name_bn,
-          po.postal_code,
-          po.post_office_name,
+          a.division as division_name,
+          a.district as district_name,
+          a.thana as thana_name,
+          a.post_office as post_office_name,
           COALESCE((
             SELECT AVG(r.rating) 
             FROM reviews r 
@@ -305,10 +292,6 @@ class ShopDiscoveryService {
         FROM shops s
         INNER JOIN shop_types st ON s.shop_type_id = st.type_id
         INNER JOIN addresses a ON s.address_id = a.address_id
-        INNER JOIN divisions d ON a.division_id = d.division_id
-        INNER JOIN districts di ON a.district_id = di.district_id
-        INNER JOIN thanas t ON a.thana_id = t.thana_id
-        LEFT JOIN post_offices po ON a.post_office_id = po.post_office_id
         LEFT JOIN customer_stats ON s.id = customer_stats.shop_id
         ${favoriteJoin}
         WHERE s.id = $1 AND s.status = 'APPROVED'
@@ -539,8 +522,8 @@ class ShopDiscoveryService {
           s.shop_logo,
           st.type_name as shop_type,
           a.detailed_address,
-          di.district_name,
-          t.thana_name,
+          a.district as district_name,
+          a.thana as thana_name,
           COALESCE((
             SELECT AVG(r.rating) 
             FROM reviews r 
@@ -559,8 +542,6 @@ class ShopDiscoveryService {
         INNER JOIN shops s ON ss.shop_id = s.id
         INNER JOIN shop_types st ON s.shop_type_id = st.type_id
         INNER JOIN addresses a ON s.address_id = a.address_id
-        INNER JOIN districts di ON a.district_id = di.district_id
-        INNER JOIN thanas t ON a.thana_id = t.thana_id
         WHERE ss.user_id = $1 AND s.status = 'APPROVED'
         ORDER BY ss.created_at DESC
         LIMIT $2 OFFSET $3
@@ -919,8 +900,8 @@ class ShopDiscoveryService {
           a.detailed_address,
           a.latitude,
           a.longitude,
-          di.district_name,
-          t.thana_name,
+          a.district as district_name,
+          a.thana as thana_name,
           COALESCE((
             SELECT AVG(r.rating) 
             FROM reviews r 
@@ -946,8 +927,6 @@ class ShopDiscoveryService {
         FROM shops s
         INNER JOIN shop_types st ON s.shop_type_id = st.type_id
         INNER JOIN addresses a ON s.address_id = a.address_id
-        INNER JOIN districts di ON a.district_id = di.district_id
-        INNER JOIN thanas t ON a.thana_id = t.thana_id
         ${favoriteJoin}
         WHERE ${conditions.join(' AND ')}
         AND (

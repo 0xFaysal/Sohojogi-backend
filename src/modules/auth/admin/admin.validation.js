@@ -165,26 +165,16 @@ const adminValidation = {
             "string.max": "Bank name cannot exceed 100 characters",
             "any.required": "Bank name is required",
         }),
-        bank_code: Joi.string()
-            .alphanum()
-            .min(2)
-            .max(20)
-            .uppercase()
-            .required()
-            .messages({
-                "string.alphanum": "Bank code must be alphanumeric",
-                "any.required": "Bank code is required",
-            }),
-        business_email: Joi.string().email().max(100).lowercase().required().messages({
-            "string.email": "Please provide a valid business email",
-            "any.required": "Business email is required",
+        bank_email: Joi.string().email().max(100).lowercase().required().messages({
+            "string.email": "Please provide a valid bank email",
+            "any.required": "Bank email is required",
         }),
-        business_phone: Joi.string()
+        bank_phone: Joi.string()
             .pattern(/^(?:\+?88)?01[3-9]\d{8}$/)
             .required()
             .messages({
                 "string.pattern.base": "Please provide a valid Bangladesh phone number",
-                "any.required": "Business phone is required",
+                "any.required": "Bank phone is required",
             }),
         password: Joi.string()
             .min(12)
@@ -197,19 +187,6 @@ const adminValidation = {
                     "Password must contain uppercase, lowercase, number, and special character",
                 "any.required": "Password is required",
             }),
-        website: Joi.string().uri().optional().allow(""),
-        description: Joi.string().max(1000).optional().allow(""),
-
-        // Loan settings
-        min_loan_amount: Joi.number().positive().required(),
-        max_loan_amount: Joi.number()
-            .positive()
-            .greater(Joi.ref("min_loan_amount"))
-            .required(),
-        interest_rate: Joi.number().min(0).max(100).required(),
-        processing_fee: Joi.number().min(0).max(100).default(0),
-        late_payment_fee: Joi.number().min(0).max(100).default(0),
-        min_credit_score: Joi.number().integer().min(0).max(1000).default(300),
     }),
 };
 

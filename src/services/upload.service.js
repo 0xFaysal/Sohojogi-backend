@@ -203,23 +203,17 @@ const shopUpload = multer({
 ]);
 
 /**
- * Create multer upload middleware for bank documents
- * - bank_license_doc
- * - bank_logo
- * - authorization_letter
+ * Create multer upload middleware for bank logo
  */
 const bankUpload = multer({
     storage,
     fileFilter: documentFilter,
     limits: {
         fileSize: MAX_DOC_SIZE,
-        files: 5,
+        files: 1,
     },
 }).fields([
-    {name: "bank_license_doc", maxCount: 1},
     {name: "bank_logo", maxCount: 1},
-    {name: "authorization_letter", maxCount: 1},
-    {name: "bank_documents", maxCount: 5},
 ]);
 
 class UploadService {

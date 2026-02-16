@@ -140,7 +140,7 @@ const bankValidation = {
 
     // ==================================
     // BANK CREATION (Admin Only)
-    // Used by admin module
+    // Simplified - minimal fields, no address
     // ==================================
     create: Joi.object({
         bank_name: Joi.string().min(2).max(100).required().messages({
@@ -148,16 +148,6 @@ const bankValidation = {
             "string.max": "Bank name cannot exceed 100 characters",
             "any.required": "Bank name is required",
         }),
-        bank_code: Joi.string()
-            .alphanum()
-            .min(2)
-            .max(20)
-            .uppercase()
-            .required()
-            .messages({
-                "string.alphanum": "Bank code must be alphanumeric",
-                "any.required": "Bank code is required",
-            }),
         business_email: Joi.string().email().max(100).lowercase().required().messages({
             "string.email": "Please provide a valid business email",
             "any.required": "Business email is required",
@@ -178,34 +168,7 @@ const bankValidation = {
                     "Password must contain uppercase, lowercase, number, and special character",
                 "any.required": "Password is required",
             }),
-        website: Joi.string().uri().optional().allow(""),
-        description: Joi.string().max(1000).optional().allow(""),
-        
-        // Loan settings
-        min_loan_amount: Joi.number().positive().required().messages({
-            "number.positive": "Minimum loan amount must be positive",
-            "any.required": "Minimum loan amount is required",
-        }),
-        max_loan_amount: Joi.number().positive().greater(Joi.ref("min_loan_amount")).required().messages({
-            "number.greater": "Maximum loan amount must be greater than minimum",
-            "any.required": "Maximum loan amount is required",
-        }),
-        interest_rate: Joi.number().min(0).max(100).required().messages({
-            "number.min": "Interest rate cannot be negative",
-            "number.max": "Interest rate cannot exceed 100%",
-            "any.required": "Interest rate is required",
-        }),
-        processing_fee: Joi.number().min(0).max(100).default(0),
-        late_payment_fee: Joi.number().min(0).max(100).default(0),
-        min_credit_score: Joi.number().integer().min(0).max(1000).default(300),
-        
-        // Address
-        address: Joi.object({
-            division_id: Joi.number().integer().positive().required(),
-            district_id: Joi.number().integer().positive().required(),
-            thana_id: Joi.number().integer().positive().required(),
-            detailed_address: Joi.string().min(10).max(500).required(),
-        }).required(),
+        bank_logo: Joi.string().uri().optional().allow(""),
     }),
 };
 

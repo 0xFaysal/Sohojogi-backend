@@ -150,22 +150,21 @@ const profileValidation = {
             address_type: Joi.string()
                 .valid("PRESENT", "PERMANENT")
                 .required(),
-            division_id: Joi.number()
-                .integer()
-                .positive()
+            division: Joi.string()
+                .min(2)
+                .max(100)
                 .required(),
-            district_id: Joi.number()
-                .integer()
-                .positive()
+            district: Joi.string()
+                .min(2)
+                .max(100)
                 .required(),
-            thana_id: Joi.number()
-                .integer()
-                .positive()
+            thana: Joi.string()
+                .min(2)
+                .max(100)
                 .required(),
-            post_office_id: Joi.number()
-                .integer()
-                .positive()
-                .allow(null),
+            post_office: Joi.string()
+                .max(100)
+                .allow(null, ""),
             detailed_address: Joi.string()
                 .min(5)
                 .max(500)

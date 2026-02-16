@@ -197,7 +197,7 @@ class ShopService {
             throw ApiError.badRequest("Invalid or inactive shop type");
         }
 
-        // ========== VALIDATE LOCATION ==========
+        // ========== VALIDATE ADDRESS ==========
         // Parse address if it's a string
         let parsedAddress = shop_address;
         if (typeof shop_address === "string") {
@@ -208,13 +208,8 @@ class ShopService {
             }
         }
 
-        const LocationService = require("../../location/location.service");
-        await LocationService.validateLocationHierarchy(
-            parsedAddress.division_id,
-            parsedAddress.district_id,
-            parsedAddress.thana_id,
-            parsedAddress.post_office_id
-        );
+        // Address fields are text-based (division, district, thana, post_office)
+        // Validated by Joi schema - no database lookup needed
 
         // ========== FILE VALIDATION ==========
         // Required: trade_license_doc and tin_certificate_doc
@@ -261,16 +256,16 @@ class ShopService {
             await t.one(
                 `INSERT INTO addresses (
                     entity_type, entity_id,
-                    division_id, district_id, thana_id, post_office_id, 
+                    division, district, thana, post_office, 
                     detailed_address
                 ) VALUES ('SHOP', $1, $2, $3, $4, $5, $6)
                 RETURNING id`,
                 [
                     newShop.id,
-                    parsedAddress.division_id,
-                    parsedAddress.district_id,
-                    parsedAddress.thana_id,
-                    parsedAddress.post_office_id || null,
+                    parsedAddress.division,
+                    parsedAddress.district,
+                    parsedAddress.thana,
+                    parsedAddress.post_office || null,
                     parsedAddress.detailed_address,
                 ]
             );

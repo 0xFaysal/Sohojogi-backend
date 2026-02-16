@@ -1423,8 +1423,8 @@ class CommonNotificationsService {
       const shop = await db.oneOrNone('SELECT shop_email FROM shops WHERE id = $1', [entityId]);
       email = shop?.shop_email;
     } else if (entityType === 'BANK') {
-      const bank = await db.oneOrNone('SELECT contact_email FROM banks WHERE id = $1', [entityId]);
-      email = bank?.contact_email;
+      const bank = await db.oneOrNone('SELECT bank_email FROM banks WHERE id = $1', [entityId]);
+      email = bank?.bank_email;
     } else if (entityType === 'ADMIN') {
       const admin = await db.oneOrNone('SELECT email FROM admins WHERE id = $1', [entityId]);
       email = admin?.email;
@@ -1452,8 +1452,8 @@ class CommonNotificationsService {
       const shop = await db.oneOrNone('SELECT shop_phone FROM shops WHERE id = $1', [entityId]);
       phone = shop?.shop_phone;
     } else if (entityType === 'BANK') {
-      const bank = await db.oneOrNone('SELECT contact_phone FROM banks WHERE id = $1', [entityId]);
-      phone = bank?.contact_phone;
+      const bank = await db.oneOrNone('SELECT bank_phone FROM banks WHERE id = $1', [entityId]);
+      phone = bank?.bank_phone;
     }
 
     if (phone) {

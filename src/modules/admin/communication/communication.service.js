@@ -1499,10 +1499,10 @@ class AdminCommunicationService {
 
         case "BANK":
           const bank = await db.oneOrNone(
-            `SELECT contact_email FROM banks WHERE id = $1 AND contact_email IS NOT NULL`,
+            `SELECT bank_email FROM banks WHERE id = $1 AND bank_email IS NOT NULL`,
             [recipient.id]
           );
-          if (bank) email = bank.contact_email;
+          if (bank) email = bank.bank_email;
           break;
       }
 
@@ -1543,10 +1543,10 @@ class AdminCommunicationService {
 
         case "BANK":
           const bank = await db.oneOrNone(
-            `SELECT contact_phone FROM banks WHERE id = $1 AND contact_phone IS NOT NULL`,
+            `SELECT bank_phone FROM banks WHERE id = $1 AND bank_phone IS NOT NULL`,
             [recipient.id]
           );
-          if (bank) phone = bank.contact_phone;
+          if (bank) phone = bank.bank_phone;
           break;
       }
 

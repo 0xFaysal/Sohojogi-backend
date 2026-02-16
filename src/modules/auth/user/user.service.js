@@ -237,29 +237,15 @@ class UserService {
         const {UploadService} = require("../../../services/upload.service");
         const nidFiles = UploadService.validateNidUpload(files);
 
-        // ========== LOCATION VALIDATION ==========
-        const LocationService = require("../../location/location.service");
+        // ========== ADDRESS VALIDATION ==========
+        // Address fields are text-based (division, district, thana, post_office)
+        // Validated by Joi schema - no database lookup needed
+        // Frontend provides values from static bangladeshGeo data
 
-        // Validate present address hierarchy
-        await LocationService.validateLocationHierarchy(
-            present_address.division_id,
-            present_address.district_id,
-            present_address.thana_id,
-            present_address.post_office_id,
-        );
-
-        // Validate permanent address hierarchy (if different from present)
+        // Validate permanent address (if different from present)
         const permanentAddrData = same_as_present
             ? present_address
             : permanent_address;
-        if (!same_as_present) {
-            await LocationService.validateLocationHierarchy(
-                permanent_address.division_id,
-                permanent_address.district_id,
-                permanent_address.thana_id,
-                permanent_address.post_office_id,
-            );
-        }
 
         // ========== CREATE USER (Transaction) ==========
         const passwordHash = await this.hashPassword(password);
@@ -295,16 +281,16 @@ class UserService {
             // 2. Create present address
             const presentAddr = await t.one(
                 `INSERT INTO addresses (
-                    entity_type, entity_id, division_id, district_id, thana_id,
-                    post_office_id, detailed_address
+                    entity_type, entity_id, division, district, thana,
+                    post_office, detailed_address
                 ) VALUES ('USER_PRESENT', $1, $2, $3, $4, $5, $6)
                 RETURNING id`,
                 [
                     newUser.id,
-                    present_address.division_id,
-                    present_address.district_id,
-                    present_address.thana_id,
-                    present_address.post_office_id || null,
+                    present_address.division,
+                    present_address.district,
+                    present_address.thana,
+                    present_address.post_office || null,
                     present_address.detailed_address,
                 ],
             );
@@ -312,16 +298,16 @@ class UserService {
             // 3. Create permanent address
             const permanentAddr = await t.one(
                 `INSERT INTO addresses (
-                    entity_type, entity_id, division_id, district_id, thana_id,
-                    post_office_id, detailed_address
+                    entity_type, entity_id, division, district, thana,
+                    post_office, detailed_address
                 ) VALUES ('USER_PERMANENT', $1, $2, $3, $4, $5, $6)
                 RETURNING id`,
                 [
                     newUser.id,
-                    permanentAddrData.division_id,
-                    permanentAddrData.district_id,
-                    permanentAddrData.thana_id,
-                    permanentAddrData.post_office_id || null,
+                    permanentAddrData.division,
+                    permanentAddrData.district,
+                    permanentAddrData.thana,
+                    permanentAddrData.post_office || null,
                     permanentAddrData.detailed_address,
                 ],
             );

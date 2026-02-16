@@ -198,7 +198,7 @@ class BankService {
 
         // Update last login
         await db.none(
-            "UPDATE banks SET last_login = NOW(), login_count = COALESCE(login_count, 0) + 1 WHERE id = $1",
+            "UPDATE banks SET last_login = NOW() WHERE id = $1",
             [bank_id]
         );
 
@@ -467,12 +467,8 @@ class BankService {
 
     static async getProfile(bankId) {
         const bank = await db.oneOrNone(
-            `SELECT id, bank_name, bank_code, bank_email, bank_phone,
-                    website, description, status, logo_url,
-                    min_loan_amount, max_loan_amount, interest_rate,
-                    processing_fee, late_payment_fee, min_credit_score,
-                    total_loans_disbursed, total_loan_amount, active_loans,
-                    created_at, last_login
+            `SELECT id, bank_name, bank_email, bank_phone, bank_logo, status,
+                    email_verified, last_login, created_at
              FROM banks WHERE id = $1`,
             [bankId]
         );
@@ -481,33 +477,35 @@ class BankService {
             throw ApiError.notFound("Bank not found");
         }
 
+        // Get bank settings
+        const settings = await db.oneOrNone(
+            'SELECT * FROM bank_settings WHERE bank_id = $1',
+            [bankId]
+        );
+
+        // Get loan stats
+        const stats = await db.one(`
+            SELECT 
+                (SELECT COUNT(*) FROM loans WHERE bank_id = $1 AND status = 'ACTIVE') as active_loans,
+                (SELECT COUNT(*) FROM loans WHERE bank_id = $1) as total_loans,
+                (SELECT COALESCE(SUM(principal_amount), 0) FROM loans WHERE bank_id = $1) as total_disbursed,
+                (SELECT COUNT(*) FROM loan_applications WHERE bank_id = $1 AND status = 'SUBMITTED') as pending_applications
+        `, [bankId]);
+
         return {
             bank: {
                 id: bank.id,
                 bank_name: bank.bank_name,
-                bank_code: bank.bank_code,
                 bank_email: bank.bank_email,
                 bank_phone: bank.bank_phone,
-                website: bank.website,
-                description: bank.description,
+                bank_logo: bank.bank_logo,
                 status: bank.status,
-                logo_url: bank.logo_url,
-                loan_settings: {
-                    min_loan_amount: bank.min_loan_amount,
-                    max_loan_amount: bank.max_loan_amount,
-                    interest_rate: bank.interest_rate,
-                    processing_fee: bank.processing_fee,
-                    late_payment_fee: bank.late_payment_fee,
-                    min_credit_score: bank.min_credit_score,
-                },
-                stats: {
-                    total_loans_disbursed: bank.total_loans_disbursed,
-                    total_loan_amount: bank.total_loan_amount,
-                    active_loans: bank.active_loans,
-                },
+                email_verified: bank.email_verified,
                 created_at: bank.created_at,
                 last_login: bank.last_login,
             },
+            settings: settings || null,
+            stats,
         };
     }
 

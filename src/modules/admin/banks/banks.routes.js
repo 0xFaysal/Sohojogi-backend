@@ -1,26 +1,26 @@
 /**
- * Admin Bank Management Routes
- * =============================
- * Routes for admin management of partner banks
+ * Admin Bank Management Routes (Simplified)
+ * ==========================================
+ * Routes for admin management of the platform bank
+ * 
+ * NOTE: Single bank system. No branches, contacts, documents.
  * 
  * Features:
- * - A-BNK-001: View All Banks [H]
- * - A-BNK-002: Create Bank Account [H]
+ * - A-BNK-001: View Bank [H]
+ * - A-BNK-002: Create Bank Account [H] (only one allowed)
  * - A-BNK-003: View Bank Profile [H]
  * - A-BNK-004: Edit Bank Details [M]
  * - A-BNK-005: View Bank Loan Portfolio [H]
  * - A-BNK-006: View Bank Commission [H]
- * - A-BNK-007: Generate API Keys [M]
- * - A-BNK-008: Revoke API Keys [M]
  * - A-BNK-009: Suspend Bank [H]
  * - A-BNK-010: Activate Bank [M]
  * - A-BNK-011: Delete Bank [H]
  * - A-BNK-012: View Bank Activity [M]
  * 
  * Role Access:
- * - Super Admin: Full access (all features)
- * - Admin: View + Edit (A-BNK-001, 003, 004, 005, 006, 012)
- * - Moderator: View only (A-BNK-001, 003, 005, 012)
+ * - Super Admin: Full access
+ * - Admin: View + Edit
+ * - Moderator: View only
  */
 
 const express = require('express');
@@ -35,16 +35,12 @@ const {
   updateBankSchema,
   getBankLoanPortfolioSchema,
   getBankCommissionSchema,
-  generateApiKeySchema,
-  revokeApiKeySchema,
   suspendBankSchema,
   activateBankSchema,
   deleteBankSchema,
   getBankActivitySchema,
-  addBankBranchSchema,
   forceLogoutBankSchema,
-  getBankStatsSchema,
-  getBankApiKeysSchema
+  getBankStatsSchema
 } = require('./banks.validation');
 
 // All routes require admin authentication
@@ -67,24 +63,24 @@ router.get(
 );
 
 // ============================
-// BANK LISTING
+// BANK CRUD
 // ============================
 
 /**
  * @route   GET /api/v1/admin/banks
- * @desc    A-BNK-001: Get paginated list of all partner banks
+ * @desc    A-BNK-001: Get the platform bank
  * @access  Super Admin, Admin, Moderator
  */
 router.get(
   '/',
   requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
   validate(getBanksSchema),
-  banksController.getBanks
+  banksController.getBank
 );
 
 /**
  * @route   POST /api/v1/admin/banks
- * @desc    A-BNK-002: Create/onboard new partner bank
+ * @desc    A-BNK-002: Create platform bank (only one allowed)
  * @access  Super Admin only
  */
 router.post(
@@ -124,7 +120,7 @@ router.put(
 
 /**
  * @route   DELETE /api/v1/admin/banks/:bankId
- * @desc    A-BNK-011: Delete/terminate bank partnership
+ * @desc    A-BNK-011: Delete/deactivate bank
  * @access  Super Admin only
  */
 router.delete(
@@ -140,7 +136,7 @@ router.delete(
 
 /**
  * @route   GET /api/v1/admin/banks/:bankId/loans
- * @desc    A-BNK-005: Get bank's loan portfolio on platform
+ * @desc    A-BNK-005: Get bank's loan portfolio
  * @access  Super Admin, Admin, Moderator
  */
 router.get(
@@ -167,52 +163,12 @@ router.get(
 );
 
 // ============================
-// BANK API KEYS
-// ============================
-
-/**
- * @route   GET /api/v1/admin/banks/:bankId/api-keys
- * @desc    Get bank's API keys list
- * @access  Super Admin only
- */
-router.get(
-  '/:bankId/api-keys',
-  requireSuperAdmin,
-  validate(getBankApiKeysSchema),
-  banksController.getBankApiKeys
-);
-
-/**
- * @route   POST /api/v1/admin/banks/:bankId/api-keys
- * @desc    A-BNK-007: Generate new API key for bank
- * @access  Super Admin only
- */
-router.post(
-  '/:bankId/api-keys',
-  requireSuperAdmin,
-  validate(generateApiKeySchema),
-  banksController.generateApiKey
-);
-
-/**
- * @route   DELETE /api/v1/admin/banks/:bankId/api-keys/:keyId
- * @desc    A-BNK-008: Revoke bank API key
- * @access  Super Admin only
- */
-router.delete(
-  '/:bankId/api-keys/:keyId',
-  requireSuperAdmin,
-  validate(revokeApiKeySchema),
-  banksController.revokeApiKey
-);
-
-// ============================
 // BANK STATUS MANAGEMENT
 // ============================
 
 /**
  * @route   POST /api/v1/admin/banks/:bankId/suspend
- * @desc    A-BNK-009: Suspend bank access
+ * @desc    A-BNK-009: Suspend bank
  * @access  Super Admin only
  */
 router.post(
@@ -224,7 +180,7 @@ router.post(
 
 /**
  * @route   POST /api/v1/admin/banks/:bankId/activate
- * @desc    A-BNK-010: Activate/reactivate bank
+ * @desc    A-BNK-010: Activate bank
  * @access  Super Admin only
  */
 router.post(
@@ -240,7 +196,7 @@ router.post(
 
 /**
  * @route   GET /api/v1/admin/banks/:bankId/activity
- * @desc    A-BNK-012: Get bank's platform activity
+ * @desc    A-BNK-012: Get bank activity
  * @access  Super Admin, Admin, Moderator
  */
 router.get(
@@ -260,22 +216,6 @@ router.post(
   requireSuperAdmin,
   validate(forceLogoutBankSchema),
   banksController.forceLogoutBank
-);
-
-// ============================
-// BANK BRANCHES
-// ============================
-
-/**
- * @route   POST /api/v1/admin/banks/:bankId/branches
- * @desc    Add new branch to bank
- * @access  Super Admin, Admin
- */
-router.post(
-  '/:bankId/branches',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(addBankBranchSchema),
-  banksController.addBankBranch
 );
 
 module.exports = router;

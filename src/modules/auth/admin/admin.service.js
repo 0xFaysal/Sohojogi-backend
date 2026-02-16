@@ -695,32 +695,20 @@ class AdminService {
     // ============================
 
     /**
-     * Create bank (SUPER_ADMIN only)
+     * Create bank (SUPER_ADMIN only) - Single bank only
      */
     static async createBank(bankData, adminId, ip) {
         const {
             bank_name,
-            bank_code,
             bank_email,
             bank_phone,
             password,
-            website,
-            description,
-            min_loan_amount,
-            max_loan_amount,
-            interest_rate,
-            processing_fee,
-            late_payment_fee,
-            min_credit_score,
         } = bankData;
 
-        // Check if bank code or email exists
-        const existingCode = await db.oneOrNone(
-            "SELECT id FROM banks WHERE bank_code = $1",
-            [bank_code.toUpperCase()]
-        );
-        if (existingCode) {
-            throw ApiError.conflict("Bank code already exists");
+        // Check if a bank already exists (single bank system)
+        const existingBank = await db.oneOrNone("SELECT id FROM banks LIMIT 1");
+        if (existingBank) {
+            throw ApiError.conflict("A bank already exists in the system. Only one bank is allowed.");
         }
 
         const existingEmail = await db.oneOrNone(
@@ -735,28 +723,14 @@ class AdminService {
 
         const bank = await db.one(
             `INSERT INTO banks (
-                bank_name, bank_code, bank_email, bank_phone, password_hash,
-                website, description, status,
-                min_loan_amount, max_loan_amount, interest_rate,
-                processing_fee, late_payment_fee, min_credit_score,
-                created_by
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'ACTIVE', $8, $9, $10, $11, $12, $13, $14)
-            RETURNING id, bank_name, bank_code, bank_email, status, created_at`,
+                bank_name, bank_email, bank_phone, password_hash, status
+            ) VALUES ($1, $2, $3, $4, 'ACTIVE')
+            RETURNING id, bank_name, bank_email, status, created_at`,
             [
                 bank_name,
-                bank_code.toUpperCase(),
                 bank_email.toLowerCase(),
                 bank_phone,
                 hashedPassword,
-                website || null,
-                description || null,
-                min_loan_amount,
-                max_loan_amount,
-                interest_rate,
-                processing_fee || 0,
-                late_payment_fee || 0,
-                min_credit_score || 300,
-                adminId,
             ]
         );
 

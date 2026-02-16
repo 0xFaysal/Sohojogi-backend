@@ -441,7 +441,6 @@ class AdminRevenueService {
         bc.paid_at,
         bc.created_at,
         b.bank_name,
-        b.bank_code,
         l.loan_code,
         l.user_id,
         u.first_name || ' ' || u.last_name as borrower_name,
@@ -479,7 +478,6 @@ class AdminRevenueService {
       SELECT
         b.id as bank_id,
         b.bank_name,
-        b.bank_code,
         COUNT(bc.id) as commission_count,
         COALESCE(SUM(bc.loan_amount), 0) as total_loan_amount,
         COALESCE(SUM(bc.commission_amount), 0) as total_commission,
@@ -488,7 +486,7 @@ class AdminRevenueService {
       FROM banks b
       LEFT JOIN bank_commissions bc ON b.id = bc.bank_id
       WHERE b.status = 'ACTIVE'
-      GROUP BY b.id, b.bank_name, b.bank_code
+      GROUP BY b.id, b.bank_name
       ORDER BY total_commission DESC
     `;
     
@@ -511,7 +509,6 @@ class AdminRevenueService {
         loanCode: row.loan_code,
         bankId: row.bank_id,
         bankName: row.bank_name,
-        bankCode: row.bank_code,
         loanAmount: parseFloat(row.loan_amount),
         commissionRate: parseFloat(row.commission_rate),
         commissionAmount: parseFloat(row.commission_amount),
@@ -532,7 +529,6 @@ class AdminRevenueService {
       byBank: byBankResult.rows.map(row => ({
         bankId: row.bank_id,
         bankName: row.bank_name,
-        bankCode: row.bank_code,
         commissionCount: parseInt(row.commission_count),
         totalLoanAmount: parseFloat(row.total_loan_amount),
         totalCommission: parseFloat(row.total_commission),
@@ -633,8 +629,7 @@ class AdminRevenueService {
           bc.id as reference_id,
           bc.bank_id as entity_id,
           b.bank_name as entity_name,
-          b.bank_code,
-          b.email as entity_email,
+          b.bank_email as entity_email,
           l.loan_code as reference_code,
           bc.commission_amount as amount_due,
           bc.created_at as due_date,
@@ -703,7 +698,6 @@ class AdminRevenueService {
         referenceId: row.reference_id,
         entityId: row.entity_id,
         entityName: row.entity_name,
-        entityCode: row.bank_code,
         entityEmail: row.entity_email,
         referenceCode: row.reference_code,
         amountDue: parseFloat(row.amount_due),
@@ -913,7 +907,7 @@ class AdminRevenueService {
       } else if (entityType === 'BANK') {
         // Verify bank exists
         const bankResult = await client.query(
-          'SELECT id, bank_name, bank_code FROM banks WHERE id = $1',
+          'SELECT id, bank_name FROM banks WHERE id = $1',
           [entityId]
         );
         
@@ -1527,7 +1521,7 @@ class AdminRevenueService {
           bc.id, bc.loan_id, bc.bank_id,
           bc.loan_amount, bc.commission_rate, bc.commission_amount,
           bc.status, bc.paid_at, bc.created_at,
-          b.bank_name, b.bank_code,
+          b.bank_name, 
           l.loan_code
         FROM bank_commissions bc
         JOIN banks b ON bc.bank_id = b.id

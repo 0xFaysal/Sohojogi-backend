@@ -11,33 +11,29 @@ const ApiError = require("../utils/ApiError");
 class TokenService {
     /**
      * Generate Access Token
-     * @param {Object} payload 
+     * @param {Object} payload
      * @param {string} [expiresIn] - Optional, defaults to config
      */
     static generateAccessToken(payload, expiresIn) {
-        return jwt.sign(
-            payload,
-            config.jwt.accessSecret,
-            { expiresIn: expiresIn || config.jwt.accessExpiry || "1h" }
-        );
+        return jwt.sign(payload, config.jwt.accessSecret, {
+            expiresIn: expiresIn || config.jwt.accessExpiry || "3h",
+        });
     }
 
     /**
      * Generate Refresh Token
-     * @param {Object} payload 
+     * @param {Object} payload
      * @param {string} [expiresIn] - Optional, defaults to config
      */
     static generateRefreshToken(payload, expiresIn) {
-        return jwt.sign(
-            payload,
-            config.jwt.refreshSecret,
-            { expiresIn: expiresIn || config.jwt.refreshExpiry || "7d" }
-        );
+        return jwt.sign(payload, config.jwt.refreshSecret, {
+            expiresIn: expiresIn || config.jwt.refreshExpiry || "7d",
+        });
     }
 
     /**
      * Verify Access Token
-     * @param {string} token 
+     * @param {string} token
      */
     static verifyAccessToken(token) {
         try {
@@ -52,7 +48,7 @@ class TokenService {
 
     /**
      * Verify Refresh Token
-     * @param {string} token 
+     * @param {string} token
      */
     static verifyRefreshToken(token) {
         try {
@@ -83,7 +79,7 @@ class TokenService {
 
     /**
      * Hash token (SHA256)
-     * @param {string} token 
+     * @param {string} token
      */
     static hashToken(token) {
         return crypto.createHash("sha256").update(token).digest("hex");

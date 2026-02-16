@@ -36,7 +36,7 @@ const authenticateBank = asyncHandler(async (req, res, next) => {
 
         // Check if bank exists and is active
         const bank = await db.oneOrNone(
-            `SELECT id, bank_name, business_email, status
+            `SELECT id, bank_name, bank_email, status
              FROM banks WHERE id = $1`,
             [decoded.bank_id]
         );
@@ -53,7 +53,7 @@ const authenticateBank = asyncHandler(async (req, res, next) => {
         req.bank = {
             bank_id: bank.id,
             bank_name: bank.bank_name,
-            business_email: bank.business_email,
+            bank_email: bank.bank_email,
         };
         req.tokenPayload = decoded;
 
@@ -94,7 +94,7 @@ const optionalBankAuth = asyncHandler(async (req, res, next) => {
         }
 
         const bank = await db.oneOrNone(
-            `SELECT id, bank_name, business_email, status
+            `SELECT id, bank_name, bank_email, status
              FROM banks WHERE id = $1 AND status = 'ACTIVE'`,
             [decoded.bank_id]
         );
@@ -103,7 +103,7 @@ const optionalBankAuth = asyncHandler(async (req, res, next) => {
             req.bank = {
                 bank_id: bank.id,
                 bank_name: bank.bank_name,
-                business_email: bank.business_email,
+                bank_email: bank.bank_email,
             };
             req.tokenPayload = decoded;
         }

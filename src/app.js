@@ -9,6 +9,7 @@ const logger = require("./utils/logger");
 const {sanitizeInput} = require("./middlewares/sanitize.middleware");
 
 // Import routes
+const {authRoutes} = require("./modules/auth/common");
 const {userRoutes} = require("./modules/auth/user");
 const {profileRoutes} = require("./modules/user/profile");
 const {routes: creditScoreRoutes} = require("./modules/user/credit-score");
@@ -97,6 +98,9 @@ app.get("/health", (req, res) => {
 //=====================
 //API Routes
 //=====================
+
+// Common Auth routes (shared across all user types: USER, SHOP, BANK, ADMIN)
+app.use(`/api/${config.app.apiVersion}/auth`, authRoutes);
 
 // User Auth routes
 app.use(`/api/${config.app.apiVersion}/user`, userRoutes);

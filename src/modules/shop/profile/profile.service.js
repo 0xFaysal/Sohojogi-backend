@@ -48,11 +48,10 @@ class ShopProfileService {
           json_build_object(
             'id', a.id,
             'detailed_address', a.detailed_address,
-            'post_office', po.office_name,
-            'thana', t.thana_name,
-            'district', d.district_name,
-            'division', dv.division_name,
-            'postal_code', po.postal_code
+            'post_office', a.post_office,
+            'thana', a.thana,
+            'district', a.district,
+            'division', a.division
           ) as address,
           json_build_object(
             'id', u.id,
@@ -64,10 +63,6 @@ class ShopProfileService {
         FROM shops s
         LEFT JOIN shop_types st ON s.shop_type_id = st.id
         LEFT JOIN addresses a ON s.address_id = a.id
-        LEFT JOIN post_offices po ON a.post_office_id = po.id
-        LEFT JOIN thanas t ON a.thana_id = t.id
-        LEFT JOIN districts d ON t.district_id = d.id
-        LEFT JOIN divisions dv ON d.division_id = dv.id
         LEFT JOIN users u ON s.owner_id = u.id
         WHERE s.id = $1
       `;
@@ -815,10 +810,10 @@ class ShopProfileService {
         const updateQuery = `
           UPDATE addresses
           SET 
-            division_id = $1,
-            district_id = $2,
-            thana_id = $3,
-            post_office_id = $4,
+            division = $1,
+            district = $2,
+            thana = $3,
+            post_office = $4,
             detailed_address = $5,
             updated_at = NOW()
           WHERE id = $6
@@ -826,10 +821,10 @@ class ShopProfileService {
         `;
         
         await client.query(updateQuery, [
-          addressData.division_id,
-          addressData.district_id,
-          addressData.thana_id,
-          addressData.post_office_id || null,
+          addressData.division,
+          addressData.district,
+          addressData.thana,
+          addressData.post_office || null,
           addressData.detailed_address,
           currentAddressId
         ]);
@@ -838,16 +833,16 @@ class ShopProfileService {
       } else {
         // Create new address
         const insertQuery = `
-          INSERT INTO addresses (division_id, district_id, thana_id, post_office_id, detailed_address)
+          INSERT INTO addresses (division, district, thana, post_office, detailed_address)
           VALUES ($1, $2, $3, $4, $5)
           RETURNING id
         `;
         
         const insertResult = await client.query(insertQuery, [
-          addressData.division_id,
-          addressData.district_id,
-          addressData.thana_id,
-          addressData.post_office_id || null,
+          addressData.division,
+          addressData.district,
+          addressData.thana,
+          addressData.post_office || null,
           addressData.detailed_address
         ]);
         
@@ -860,25 +855,16 @@ class ShopProfileService {
         );
       }
       
-      // Fetch updated address with location names
+      // Fetch updated address
       const addressQuery = `
         SELECT 
           a.id,
           a.detailed_address,
-          dv.id as division_id,
-          dv.division_name,
-          d.id as district_id,
-          d.district_name,
-          t.id as thana_id,
-          t.thana_name,
-          po.id as post_office_id,
-          po.office_name as post_office,
-          po.postal_code
+          a.division,
+          a.district,
+          a.thana,
+          a.post_office
         FROM addresses a
-        LEFT JOIN divisions dv ON a.division_id = dv.id
-        LEFT JOIN districts d ON a.district_id = d.id
-        LEFT JOIN thanas t ON a.thana_id = t.id
-        LEFT JOIN post_offices po ON a.post_office_id = po.id
         WHERE a.id = $1
       `;
       

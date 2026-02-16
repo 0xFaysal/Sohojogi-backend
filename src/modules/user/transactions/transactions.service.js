@@ -278,14 +278,12 @@ class TransactionsService {
           s.shop_email,
           st.type_name as shop_type,
           a.detailed_address as shop_address,
-          di.district_name,
-          t.thana_name
+          a.district as district_name,
+          a.thana as thana_name
         FROM dues d
         INNER JOIN shops s ON d.shop_id = s.id
         INNER JOIN shop_types st ON s.shop_type_id = st.type_id
         INNER JOIN addresses a ON s.address_id = a.address_id
-        INNER JOIN districts di ON a.district_id = di.district_id
-        INNER JOIN thanas t ON a.thana_id = t.thana_id
         WHERE d.id = $1 AND d.user_id = $2
       `;
 

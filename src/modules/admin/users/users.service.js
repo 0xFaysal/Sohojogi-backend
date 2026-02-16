@@ -184,20 +184,16 @@ class AdminUserService {
         cs.updated_at as score_updated_at,
         pa.street_address as present_address_street,
         pa.area as present_address_area,
-        d1.district_name as present_district,
-        div1.division_name as present_division,
+        pa.district as present_district,
+        pa.division as present_division,
         pma.street_address as permanent_address_street,
         pma.area as permanent_address_area,
-        d2.district_name as permanent_district,
-        div2.division_name as permanent_division
+        pma.district as permanent_district,
+        pma.division as permanent_division
       FROM users u
       LEFT JOIN credit_scores cs ON u.id = cs.user_id
       LEFT JOIN addresses pa ON u.present_address_id = pa.id
-      LEFT JOIN districts d1 ON pa.district_id = d1.id
-      LEFT JOIN divisions div1 ON d1.division_id = div1.id
       LEFT JOIN addresses pma ON u.permanent_address_id = pma.id
-      LEFT JOIN districts d2 ON pma.district_id = d2.id
-      LEFT JOIN divisions div2 ON d2.division_id = div2.id
       WHERE u.id = $1
     `, [userId]);
 
