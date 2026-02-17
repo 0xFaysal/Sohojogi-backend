@@ -17,8 +17,8 @@ const userIdSchema = Joi.object({
 const paginationSchema = {
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(100).default(20),
-  sortBy: Joi.string().valid('created_at', 'name', 'credit_score', 'total_dues', 'last_activity').default('created_at'),
-  sortOrder: Joi.string().valid('asc', 'desc').default('desc')
+  sortBy: Joi.string().valid('created_at', 'first_name', 'last_name', 'email', 'status', 'credit_score', 'last_login').default('created_at'),
+  sortOrder: Joi.string().valid('ASC', 'DESC', 'asc', 'desc').default('DESC')
 };
 
 /**
@@ -28,7 +28,7 @@ const getUsersSchema = {
   query: Joi.object({
     ...paginationSchema,
     search: Joi.string().max(100).allow('').optional(),
-    status: Joi.string().valid('active', 'suspended', 'inactive', 'deleted').optional(),
+    status: Joi.string().valid('ACTIVE', 'SUSPENDED', 'BANNED', 'DEACTIVATED', 'DELETED', 'active', 'suspended', 'inactive', 'deleted').optional(),
     verified: Joi.boolean().optional(),
     nidVerified: Joi.boolean().optional(),
     creditScoreMin: Joi.number().integer().min(0).max(900).optional(),
@@ -54,32 +54,30 @@ const getUserDetailsSchema = {
  */
 const createUserSchema = {
   body: Joi.object({
-    name: Joi.string().min(2).max(100).required().messages({
-      'string.min': 'Name must be at least 2 characters',
-      'string.max': 'Name cannot exceed 100 characters',
-      'any.required': 'Name is required'
+    first_name: Joi.string().min(2).max(50).required().messages({
+      'string.min': 'First name must be at least 2 characters',
+      'string.max': 'First name cannot exceed 50 characters',
+      'any.required': 'First name is required'
     }),
+    last_name: Joi.string().min(2).max(50).required().messages({
+      'string.min': 'Last name must be at least 2 characters',
+      'string.max': 'Last name cannot exceed 50 characters',
+      'any.required': 'Last name is required'
+    }),
+    username: Joi.string().min(3).max(50).allow('', null).optional(),
     phone: Joi.string().pattern(/^01[3-9]\d{8}$/).required().messages({
       'string.pattern.base': 'Phone number must be a valid Bangladeshi mobile number',
       'any.required': 'Phone number is required'
     }),
-    email: Joi.string().email().allow('', null).optional(),
-    nid: Joi.string().pattern(/^\d{10}$|^\d{13}$|^\d{17}$/).allow('', null).optional().messages({
+    email: Joi.string().email().required().messages({
+      'any.required': 'Email is required'
+    }),
+    nid_number: Joi.string().pattern(/^\d{10}$|^\d{13}$|^\d{17}$/).allow('', null).optional().messages({
       'string.pattern.base': 'NID must be 10, 13, or 17 digits'
     }),
-    dateOfBirth: Joi.date().iso().max('now').optional(),
-    gender: Joi.string().valid('male', 'female', 'other').optional(),
-    address: Joi.object({
-      street: Joi.string().max(255).optional(),
-      area: Joi.string().max(100).optional(),
-      city: Joi.string().max(100).optional(),
-      district: Joi.string().max(100).optional(),
-      division: Joi.string().max(100).optional(),
-      postalCode: Joi.string().max(10).optional()
-    }).optional(),
-    sendWelcomeEmail: Joi.boolean().default(true),
-    sendPasswordSms: Joi.boolean().default(true),
-    notes: Joi.string().max(500).allow('').optional()
+    date_of_birth: Joi.date().iso().max('now').allow(null).optional(),
+    gender: Joi.string().valid('MALE', 'FEMALE', 'OTHER').allow('', null).optional(),
+    send_welcome_email: Joi.boolean().default(true)
   })
 };
 
@@ -89,22 +87,16 @@ const createUserSchema = {
 const updateUserSchema = {
   params: userIdSchema,
   body: Joi.object({
-    name: Joi.string().min(2).max(100).optional(),
+    first_name: Joi.string().min(2).max(50).optional(),
+    last_name: Joi.string().min(2).max(50).optional(),
+    username: Joi.string().min(3).max(50).allow('', null).optional(),
     email: Joi.string().email().allow('', null).optional(),
-    nid: Joi.string().pattern(/^\d{10}$|^\d{13}$|^\d{17}$/).allow('', null).optional(),
-    dateOfBirth: Joi.date().iso().max('now').optional(),
-    gender: Joi.string().valid('male', 'female', 'other').optional(),
-    address: Joi.object({
-      street: Joi.string().max(255).optional(),
-      area: Joi.string().max(100).optional(),
-      city: Joi.string().max(100).optional(),
-      district: Joi.string().max(100).optional(),
-      division: Joi.string().max(100).optional(),
-      postalCode: Joi.string().max(10).optional()
-    }).optional(),
-    profilePhoto: Joi.string().uri().allow('', null).optional(),
-    tier: Joi.string().valid('FREE', 'PRO', 'ENTERPRISE').optional(),
-    notes: Joi.string().max(500).allow('').optional()
+    nid_number: Joi.string().pattern(/^\d{10}$|^\d{13}$|^\d{17}$/).allow('', null).optional(),
+    date_of_birth: Joi.date().iso().max('now').allow(null).optional(),
+    gender: Joi.string().valid('MALE', 'FEMALE', 'OTHER').allow('', null).optional(),
+    email_verified: Joi.boolean().optional(),
+    phone_verified: Joi.boolean().optional(),
+    nid_verified: Joi.boolean().optional()
   }).min(1).messages({
     'object.min': 'At least one field is required to update'
   })

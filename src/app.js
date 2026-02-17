@@ -79,9 +79,11 @@ app.use(express.urlencoded({extended: true, limit: "10mb"})); // URL-encoded par
 app.use(cookieParser()); // Cookie parser for refresh tokens
 app.use(sanitizeInput); // Sanitize all inputs
 
-// Static files for uploads
-app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
-app.use("/updates", express.static(path.join(__dirname, "../updates"))); // Static files
+// Static files for uploads (allow cross-origin access for frontend)
+app.use("/uploads", (req, res, next) => {
+    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+    next();
+}, express.static(path.join(__dirname, "../uploads")));
 
 //=====================
 // Health Check Endpoint

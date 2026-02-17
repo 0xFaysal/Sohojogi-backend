@@ -3,8 +3,8 @@
  * Prevents abuse by limiting request frequency
  */
 
-const rateLimit = require('express-rate-limit');
-const ApiError = require('../utils/ApiError');
+const rateLimit = require("express-rate-limit");
+const ApiError = require("../utils/ApiError");
 const config = require("../config");
 
 /**
@@ -81,7 +81,8 @@ const passwordResetLimiter = createLimiter({
 const apiKeyLimiter = createLimiter({
     windowMs: 60 * 60 * 1000, // 1 hour
     max: 1000,
-    message: 'API rate limit exceeded. Please upgrade your plan or try again later.'
+    message:
+        "API rate limit exceeded. Please upgrade your plan or try again later.",
 });
 
 /**
@@ -90,8 +91,10 @@ const apiKeyLimiter = createLimiter({
  */
 const strictLimiter = createLimiter({
     windowMs: 60 * 60 * 1000, // 1 hour
-    max: 10,
-    message: 'Too many sensitive operations. Please try again later.'
+    max: config.app.isProduction
+        ? parseInt(process.env.STRICT_MAX_ATTEMPTS) || 10
+        : 100,
+    message: "Too many sensitive operations. Please try again later.",
 });
 
 /**
@@ -101,7 +104,7 @@ const strictLimiter = createLimiter({
 const uploadLimiter = createLimiter({
     windowMs: 60 * 60 * 1000, // 1 hour
     max: 20,
-    message: 'Too many file uploads. Please try again later.'
+    message: "Too many file uploads. Please try again later.",
 });
 
 /**
@@ -111,7 +114,7 @@ const uploadLimiter = createLimiter({
 const searchLimiter = createLimiter({
     windowMs: 60 * 1000, // 1 minute
     max: 30,
-    message: 'Too many search requests. Please slow down.'
+    message: "Too many search requests. Please slow down.",
 });
 
 module.exports = {
@@ -123,5 +126,5 @@ module.exports = {
     strictLimiter,
     uploadLimiter,
     searchLimiter,
-    createLimiter
+    createLimiter,
 };

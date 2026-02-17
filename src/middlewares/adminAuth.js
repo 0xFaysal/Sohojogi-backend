@@ -6,8 +6,8 @@
 const jwt = require("jsonwebtoken");
 const config = require("../config");
 const ApiError = require("../utils/ApiError");
-const { asyncHandler } = require("../utils/asyncHandler");
-const { db } = require("../config/database");
+const {asyncHandler} = require("../utils/asyncHandler");
+const {db} = require("../config/database");
 
 // Admin roles hierarchy
 const ADMIN_ROLES = {
@@ -43,23 +43,23 @@ const authenticateAdmin = asyncHandler(async (req, res, next) => {
 
         // Check if admin exists and is active
         const admin = await db.oneOrNone(
-            `SELECT id, first_name, last_name, email, role, is_active
+            `SELECT id, full_name, email, role, status
              FROM admins WHERE id = $1`,
-            [decoded.admin_id]
+            [decoded.admin_id],
         );
 
         if (!admin) {
             throw ApiError.unauthorized("Admin not found");
         }
 
-        if (!admin.is_active) {
+        if (admin.status !== "ACTIVE") {
             throw ApiError.forbidden("Admin account is deactivated");
         }
 
         // Attach admin to request
         req.admin = {
-            admin_id: admin.id,
-            name: `${admin.first_name} ${admin.last_name}`,
+            id: admin.id,
+            name: admin.full_name,
             email: admin.email,
             role: admin.role,
         };
@@ -89,7 +89,7 @@ const requireRole = (...allowedRoles) => {
 
         if (!allowedRoles.includes(req.admin.role)) {
             throw ApiError.forbidden(
-                `This action requires one of these roles: ${allowedRoles.join(", ")}`
+                `This action requires one of these roles: ${allowedRoles.join(", ")}`,
             );
         }
 
@@ -134,7 +134,7 @@ const requireHigherRole = asyncHandler(async (req, res, next) => {
         throw ApiError.unauthorized("Admin authentication required");
     }
 
-    const { adminId } = req.params;
+    const {adminId} = req.params;
 
     if (!adminId) {
         return next();
@@ -148,7 +148,7 @@ const requireHigherRole = asyncHandler(async (req, res, next) => {
     // Get target admin's role
     const targetAdmin = await db.oneOrNone(
         "SELECT role FROM admins WHERE id = $1",
-        [adminId]
+        [adminId],
     );
 
     if (!targetAdmin) {
@@ -156,7 +156,9 @@ const requireHigherRole = asyncHandler(async (req, res, next) => {
     }
 
     if (!canManage(req.admin.role, targetAdmin.role)) {
-        throw ApiError.forbidden("You cannot manage admins with equal or higher role");
+        throw ApiError.forbidden(
+            "You cannot manage admins with equal or higher role",
+        );
     }
 
     next();

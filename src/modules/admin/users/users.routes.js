@@ -20,6 +20,7 @@ const express = require("express");
 const router = express.Router();
 const usersController = require("./users.controller");
 const validate = require("../../../middlewares/validate");
+const { validateMultiple } = require("../../../middlewares/validate");
 const {
     generalLimiter,
     strictLimiter,
@@ -59,7 +60,7 @@ router.use(authenticateAdmin);
 router.get(
     "/stats",
     requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
-    validate(getUserStatsSchema),
+    validate(getUserStatsSchema.query, 'query'),
     usersController.getUserStats,
 );
 
@@ -75,7 +76,7 @@ router.get(
 router.get(
     "/",
     requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
-    validate(getUsersSchema),
+    validate(getUsersSchema.query, 'query'),
     usersController.getUsers,
 );
 
@@ -87,7 +88,7 @@ router.get(
 router.get(
     "/:userId",
     requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
-    validate(getUserDetailsSchema),
+    validate(getUserDetailsSchema.params, 'params'),
     usersController.getUserDetails,
 );
 
@@ -100,7 +101,7 @@ router.post(
     "/",
     requireRole("SUPER_ADMIN", "ADMIN"),
     generalLimiter,
-    validate(createUserSchema),
+    validate(createUserSchema.body, 'body'),
     usersController.createUser,
 );
 
@@ -112,7 +113,7 @@ router.post(
 router.put(
     "/:userId",
     requireRole("SUPER_ADMIN", "ADMIN"),
-    validate(updateUserSchema),
+    validateMultiple(updateUserSchema),
     usersController.updateUser,
 );
 
@@ -124,7 +125,7 @@ router.put(
 router.get(
     "/:userId/activity",
     requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
-    validate(getUserActivitySchema),
+    validateMultiple(getUserActivitySchema),
     usersController.getUserActivity,
 );
 
@@ -141,7 +142,7 @@ router.post(
     "/:userId/reset-password",
     requireRole("SUPER_ADMIN", "ADMIN"),
     generalLimiter,
-    validate(resetPasswordSchema),
+    validateMultiple(resetPasswordSchema),
     usersController.resetUserPassword,
 );
 
@@ -153,7 +154,7 @@ router.post(
 router.post(
     "/:userId/force-logout",
     requireRole("SUPER_ADMIN", "ADMIN"),
-    validate(forceLogoutSchema),
+    validate(forceLogoutSchema.params, 'params'),
     usersController.forceLogout,
 );
 
@@ -165,7 +166,7 @@ router.post(
 router.post(
     "/:userId/verify-nid",
     requireRole("SUPER_ADMIN", "ADMIN"),
-    validate(verifyNIDSchema),
+    validateMultiple(verifyNIDSchema),
     usersController.verifyNID,
 );
 
@@ -177,7 +178,7 @@ router.post(
 router.post(
     "/:userId/suspend",
     requireRole("SUPER_ADMIN", "ADMIN"),
-    validate(suspendUserSchema),
+    validateMultiple(suspendUserSchema),
     usersController.suspendUser,
 );
 
@@ -189,7 +190,7 @@ router.post(
 router.post(
     "/:userId/unsuspend",
     requireRole("SUPER_ADMIN", "ADMIN"),
-    validate(unsuspendUserSchema),
+    validateMultiple(unsuspendUserSchema),
     usersController.unsuspendUser,
 );
 
@@ -206,7 +207,7 @@ router.delete(
     "/:userId",
     requireSuperAdmin,
     generalLimiter,
-    validate(deleteUserSchema),
+    validateMultiple(deleteUserSchema),
     usersController.deleteUser,
 );
 

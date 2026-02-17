@@ -69,8 +69,8 @@ class AdminService {
 
         // Find admin by email only (no phone login for admins)
         const admin = await db.oneOrNone(
-            `SELECT id, first_name, last_name, email, password_hash, role,
-                    is_active, failed_login_attempts, lockout_until
+            `SELECT id, username, full_name, email, password_hash, role,
+                    status, failed_login_attempts, lockout_until
              FROM admins WHERE email = $1`,
             [email.toLowerCase()],
         );
@@ -124,7 +124,7 @@ class AdminService {
         }
 
         // Check if admin is active
-        if (!admin.is_active) {
+        if (admin.status !== "ACTIVE") {
             await this.logSecurityEvent(admin.id, "LOGIN_BLOCKED_INACTIVE", ip);
             throw ApiError.forbidden(
                 "Account is deactivated. Contact super admin.",
@@ -142,9 +142,9 @@ class AdminService {
             entityType: "ADMIN",
             entityId: admin.id,
             sentTo: admin.email,
-            purpose: "LOGIN_2FA",
+            purpose: "2FA",
             channel: "EMAIL",
-            name: `${admin.first_name} ${admin.last_name}`,
+            name: admin.full_name,
             expiryMinutes: ADMIN_2FA_EXPIRY_MINUTES,
         });
 
@@ -169,14 +169,10 @@ class AdminService {
         const admin_id = identifier; // Admin service identifier is admin_id
 
         const admin = await db.oneOrNone(
-            `SELECT id, first_name, last_name, email, role, permissions, is_active
-             FROM admins WHERE id = $1 AND is_active = true`, // status is usually ACTIVE, but schema has status VARCHAR
+            `SELECT id, username, full_name, email, role, permissions, status
+             FROM admins WHERE id = $1 AND status = 'ACTIVE'`,
             [admin_id],
         );
-
-        // Actually schema has 'status' column, default 'ACTIVE'
-        // Let's use status check if possible, matching schema
-        // But for now, ensuring ID check is enough if status check was done in login step
 
         if (!admin) {
             throw ApiError.notFound("Admin not found or inactive");
@@ -187,7 +183,7 @@ class AdminService {
             entityType: "ADMIN",
             entityId: admin_id,
             otpCode: otp,
-            purpose: purpose || "LOGIN_2FA",
+            purpose: purpose || "2FA",
         });
 
         // Create session
@@ -208,17 +204,16 @@ class AdminService {
             admin_id: admin.id,
             email: admin.email,
             role: admin.role,
-            name: `${admin.first_name} ${admin.last_name}`,
+            name: admin.full_name,
         };
 
         const accessToken = this.generateAccessToken(tokenPayload);
         const refreshToken = this.generateRefreshToken(tokenPayload);
 
         // Update last login
-        await db.none(
-            "UPDATE admins SET last_login = NOW(), login_count = COALESCE(login_count, 0) + 1 WHERE id = $1",
-            [admin_id],
-        );
+        await db.none("UPDATE admins SET last_login = NOW() WHERE id = $1", [
+            admin_id,
+        ]);
 
         await this.logSecurityEvent(admin_id, "LOGIN_SUCCESS", ip);
 
@@ -233,7 +228,7 @@ class AdminService {
             expires_in: 600, // 10 minutes
             admin: {
                 id: admin.id,
-                name: `${admin.first_name} ${admin.last_name}`,
+                name: admin.full_name,
                 email: admin.email,
                 role: admin.role,
             },
@@ -245,7 +240,7 @@ class AdminService {
      */
     static async resendOtp(identifier, purpose = "LOGIN") {
         const admin = await db.oneOrNone(
-            `SELECT id, first_name, last_name, email FROM admins WHERE id = $1`,
+            `SELECT id, full_name, email FROM admins WHERE id = $1`,
             [identifier],
         );
         if (!admin) throw ApiError.notFound("Admin not found");
@@ -254,9 +249,9 @@ class AdminService {
             entityType: "ADMIN",
             entityId: admin.id,
             sentTo: admin.email,
-            purpose: "LOGIN_2FA", // Admin mainly uses this
+            purpose: "2FA",
             channel: "EMAIL",
-            name: `${admin.first_name} ${admin.last_name}`,
+            name: admin.full_name,
             expiryMinutes: ADMIN_2FA_EXPIRY_MINUTES,
         });
 
@@ -273,12 +268,38 @@ class AdminService {
 
     static async logSecurityEvent(adminId, eventType, ip, details = null) {
         try {
+            // Map event types to valid action_type and target_type for admin_audit_logs
+            // action_type: LOGIN, LOGOUT, CREATE, UPDATE, DELETE, APPROVE, REJECT, SUSPEND, RESOLVE, EXPORT
+            // target_type: USER, SHOP, BANK, ADMIN, DISPUTE, SETTING, LOAN, TRANSACTION
+            const actionMap = {
+                LOGIN_FAILED_UNKNOWN_EMAIL: {action: "LOGIN", target: "ADMIN"},
+                LOGIN_BLOCKED_LOCKOUT: {action: "LOGIN", target: "ADMIN"},
+                LOGIN_FAILED_WRONG_PASSWORD: {action: "LOGIN", target: "ADMIN"},
+                LOGIN_BLOCKED_INACTIVE: {action: "LOGIN", target: "ADMIN"},
+                LOGIN_2FA_SENT: {action: "LOGIN", target: "ADMIN"},
+                LOGIN_SUCCESS: {action: "LOGIN", target: "ADMIN"},
+                LOGOUT: {action: "LOGOUT", target: "ADMIN"},
+                PASSWORD_CHANGED: {action: "UPDATE", target: "ADMIN"},
+                SESSION_REVOKED: {action: "DELETE", target: "ADMIN"},
+                ADMIN_CREATED: {action: "CREATE", target: "ADMIN"},
+                ADMIN_UPDATED: {action: "UPDATE", target: "ADMIN"},
+                SHOP_APPROVED: {action: "APPROVE", target: "SHOP"},
+                SHOP_REJECTED: {action: "REJECT", target: "SHOP"},
+                BANK_CREATED: {action: "CREATE", target: "BANK"},
+            };
+
+            const mapped = actionMap[eventType] || {
+                action: eventType.substring(0, 15),
+                target: "ADMIN",
+            };
+
             await db.none(
                 `INSERT INTO admin_audit_logs (admin_id, action_type, target_type, ip_address, description, created_at)
-                 VALUES ($1, $2, 'SYSTEM', $3, $4, NOW())`,
+                 VALUES ($1, $2, $3, $4, $5, NOW())`,
                 [
                     adminId,
-                    eventType.substring(0, 15), // Truncate to match VARCHAR(15)
+                    mapped.action,
+                    mapped.target,
                     ip,
                     details ? JSON.stringify(details) : null,
                 ],
@@ -347,7 +368,7 @@ class AdminService {
         }
 
         const admin = await db.oneOrNone(
-            "SELECT id, first_name, last_name, email, role, is_active FROM admins WHERE id = $1",
+            "SELECT id, full_name, email, role, status FROM admins WHERE id = $1",
             [decoded.admin_id],
         );
 
@@ -355,7 +376,7 @@ class AdminService {
             throw ApiError.unauthorized("Admin not found");
         }
 
-        if (!admin.is_active) {
+        if (admin.status !== "ACTIVE") {
             throw ApiError.forbidden("Admin account is deactivated");
         }
 
@@ -363,13 +384,19 @@ class AdminService {
             admin_id: admin.id,
             email: admin.email,
             role: admin.role,
-            name: `${admin.first_name} ${admin.last_name}`,
+            name: admin.full_name,
         });
 
         return {
             access_token: accessToken,
             token_type: "Bearer",
             expires_in: 600, // 10 minutes
+            user: {
+                id: admin.id,
+                name: admin.full_name,
+                email: admin.email,
+                role: admin.role,
+            },
         };
     }
 
@@ -436,7 +463,7 @@ class AdminService {
      * Create new admin (SUPER_ADMIN only)
      */
     static async createAdmin(adminData, createdBy, ip) {
-        const {first_name, last_name, email, phone, role, password} = adminData;
+        const {full_name, username, email, phone, role, password} = adminData;
 
         // Check if email exists
         const existing = await db.oneOrNone(
@@ -448,15 +475,25 @@ class AdminService {
             throw ApiError.conflict("Email already registered");
         }
 
+        // Check if username exists
+        const existingUsername = await db.oneOrNone(
+            "SELECT id FROM admins WHERE username = $1",
+            [username.toLowerCase()],
+        );
+
+        if (existingUsername) {
+            throw ApiError.conflict("Username already taken");
+        }
+
         const hashedPassword = await this.hashPassword(password);
 
         const newAdmin = await db.one(
-            `INSERT INTO admins (first_name, last_name, email, phone, role, password_hash, created_by)
+            `INSERT INTO admins (username, full_name, email, phone, role, password_hash, created_by)
              VALUES ($1, $2, $3, $4, $5, $6, $7)
-             RETURNING id, first_name, last_name, email, role, created_at`,
+             RETURNING id, username, full_name, email, role, created_at`,
             [
-                first_name,
-                last_name,
+                username.toLowerCase(),
+                full_name,
                 email.toLowerCase(),
                 phone,
                 role,
@@ -489,8 +526,8 @@ class AdminService {
         }
 
         const admins = await db.manyOrNone(
-            `SELECT id, first_name, last_name, email, phone, role, is_active, 
-                    last_login, login_count, created_at
+            `SELECT id, username, full_name, email, phone, role, status, 
+                    last_login, created_at
              FROM admins ORDER BY created_at DESC`,
         );
 
@@ -513,7 +550,7 @@ class AdminService {
         // Prevent modifying self's role or active status
         if (
             adminId === updatedBy &&
-            (updateData.role || updateData.is_active !== undefined)
+            (updateData.role || updateData.status !== undefined)
         ) {
             throw ApiError.forbidden(
                 "Cannot modify your own role or active status",
@@ -524,13 +561,9 @@ class AdminService {
         const values = [];
         let paramIndex = 1;
 
-        if (updateData.first_name) {
-            updates.push(`first_name = $${paramIndex++}`);
-            values.push(updateData.first_name);
-        }
-        if (updateData.last_name) {
-            updates.push(`last_name = $${paramIndex++}`);
-            values.push(updateData.last_name);
+        if (updateData.full_name) {
+            updates.push(`full_name = $${paramIndex++}`);
+            values.push(updateData.full_name);
         }
         if (updateData.phone) {
             updates.push(`phone = $${paramIndex++}`);
@@ -540,9 +573,9 @@ class AdminService {
             updates.push(`role = $${paramIndex++}`);
             values.push(updateData.role);
         }
-        if (updateData.is_active !== undefined) {
-            updates.push(`is_active = $${paramIndex++}`);
-            values.push(updateData.is_active);
+        if (updateData.status) {
+            updates.push(`status = $${paramIndex++}`);
+            values.push(updateData.status);
         }
 
         if (updates.length === 0) {
@@ -555,7 +588,7 @@ class AdminService {
         const updatedAdmin = await db.one(
             `UPDATE admins SET ${updates.join(", ")} 
              WHERE id = $${paramIndex}
-             RETURNING id, first_name, last_name, email, role, is_active`,
+             RETURNING id, username, full_name, email, role, status`,
             values,
         );
 
@@ -748,8 +781,8 @@ class AdminService {
 
     static async getProfile(adminId) {
         const admin = await db.oneOrNone(
-            `SELECT id, first_name, last_name, email, phone, role, 
-                    is_active, last_login, login_count, created_at
+            `SELECT id, username, full_name, email, phone, role, 
+                    status, last_login, created_at
              FROM admins WHERE id = $1`,
             [adminId],
         );

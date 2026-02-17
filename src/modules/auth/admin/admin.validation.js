@@ -83,15 +83,15 @@ const adminValidation = {
     // ADMIN CREATION (Super Admin Only)
     // ==================================
     createAdmin: Joi.object({
-        first_name: Joi.string().min(2).max(50).required().messages({
-            "string.min": "First name must be at least 2 characters",
-            "string.max": "First name cannot exceed 50 characters",
-            "any.required": "First name is required",
+        username: Joi.string().min(3).max(50).lowercase().required().messages({
+            "string.min": "Username must be at least 3 characters",
+            "string.max": "Username cannot exceed 50 characters",
+            "any.required": "Username is required",
         }),
-        last_name: Joi.string().min(2).max(50).required().messages({
-            "string.min": "Last name must be at least 2 characters",
-            "string.max": "Last name cannot exceed 50 characters",
-            "any.required": "Last name is required",
+        full_name: Joi.string().min(2).max(100).required().messages({
+            "string.min": "Full name must be at least 2 characters",
+            "string.max": "Full name cannot exceed 100 characters",
+            "any.required": "Full name is required",
         }),
         email: Joi.string().email().max(100).lowercase().required().messages({
             "string.email": "Please provide a valid email",
@@ -129,15 +129,16 @@ const adminValidation = {
     // UPDATE ADMIN
     // ==================================
     updateAdmin: Joi.object({
-        first_name: Joi.string().min(2).max(50).optional(),
-        last_name: Joi.string().min(2).max(50).optional(),
+        full_name: Joi.string().min(2).max(100).optional(),
         phone: Joi.string()
             .pattern(/^(?:\+?88)?01[3-9]\d{8}$/)
             .optional(),
         role: Joi.string()
             .valid("SUPER_ADMIN", "ADMIN", "MODERATOR")
             .optional(),
-        is_active: Joi.boolean().optional(),
+        status: Joi.string()
+            .valid("ACTIVE", "SUSPENDED", "INACTIVE")
+            .optional(),
     }),
 
     // ==================================

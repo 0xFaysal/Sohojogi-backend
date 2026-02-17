@@ -88,13 +88,13 @@ class AdminUserService {
         }
 
         if (creditScoreMin !== undefined) {
-            conditions.push(`cs.score >= $${paramIndex}`);
+            conditions.push(`cs.current_score >= $${paramIndex}`);
             params.push(creditScoreMin);
             paramIndex++;
         }
 
         if (creditScoreMax !== undefined) {
-            conditions.push(`cs.score <= $${paramIndex}`);
+            conditions.push(`cs.current_score <= $${paramIndex}`);
             params.push(creditScoreMax);
             paramIndex++;
         }
@@ -144,22 +144,22 @@ class AdminUserService {
         u.first_name,
         u.last_name,
         u.gender,
-        u.profile_photo_url,
+        u.profile_photo,
         u.status,
         u.nid_verified,
         u.email_verified,
         u.phone_verified,
         u.last_login,
         u.created_at,
-        cs.score as credit_score,
-        cs.tier as credit_tier,
+        cs.current_score as credit_score,
+        cs.score_tier as credit_tier,
         (SELECT COUNT(*) FROM dues WHERE user_id = u.id) as total_dues,
         (SELECT COUNT(*) FROM dues WHERE user_id = u.id AND status = 'ACTIVE') as active_dues,
-        (SELECT COALESCE(SUM(current_amount), 0) FROM dues WHERE user_id = u.id AND status = 'ACTIVE') as pending_amount
+        (SELECT COALESCE(SUM(current_balance), 0) FROM dues WHERE user_id = u.id AND status = 'ACTIVE') as pending_amount
       FROM users u
       LEFT JOIN credit_scores cs ON u.id = cs.user_id
       ${whereClause}
-      ORDER BY ${safeSortBy === "credit_score" ? "cs.score" : "u." + safeSortBy} ${safeSortOrder}
+      ORDER BY ${safeSortBy === "credit_score" ? "cs.current_score" : "u." + safeSortBy} ${safeSortOrder}
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `,
             [...params, limit, offset],
@@ -197,28 +197,42 @@ class AdminUserService {
      * @returns {object} Complete user profile
      */
     async getUserDetails(userId) {
+        // ── Core user + credit score + addresses ──
         const user = await db.oneOrNone(
-            `
-      SELECT 
-        u.*,
-        cs.score as credit_score,
-        cs.tier as credit_tier,
-        cs.max_credit_limit,
-        cs.updated_at as score_updated_at,
-        pa.street_address as present_address_street,
-        pa.area as present_address_area,
-        pa.district as present_district,
-        pa.division as present_division,
-        pma.street_address as permanent_address_street,
-        pma.area as permanent_address_area,
-        pma.district as permanent_district,
-        pma.division as permanent_division
-      FROM users u
-      LEFT JOIN credit_scores cs ON u.id = cs.user_id
-      LEFT JOIN addresses pa ON u.present_address_id = pa.id
-      LEFT JOIN addresses pma ON u.permanent_address_id = pma.id
-      WHERE u.id = $1
-    `,
+            `SELECT 
+                u.*,
+                cs.id as credit_score_id,
+                cs.current_score as credit_score,
+                cs.previous_score,
+                cs.score_tier as credit_tier,
+                cs.credit_limit,
+                cs.used_credit,
+                cs.available_credit,
+                cs.total_transactions,
+                cs.on_time_payments,
+                cs.late_payments,
+                cs.defaults as credit_defaults,
+                cs.oldest_account_date,
+                cs.last_calculated_at as score_last_calculated,
+                cs.next_calculation_at as score_next_calculation,
+                cs.updated_at as score_updated_at,
+                pa.detailed_address as present_address_detail,
+                pa.thana as present_address_thana,
+                pa.post_office as present_address_post_office,
+                pa.district as present_district,
+                pa.division as present_division,
+                pa.is_verified as present_address_verified,
+                pma.detailed_address as permanent_address_detail,
+                pma.thana as permanent_address_thana,
+                pma.post_office as permanent_address_post_office,
+                pma.district as permanent_district,
+                pma.division as permanent_division,
+                pma.is_verified as permanent_address_verified
+            FROM users u
+            LEFT JOIN credit_scores cs ON u.id = cs.user_id
+            LEFT JOIN addresses pa ON u.present_address_id = pa.id
+            LEFT JOIN addresses pma ON u.permanent_address_id = pma.id
+            WHERE u.id = $1`,
             [userId],
         );
 
@@ -226,57 +240,199 @@ class AdminUserService {
             throw ApiError.notFound("User not found");
         }
 
-        // Get user statistics
+        // ── Summary statistics ──
         const stats = await db.one(
-            `
-      SELECT
-        (SELECT COUNT(*) FROM dues WHERE user_id = $1) as total_dues,
-        (SELECT COUNT(*) FROM dues WHERE user_id = $1 AND status = 'ACTIVE') as active_dues,
-        (SELECT COUNT(*) FROM dues WHERE user_id = $1 AND status = 'PAID') as paid_dues,
-        (SELECT COUNT(*) FROM dues WHERE user_id = $1 AND status = 'OVERDUE') as overdue_dues,
-        (SELECT COALESCE(SUM(original_amount), 0) FROM dues WHERE user_id = $1) as total_due_amount,
-        (SELECT COALESCE(SUM(paid_amount), 0) FROM dues WHERE user_id = $1) as total_paid_amount,
-        (SELECT COALESCE(SUM(current_amount), 0) FROM dues WHERE user_id = $1 AND status IN ('ACTIVE', 'OVERDUE')) as outstanding_amount,
-        (SELECT COUNT(*) FROM loans WHERE user_id = $1) as total_loans,
-        (SELECT COUNT(*) FROM loans WHERE user_id = $1 AND status = 'ACTIVE') as active_loans,
-        (SELECT COUNT(*) FROM user_sessions WHERE user_id = $1 AND is_active = true) as active_sessions,
-        (SELECT COUNT(DISTINCT shop_id) FROM dues WHERE user_id = $1) as shops_used
-    `,
+            `SELECT
+                (SELECT COUNT(*) FROM dues WHERE user_id = $1) as total_dues,
+                (SELECT COUNT(*) FROM dues WHERE user_id = $1 AND status = 'ACTIVE') as active_dues,
+                (SELECT COUNT(*) FROM dues WHERE user_id = $1 AND status = 'PAID') as paid_dues,
+                (SELECT COUNT(*) FROM dues WHERE user_id = $1 AND status = 'OVERDUE') as overdue_dues,
+                (SELECT COALESCE(SUM(original_amount), 0) FROM dues WHERE user_id = $1) as total_due_amount,
+                (SELECT COALESCE(SUM(original_amount - current_balance), 0) FROM dues WHERE user_id = $1) as total_paid_amount,
+                (SELECT COALESCE(SUM(current_balance), 0) FROM dues WHERE user_id = $1 AND status IN ('ACTIVE', 'OVERDUE')) as outstanding_amount,
+                (SELECT COUNT(*) FROM loans WHERE user_id = $1) as total_loans,
+                (SELECT COUNT(*) FROM loans WHERE user_id = $1 AND status = 'ACTIVE') as active_loans,
+                (SELECT COALESCE(SUM(outstanding_amount), 0) FROM loans WHERE user_id = $1 AND status = 'ACTIVE') as loan_outstanding,
+                (SELECT COUNT(*) FROM payments WHERE user_id = $1) as total_payments,
+                (SELECT COUNT(*) FROM user_sessions WHERE user_id = $1 AND is_active = true) as active_sessions,
+                (SELECT COUNT(DISTINCT shop_id) FROM dues WHERE user_id = $1) as shops_used,
+                (SELECT COUNT(*) FROM shops WHERE owner_id = $1) as owned_shops,
+                (SELECT COUNT(*) FROM user_documents WHERE user_id = $1) as total_documents,
+                (SELECT COUNT(*) FROM loan_applications WHERE user_id = $1) as total_loan_applications`,
             [userId],
         );
 
-        // Get recent activity
-        const recentActivity = await db.manyOrNone(
-            `
-      SELECT 'due' as type, d.id, d.original_amount as amount, d.status, d.created_at, s.shop_name
-      FROM dues d
-      JOIN shops s ON d.shop_id = s.id
-      WHERE d.user_id = $1
-      ORDER BY d.created_at DESC
-      LIMIT 10
-    `,
+        // ── Dues (recent 20) ──
+        const dues = await db.manyOrNone(
+            `SELECT d.id, d.due_code, d.original_amount, d.current_balance, d.total_amount,
+                d.late_fee, d.status, d.due_date, d.is_overdue, d.overdue_days,
+                d.user_approved, d.created_at, d.paid_at,
+                s.shop_name, s.id as shop_id
+            FROM dues d
+            JOIN shops s ON d.shop_id = s.id
+            WHERE d.user_id = $1
+            ORDER BY d.created_at DESC
+            LIMIT 20`,
             [userId],
         );
 
-        // Get user documents
+        // ── Loans ──
+        const loans = await db.manyOrNone(
+            `SELECT l.id, l.loan_code, l.principal_amount, l.interest_amount,
+                l.total_amount, l.disbursed_amount, l.outstanding_amount,
+                l.interest_rate, l.tenure_months, l.emi_amount,
+                l.start_date, l.end_date, l.next_emi_date,
+                l.status, l.paid_emis, l.total_emis, l.total_paid,
+                l.late_fees_accumulated, l.created_at, l.closed_at,
+                s.shop_name, s.id as shop_id,
+                b.bank_name, b.id as bank_id
+            FROM loans l
+            JOIN shops s ON l.shop_id = s.id
+            JOIN banks b ON l.bank_id = b.id
+            WHERE l.user_id = $1
+            ORDER BY l.created_at DESC`,
+            [userId],
+        );
+
+        // ── Loan Applications ──
+        const loanApplications = await db.manyOrNone(
+            `SELECT la.id, la.application_code, la.requested_amount, la.approved_amount,
+                la.tenure_months, la.interest_rate, la.status,
+                la.credit_score_at_application, la.purpose,
+                la.created_at, la.approved_at, la.rejection_reason,
+                b.bank_name, s.shop_name
+            FROM loan_applications la
+            JOIN banks b ON la.bank_id = b.id
+            JOIN shops s ON la.shop_id = s.id
+            WHERE la.user_id = $1
+            ORDER BY la.created_at DESC
+            LIMIT 20`,
+            [userId],
+        );
+
+        // ── Payments (recent 20) ──
+        const payments = await db.manyOrNone(
+            `SELECT p.id, p.payment_code, p.amount, p.payment_method, p.payment_type,
+                p.status, p.receipt_number, p.notes, p.created_at,
+                s.shop_name, d.due_code
+            FROM payments p
+            JOIN shops s ON p.shop_id = s.id
+            JOIN dues d ON p.due_id = d.id
+            WHERE p.user_id = $1
+            ORDER BY p.created_at DESC
+            LIMIT 20`,
+            [userId],
+        );
+
+        // ── Owned Shops ──
+        const ownedShops = await db.manyOrNone(
+            `SELECT sh.id, sh.shop_code, sh.shop_name, sh.shop_email, sh.shop_phone,
+                sh.status, sh.last_login, sh.created_at,
+                st.type_name as shop_type,
+                a.detailed_address, a.thana, a.district, a.division
+            FROM shops sh
+            LEFT JOIN shop_types st ON sh.shop_type_id = st.id
+            LEFT JOIN addresses a ON sh.address_id = a.id
+            WHERE sh.owner_id = $1
+            ORDER BY sh.created_at DESC`,
+            [userId],
+        );
+
+        // ── User Documents ──
         const documents = await db.manyOrNone(
-            `
-      SELECT id, document_type, file_path, verification_status, verified_at, rejection_reason, created_at
-      FROM user_documents
-      WHERE user_id = $1
-      ORDER BY created_at DESC
-    `,
+            `SELECT id, document_type, file_path, file_size, mime_type,
+                verification_status, verified_by, verified_at, rejection_reason, created_at
+            FROM user_documents
+            WHERE user_id = $1
+            ORDER BY created_at DESC`,
             [userId],
         );
 
-        // Get active sessions
+        // ── Bank Accounts ──
+        const bankAccounts = await db.manyOrNone(
+            `SELECT id, account_type, account_holder_name, account_number,
+                bank_name, branch_name, routing_number,
+                is_primary, is_verified, is_active, created_at
+            FROM user_bank_accounts
+            WHERE user_id = $1
+            ORDER BY is_primary DESC NULLS LAST, created_at DESC`,
+            [userId],
+        );
+
+        // ── Active Sessions ──
         const sessions = await db.manyOrNone(
-            `
-      SELECT id, device_info, ip_address, user_agent, is_active, created_at, last_activity
-      FROM user_sessions
-      WHERE user_id = $1 AND is_active = true
-      ORDER BY last_activity DESC
-    `,
+            `SELECT id, device_info, ip_address, user_agent, is_active,
+                remember_me, expires_at, created_at, last_activity
+            FROM user_sessions
+            WHERE user_id = $1
+            ORDER BY is_active DESC, last_activity DESC
+            LIMIT 20`,
+            [userId],
+        );
+
+        // ── Devices ──
+        const devices = await db.manyOrNone(
+            `SELECT id, device_name, device_type, device_os, browser,
+                ip_address, is_trusted, is_active, last_active_at, created_at
+            FROM user_devices
+            WHERE user_id = $1
+            ORDER BY last_active_at DESC NULLS LAST`,
+            [userId],
+        );
+
+        // ── Credit Score History (recent 10) ──
+        const creditHistory = await db.manyOrNone(
+            `SELECT id, old_score, new_score, score_change, change_reason,
+                trigger_type, created_at
+            FROM credit_score_history
+            WHERE user_id = $1
+            ORDER BY created_at DESC
+            LIMIT 10`,
+            [userId],
+        );
+
+        // ── Recent Login Attempts (last 10) ──
+        const loginAttempts = await db.manyOrNone(
+            `SELECT id, ip_address, user_agent, success, failure_reason, created_at
+            FROM login_attempts
+            WHERE entity_type = 'USER' AND entity_id = $1
+            ORDER BY created_at DESC
+            LIMIT 10`,
+            [userId],
+        );
+
+        // ── Notifications (recent 15) ──
+        const notifications = await db.manyOrNone(
+            `SELECT id, notification_type, title, message, channel,
+                is_read, read_at, delivery_status, created_at
+            FROM notifications
+            WHERE recipient_type = 'USER' AND recipient_id = $1
+            ORDER BY created_at DESC
+            LIMIT 15`,
+            [userId],
+        );
+
+        // ── Saved Shops ──
+        const savedShops = await db.manyOrNone(
+            `SELECT ss.id, ss.nickname, ss.is_favorite, ss.created_at,
+                sh.shop_name, sh.shop_phone, sh.status as shop_status
+            FROM saved_shops ss
+            JOIN shops sh ON ss.shop_id = sh.id
+            WHERE ss.user_id = $1
+            ORDER BY ss.is_favorite DESC NULLS LAST, ss.created_at DESC`,
+            [userId],
+        );
+
+        // ── Disputes (filed by or against this user) ──
+        const disputes = await db.manyOrNone(
+            `SELECT id, dispute_code, dispute_type, amount_disputed,
+                status, priority, resolution, created_at, resolved_at,
+                filed_by_type, against_type
+            FROM disputes
+            WHERE (filed_by_type = 'USER' AND filed_by_id = $1)
+               OR (against_type = 'USER' AND against_id = $1)
+            ORDER BY created_at DESC
+            LIMIT 10`,
             [userId],
         );
 
@@ -284,12 +440,51 @@ class AdminUserService {
         delete user.password_hash;
         delete user.refresh_token;
 
+        // Convert document file_path to accessible URLs
+        // file_path may be absolute (legacy) or relative (new)
+        const normalizedDocuments = (documents || []).map((doc) => {
+            let filePath = doc.file_path;
+            if (filePath) {
+                // If absolute path, extract relative part after "uploads/"
+                const uploadsIdx = filePath.replace(/\\/g, "/").indexOf("uploads/");
+                if (uploadsIdx !== -1) {
+                    filePath = filePath.replace(/\\/g, "/").substring(uploadsIdx);
+                    // filePath is now like "uploads/nid/file.png"
+                    // remove leading "uploads/" since getFileUrl adds "/uploads/"
+                }
+                // Ensure it starts with /uploads/
+                if (!filePath.startsWith("/uploads/")) {
+                    filePath = filePath.startsWith("uploads/") ? `/${filePath}` : `/uploads/${filePath}`;
+                }
+            }
+            return { ...doc, file_url: filePath };
+        });
+
+        // Also convert profile_photo and cover_photo to URLs
+        if (user.profile_photo && !user.profile_photo.startsWith("/") && !user.profile_photo.startsWith("http")) {
+            user.profile_photo = `/uploads/${user.profile_photo}`;
+        }
+        if (user.cover_photo && !user.cover_photo.startsWith("/") && !user.cover_photo.startsWith("http")) {
+            user.cover_photo = `/uploads/${user.cover_photo}`;
+        }
+
         return {
             user,
             stats,
-            recentActivity,
-            documents,
+            dues,
+            loans,
+            loanApplications,
+            payments,
+            ownedShops,
+            documents: normalizedDocuments,
+            bankAccounts,
             sessions,
+            devices,
+            creditHistory,
+            loginAttempts,
+            notifications,
+            savedShops,
+            disputes,
         };
     }
 
@@ -1133,6 +1328,9 @@ class AdminUserService {
 
     /**
      * Log admin action for audit
+     * Maps free-form action names to valid DB CHECK constraint values
+     * action_type: LOGIN, LOGOUT, CREATE, UPDATE, DELETE, APPROVE, REJECT, SUSPEND, RESOLVE, EXPORT
+     * target_type: USER, SHOP, BANK, ADMIN, DISPUTE, SETTING, LOAN, TRANSACTION
      */
     async logAdminAction(
         adminId,
@@ -1142,6 +1340,26 @@ class AdminUserService {
         oldValue = null,
         newValue = null,
     ) {
+        // Map free-form actions to valid DB action_type values
+        const ACTION_MAP = {
+            CREATE_USER: "CREATE",
+            UPDATE_USER: "UPDATE",
+            DELETE_USER: "DELETE",
+            SUSPEND_USER: "SUSPEND",
+            UNSUSPEND_USER: "UPDATE",
+            RESET_USER_PASSWORD: "UPDATE",
+            FORCE_LOGOUT_USER: "UPDATE",
+            VERIFY_NID: "APPROVE",
+            REJECT_NID: "REJECT",
+            // Fallback: if action is already a valid value, use it directly
+        };
+        const VALID_ACTIONS = ["LOGIN", "LOGOUT", "CREATE", "UPDATE", "DELETE", "APPROVE", "REJECT", "SUSPEND", "RESOLVE", "EXPORT"];
+        const mappedAction = ACTION_MAP[action] || (VALID_ACTIONS.includes(action) ? action : "UPDATE");
+
+        // Ensure target_type is uppercase
+        const VALID_TARGETS = ["USER", "SHOP", "BANK", "ADMIN", "DISPUTE", "SETTING", "LOAN", "TRANSACTION"];
+        const mappedTarget = VALID_TARGETS.includes(targetType.toUpperCase()) ? targetType.toUpperCase() : "USER";
+
         try {
             await db.none(
                 `
@@ -1150,8 +1368,8 @@ class AdminUserService {
       `,
                 [
                     adminId,
-                    action,
-                    targetType,
+                    mappedAction,
+                    mappedTarget,
                     targetId,
                     oldValue ? JSON.stringify(oldValue) : null,
                     newValue ? JSON.stringify(newValue) : null,
