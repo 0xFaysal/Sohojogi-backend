@@ -69,6 +69,7 @@ const verifyOtp = asyncHandler(async (req, res) => {
         entity_type,
         purpose,
         device_info,
+        remember_me,
     } = req.body;
 
     const ipAddress = req.ip || req.connection.remoteAddress;
@@ -92,6 +93,7 @@ const verifyOtp = asyncHandler(async (req, res) => {
             identifier: identifier || null,
             otp_code: code,
             purpose,
+            remember_me: !!remember_me,
         },
         {
             ipAddress,

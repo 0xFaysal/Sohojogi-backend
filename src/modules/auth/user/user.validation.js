@@ -273,6 +273,9 @@ const userValidation = {
             device_token: Joi.string().max(255).optional(),
             push_token: Joi.string().max(255).optional(),
         }).optional(),
+
+        // Remember me flag (for login OTP verification)
+        remember_me: Joi.boolean().optional().default(false),
     })
         .or("identifier", "entity_id") // At least one must be provided
         .or("otp", "otp_code"), // At least one must be provided

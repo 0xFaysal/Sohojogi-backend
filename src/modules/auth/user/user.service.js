@@ -397,7 +397,7 @@ class UserService {
      * identifier can be: user_id (UUID) OR email/phone
      */
     static async verifyOtp(
-        {entity_type, entity_id, identifier, otp_code, purpose},
+        {entity_type, entity_id, identifier, otp_code, purpose, remember_me},
         requestContext = {},
     ) {
         const {
@@ -467,8 +467,9 @@ class UserService {
                 [resolvedEntityId],
             );
 
-            // Generate tokens
-            const tokens = this.generateTokens(user);
+            // Generate tokens (rememberMe affects refresh token expiry)
+            const rememberMe = purpose === "LOGIN" ? !!remember_me : false;
+            const tokens = this.generateTokens(user, rememberMe);
 
             // Create session
             const session = await this.createSession({
@@ -477,6 +478,7 @@ class UserService {
                 ipAddress,
                 userAgent,
                 deviceInfo,
+                rememberMe,
             });
 
             // Update stats for LOGIN
@@ -512,6 +514,7 @@ class UserService {
 
             return {
                 verified: true,
+                remember_me: rememberMe,
                 user: {
                     id: user.id,
                     first_name: user.first_name,
@@ -612,25 +615,32 @@ class UserService {
 
     /**
      * Generate access and refresh tokens
+     * @param {object} user - User object with id and email
+     * @param {boolean} rememberMe - If true, refresh token lasts 7 days; otherwise 1 day
      */
-    static generateTokens(user) {
+    static generateTokens(user, rememberMe = false) {
         const payload = {
             id: user.id,
             email: user.email,
             type: "USER",
         };
 
+        const refreshExpiry = rememberMe
+            ? config.jwt.refreshExpiry || "7d"
+            : "1d";
+
         const accessToken = this.generateAccessToken(payload);
-        const refreshToken = this.generateRefreshToken({
-            ...payload,
-            tokenType: "refresh",
-        });
+        const refreshToken = TokenService.generateRefreshToken(
+            {...payload, tokenType: "refresh"},
+            refreshExpiry,
+        );
 
         return {
             access_token: accessToken,
             refresh_token: refreshToken,
             token_type: "Bearer",
             expires_in: 900, // 15 minutes in seconds
+            remember_me: !!rememberMe,
         };
     }
 
@@ -638,7 +648,7 @@ class UserService {
      * Login user
      */
     static async login(
-        {identifier, password, device_info},
+        {identifier, password, remember_me, device_info},
         {ipAddress, userAgent},
     ) {
         // Find user by email, phone, or username
@@ -771,6 +781,7 @@ class UserService {
             otp_sent: true,
             user_id: user.id,
             email: user.email,
+            remember_me: !!remember_me,
             message: "2FA code sent to your email",
         };
     }
@@ -784,17 +795,21 @@ class UserService {
         ipAddress,
         userAgent,
         deviceInfo,
+        rememberMe = false,
     }) {
         // Hash refresh token for storage
         const tokenHash = TokenService.hashToken(refreshToken);
 
-        // Session expires in 7 days (or refresh token expiry)
-        const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        // Session expires: 7 days if remember_me, 1 day otherwise
+        const sessionDays = rememberMe ? 7 : 1;
+        const expiresAt = new Date(
+            Date.now() + sessionDays * 24 * 60 * 60 * 1000,
+        );
 
         const session = await db.one(
             `INSERT INTO user_sessions (
-                id, user_id, device_info, ip_address, user_agent, expires_at
-            ) VALUES ($1, $2, $3, $4, $5, $6)
+                id, user_id, device_info, ip_address, user_agent, remember_me, expires_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7)
             RETURNING id, created_at`,
             [
                 tokenHash.substring(0, 255),
@@ -802,6 +817,7 @@ class UserService {
                 deviceInfo ? JSON.stringify(deviceInfo) : null,
                 ipAddress,
                 userAgent,
+                rememberMe,
                 expiresAt,
             ],
         );
