@@ -410,7 +410,8 @@ class UserService {
         let resolvedEntityId = entity_id;
 
         if (!resolvedEntityId && identifier) {
-            const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            const uuidRegex =
+                /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
             let user = null;
 
             // Only try UUID lookup if identifier looks like a UUID
@@ -563,7 +564,8 @@ class UserService {
      * Standardized params: identifier (user_id OR email/phone), purpose, channel
      */
     static async resendOtp({identifier, purpose, channel = "EMAIL"}) {
-        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const uuidRegex =
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         let user = null;
 
         // Only try UUID lookup if identifier looks like a UUID
@@ -639,12 +641,12 @@ class UserService {
         {identifier, password, device_info},
         {ipAddress, userAgent},
     ) {
-        // Find user by email or phone
+        // Find user by email, phone, or username
         const user = await db.oneOrNone(
             `SELECT id, first_name, last_name, email, phone, username, password_hash, status, 
                     failed_login_attempts, lockout_until, profile_photo
              FROM users 
-             WHERE email = $1 OR phone = $1`,
+             WHERE email = $1 OR phone = $1 OR username = $1`,
             [identifier.toLowerCase()],
         );
 
@@ -921,7 +923,7 @@ class UserService {
 
         // Check if user still exists and is active
         const user = await db.oneOrNone(
-            "SELECT id, first_name, last_name, email, phone, status FROM users WHERE id = $1",
+            "SELECT id, first_name, last_name, email, phone, username, status, profile_photo FROM users WHERE id = $1",
             [decoded.id],
         );
 
@@ -962,6 +964,17 @@ class UserService {
             access_token: accessToken,
             token_type: "Bearer",
             expires_in: 900,
+            user: {
+                id: user.id,
+                first_name: user.first_name,
+                last_name: user.last_name,
+                email: user.email,
+                phone: user.phone,
+                username: user.username,
+                profile_photo: user.profile_photo,
+                status: user.status,
+                role: "user",
+            },
         };
     }
 

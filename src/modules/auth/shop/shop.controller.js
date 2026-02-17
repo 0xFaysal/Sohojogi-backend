@@ -15,7 +15,11 @@ const shopController = {
      */
     checkAvailability: asyncHandler(async (req, res) => {
         const result = await ShopService.checkAvailability(req.body);
-        return new ApiResponse(200, "Availability check completed", result).send(res);
+        return new ApiResponse(
+            200,
+            "Availability check completed",
+            result,
+        ).send(res);
     }),
 
     /**

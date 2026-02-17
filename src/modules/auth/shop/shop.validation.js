@@ -180,9 +180,16 @@ const shopValidation = {
         business_email: Joi.string().email().optional(),
         business_phone: Joi.string().pattern(phoneRegex).optional(),
         tin_number: Joi.string().pattern(tinRegex).optional(),
-        trade_license_number: Joi.string().pattern(tradeLicenseRegex).optional(),
+        trade_license_number: Joi.string()
+            .pattern(tradeLicenseRegex)
+            .optional(),
     })
-        .or("business_email", "business_phone", "tin_number", "trade_license_number")
+        .or(
+            "business_email",
+            "business_phone",
+            "tin_number",
+            "trade_license_number",
+        )
         .messages({
             "object.missing":
                 "At least one field (business_email, business_phone, tin_number, or trade_license_number) is required",

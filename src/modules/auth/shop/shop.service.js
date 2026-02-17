@@ -78,7 +78,12 @@ class ShopService {
     /**
      * Check if business_email, business_phone, tin_number, or trade_license_number already exists
      */
-    static async checkAvailability({ business_email, business_phone, tin_number, trade_license_number }) {
+    static async checkAvailability({
+        business_email,
+        business_phone,
+        tin_number,
+        trade_license_number,
+    }) {
         const availability = {};
 
         if (business_email) {
