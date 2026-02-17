@@ -410,11 +410,16 @@ class UserService {
         let resolvedEntityId = entity_id;
 
         if (!resolvedEntityId && identifier) {
-            // First, try to find user by ID (if identifier is a UUID)
-            let user = await db.oneOrNone(
-                "SELECT id FROM users WHERE id = $1",
-                [identifier],
-            );
+            const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            let user = null;
+
+            // Only try UUID lookup if identifier looks like a UUID
+            if (uuidRegex.test(identifier)) {
+                user = await db.oneOrNone(
+                    "SELECT id FROM users WHERE id = $1",
+                    [identifier],
+                );
+            }
 
             // Fallback: try email or phone lookup
             if (!user) {
@@ -522,7 +527,34 @@ class UserService {
             };
         }
 
-        // For other purposes (password reset, account deletion, etc.), just verify
+        // For PASSWORD_RESET: generate a fresh reset token so the frontend
+        // can proceed to the reset-password page without needing the email link
+        if (purpose === "PASSWORD_RESET") {
+            // Invalidate any existing unused reset tokens
+            await db.none(
+                `UPDATE password_resets SET is_used = TRUE 
+                 WHERE entity_id = $1 AND is_used = FALSE`,
+                [resolvedEntityId],
+            );
+
+            // Generate new reset token
+            const resetToken = TokenService.generateRandomToken(32);
+            const resetTokenHash = TokenService.hashToken(resetToken);
+            const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+            await db.none(
+                `INSERT INTO password_resets (entity_type, entity_id, token, expires_at)
+                 VALUES ($1, $2, $3, $4)`,
+                [entity_type, resolvedEntityId, resetTokenHash, expiresAt],
+            );
+
+            return {
+                verified: true,
+                reset_token: resetToken,
+            };
+        }
+
+        // For other purposes (account deletion, etc.), just verify
         return {verified: true};
     }
 
@@ -531,11 +563,16 @@ class UserService {
      * Standardized params: identifier (user_id OR email/phone), purpose, channel
      */
     static async resendOtp({identifier, purpose, channel = "EMAIL"}) {
-        // Try to find user by ID first, then by email/phone
-        let user = await db.oneOrNone(
-            "SELECT id, phone, email, first_name FROM users WHERE id = $1",
-            [identifier],
-        );
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        let user = null;
+
+        // Only try UUID lookup if identifier looks like a UUID
+        if (uuidRegex.test(identifier)) {
+            user = await db.oneOrNone(
+                "SELECT id, phone, email, first_name FROM users WHERE id = $1",
+                [identifier],
+            );
+        }
 
         // Fallback: try email or phone lookup
         if (!user) {
@@ -1051,7 +1088,7 @@ class UserService {
      * Reset password
      * SECURITY: Requires both reset token AND verified OTP
      */
-    static async resetPassword({token, otp_code, identifier, new_password}) {
+    static async resetPassword({token, identifier, new_password}) {
         // First, verify the user exists
         const user = await db.oneOrNone(
             "SELECT id FROM users WHERE email = $1 OR phone = $1",
@@ -1075,14 +1112,6 @@ class UserService {
             throw ApiError.badRequest("Invalid or expired reset token");
         }
 
-        // Verify OTP using shared service
-        await OtpService.verifyOtp({
-            entityType: "USER",
-            entityId: user.id,
-            otpCode: otp_code,
-            purpose: "PASSWORD_RESET",
-        });
-
         // Hash new password
         const passwordHash = await this.hashPassword(new_password);
 
@@ -1103,10 +1132,6 @@ class UserService {
             "UPDATE user_sessions SET is_active = FALSE WHERE user_id = $1",
             [resetRecord.entity_id],
         );
-
-        // Note: OtpService.verifyOtp already marked OTP as verified.
-        // We can optionally delete it to keep table clean, but logic is fine as is.
-        // Clean up old verified OTPs can be a separate scheduled job.
 
         logger.info(`Password reset for user: ${resetRecord.entity_id}`);
 

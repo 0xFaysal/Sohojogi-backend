@@ -72,6 +72,75 @@ class ShopService {
     }
 
     // ============================
+    // AVAILABILITY CHECK
+    // ============================
+
+    /**
+     * Check if business_email, business_phone, tin_number, or trade_license_number already exists
+     */
+    static async checkAvailability({ business_email, business_phone, tin_number, trade_license_number }) {
+        const availability = {};
+
+        if (business_email) {
+            const exists = await db.oneOrNone(
+                "SELECT id FROM shops WHERE shop_email = $1",
+                [business_email.toLowerCase()],
+            );
+            availability.business_email = {
+                value: business_email,
+                available: !exists,
+                message: exists
+                    ? "Business email already registered"
+                    : "Business email is available",
+            };
+        }
+
+        if (business_phone) {
+            const exists = await db.oneOrNone(
+                "SELECT id FROM shops WHERE shop_phone = $1",
+                [business_phone],
+            );
+            availability.business_phone = {
+                value: business_phone,
+                available: !exists,
+                message: exists
+                    ? "Phone number already registered"
+                    : "Phone number is available",
+            };
+        }
+
+        if (tin_number) {
+            const exists = await db.oneOrNone(
+                "SELECT id FROM shops WHERE tin_number = $1",
+                [tin_number],
+            );
+            availability.tin_number = {
+                value: tin_number,
+                available: !exists,
+                message: exists
+                    ? "TIN number already registered to another shop"
+                    : "TIN number is available",
+            };
+        }
+
+        if (trade_license_number) {
+            const exists = await db.oneOrNone(
+                "SELECT id FROM shops WHERE trade_license_no = $1",
+                [trade_license_number],
+            );
+            availability.trade_license_number = {
+                value: trade_license_number,
+                available: !exists,
+                message: exists
+                    ? "Trade license already registered"
+                    : "Trade license number is available",
+            };
+        }
+
+        return availability;
+    }
+
+    // ============================
     // SHOP REGISTRATION
     // ============================
 
@@ -253,7 +322,7 @@ class ShopService {
             );
 
             // Create shop address using polymorphic addresses table
-            await t.one(
+            const address = await t.one(
                 `INSERT INTO addresses (
                     entity_type, entity_id,
                     division, district, thana, post_office, 
@@ -269,6 +338,12 @@ class ShopService {
                     parsedAddress.detailed_address,
                 ],
             );
+
+            // Link address to shop
+            await t.none(`UPDATE shops SET address_id = $1 WHERE id = $2`, [
+                address.id,
+                newShop.id,
+            ]);
 
             // Store documents in shop_documents table
             const tradeLicenseFile = files.trade_license_doc[0];

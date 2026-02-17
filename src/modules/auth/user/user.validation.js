@@ -349,12 +349,6 @@ const userValidation = {
             "any.required": "Reset token is required",
         }),
 
-        otp_code: Joi.string().length(6).pattern(/^\d+$/).required().messages({
-            "string.length": "OTP must be 6 digits",
-            "string.pattern.base": "OTP must contain only numbers",
-            "any.required": "OTP code is required",
-        }),
-
         new_password: Joi.string()
             .min(8)
             .max(128)

@@ -4,10 +4,20 @@
  */
 
 const ShopService = require("./shop.service");
-const { asyncHandler } = require("../../../utils/asyncHandler");
+const {asyncHandler} = require("../../../utils/asyncHandler");
 const ApiResponse = require("../../../utils/ApiResponse");
 
 const shopController = {
+    /**
+     * @route   POST /api/v1/shop/check-availability
+     * @desc    Check if shop email, phone, TIN, or trade license already exists
+     * @access  Public
+     */
+    checkAvailability: asyncHandler(async (req, res) => {
+        const result = await ShopService.checkAvailability(req.body);
+        return new ApiResponse(200, "Availability check completed", result).send(res);
+    }),
+
     /**
      * @route   POST /api/v1/shop/register
      * @desc    Register a new shop
@@ -18,7 +28,7 @@ const shopController = {
         return new ApiResponse(
             201,
             "Shop registered successfully",
-            result
+            result,
         ).send(res);
     }),
 
@@ -50,7 +60,7 @@ const shopController = {
         const result = await ShopService.verifyOtp(
             {identifier, otp, purpose},
             ip,
-            userAgent
+            userAgent,
         );
 
         if (result.refresh_token) {
@@ -96,7 +106,7 @@ const shopController = {
     forgotPassword: asyncHandler(async (req, res) => {
         const result = await ShopService.forgotPassword(req.body.email);
         return new ApiResponse(200, "Password reset initiated", result).send(
-            res
+            res,
         );
     }),
 
@@ -108,7 +118,7 @@ const shopController = {
     resetPassword: asyncHandler(async (req, res) => {
         const result = await ShopService.resetPassword(req.body);
         return new ApiResponse(200, "Password reset successful", result).send(
-            res
+            res,
         );
     }),
 
@@ -212,10 +222,10 @@ const shopController = {
             shopId,
             filters,
             parseInt(limit),
-            offset
+            offset,
         );
         return new ApiResponse(200, "Login history retrieved", result).send(
-            res
+            res,
         );
     }),
 
@@ -228,7 +238,7 @@ const shopController = {
         const shopId = req.shop.id;
         const result = await ShopService.getLoginStats(shopId);
         return new ApiResponse(200, "Login statistics retrieved", result).send(
-            res
+            res,
         );
     }),
 };

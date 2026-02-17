@@ -4,3 +4,5 @@ logs
 uploads/nid/**
 uploads/profile/**
 uploads/temp/**
+uploads/verification/**
+uploads/**

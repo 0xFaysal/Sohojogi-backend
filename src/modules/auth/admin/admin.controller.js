@@ -4,7 +4,7 @@
  */
 
 const AdminService = require("./admin.service");
-const { asyncHandler } = require("../../../utils/asyncHandler");
+const {asyncHandler} = require("../../../utils/asyncHandler");
 const ApiResponse = require("../../../utils/ApiResponse");
 
 const adminController = {
@@ -56,7 +56,7 @@ const adminController = {
         const result = await AdminService.verifyOtp(
             {identifier: id, otp: code, purpose},
             ip,
-            userAgent
+            userAgent,
         );
 
         // Set refresh token in HTTP-only cookie
@@ -192,7 +192,7 @@ const adminController = {
             adminId,
             req.body,
             updatedBy,
-            ip
+            ip,
         );
         return new ApiResponse(200, "Admin updated", result).send(res);
     }),
@@ -239,7 +239,7 @@ const adminController = {
         const limit = parseInt(req.query.limit) || 20;
         const result = await AdminService.getPendingShops(page, limit);
         return new ApiResponse(200, "Pending shops retrieved", result).send(
-            res
+            res,
         );
     }),
 
@@ -258,12 +258,12 @@ const adminController = {
             action,
             rejection_reason,
             adminId,
-            ip
+            ip,
         );
         return new ApiResponse(
             200,
             `Shop ${action.toLowerCase()}d`,
-            result
+            result,
         ).send(res);
     }),
 
@@ -295,7 +295,7 @@ const adminController = {
     getDashboardStats: asyncHandler(async (req, res) => {
         const result = await AdminService.getDashboardStats();
         return new ApiResponse(200, "Dashboard stats retrieved", result).send(
-            res
+            res,
         );
     }),
 };

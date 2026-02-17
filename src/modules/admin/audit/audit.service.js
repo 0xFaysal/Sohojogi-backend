@@ -2,7 +2,7 @@
  * Admin Audit & Security Service
  * ===============================
  * Business logic for admin audit logs, security alerts, and system security management
- * 
+ *
  * Features:
  * - A-AUD-001: View Audit Logs [H]
  * - A-AUD-002: Filter Audit Logs [H]
@@ -14,110 +14,111 @@
  * - A-AUD-008: Data Backup Status [M]
  * - A-AUD-009: Database Health [M]
  * - A-AUD-010: API Access Logs [M]
- * 
+ *
  * Database Tables:
  * - admin_audit_logs, login_attempts, security_alerts, blacklist
  * - admin_sessions, user_sessions, shop_sessions, bank_sessions
  * - api_keys, api_request_logs
  */
 
-const { db } = require('../../../config/database');
-const ApiError = require('../../../utils/ApiError');
-const logger = require('../../../utils/logger');
-const { buildPaginationMeta, sanitizeObject } = require('../../../utils/helpers');
+const {db} = require("../../../config/database");
+const ApiError = require("../../../utils/ApiError");
+const logger = require("../../../utils/logger");
+const {buildPaginationMeta, sanitizeObject} = require("../../../utils/helpers");
 
 class AdminAuditService {
-  // ============================================
-  // A-AUD-001 & A-AUD-002: View & Filter Audit Logs
-  // ============================================
+    // ============================================
+    // A-AUD-001 & A-AUD-002: View & Filter Audit Logs
+    // ============================================
 
-  /**
-   * Get paginated audit logs with filters
-   * @param {object} options - Query options
-   * @returns {object} Audit logs with pagination
-   */
-  async getAuditLogs(options = {}) {
-    const {
-      page = 1,
-      limit = 50,
-      search,
-      adminId,
-      actionType,
-      targetType,
-      dateFrom,
-      dateTo,
-      sortBy = 'created_at',
-      sortOrder = 'DESC'
-    } = options;
+    /**
+     * Get paginated audit logs with filters
+     * @param {object} options - Query options
+     * @returns {object} Audit logs with pagination
+     */
+    async getAuditLogs(options = {}) {
+        const {
+            page = 1,
+            limit = 50,
+            search,
+            adminId,
+            actionType,
+            targetType,
+            dateFrom,
+            dateTo,
+            sortBy = "created_at",
+            sortOrder = "DESC",
+        } = options;
 
-    const offset = (page - 1) * limit;
-    const params = [];
-    const conditions = [];
-    let paramIndex = 1;
+        const offset = (page - 1) * limit;
+        const params = [];
+        const conditions = [];
+        let paramIndex = 1;
 
-    // Build WHERE conditions
-    if (search) {
-      conditions.push(`(
+        // Build WHERE conditions
+        if (search) {
+            conditions.push(`(
         aal.description ILIKE $${paramIndex} OR
         a.username ILIKE $${paramIndex} OR
         a.full_name ILIKE $${paramIndex} OR
         aal.target_id::text ILIKE $${paramIndex}
       )`);
-      params.push(`%${search}%`);
-      paramIndex++;
-    }
+            params.push(`%${search}%`);
+            paramIndex++;
+        }
 
-    if (adminId) {
-      conditions.push(`aal.admin_id = $${paramIndex}`);
-      params.push(adminId);
-      paramIndex++;
-    }
+        if (adminId) {
+            conditions.push(`aal.admin_id = $${paramIndex}`);
+            params.push(adminId);
+            paramIndex++;
+        }
 
-    if (actionType) {
-      conditions.push(`aal.action_type = $${paramIndex}`);
-      params.push(actionType);
-      paramIndex++;
-    }
+        if (actionType) {
+            conditions.push(`aal.action_type = $${paramIndex}`);
+            params.push(actionType);
+            paramIndex++;
+        }
 
-    if (targetType) {
-      conditions.push(`aal.target_type = $${paramIndex}`);
-      params.push(targetType);
-      paramIndex++;
-    }
+        if (targetType) {
+            conditions.push(`aal.target_type = $${paramIndex}`);
+            params.push(targetType);
+            paramIndex++;
+        }
 
-    if (dateFrom) {
-      conditions.push(`aal.created_at >= $${paramIndex}`);
-      params.push(dateFrom);
-      paramIndex++;
-    }
+        if (dateFrom) {
+            conditions.push(`aal.created_at >= $${paramIndex}`);
+            params.push(dateFrom);
+            paramIndex++;
+        }
 
-    if (dateTo) {
-      conditions.push(`aal.created_at <= $${paramIndex}`);
-      params.push(dateTo);
-      paramIndex++;
-    }
+        if (dateTo) {
+            conditions.push(`aal.created_at <= $${paramIndex}`);
+            params.push(dateTo);
+            paramIndex++;
+        }
 
-    const whereClause = conditions.length > 0 
-      ? `WHERE ${conditions.join(' AND ')}` 
-      : '';
+        const whereClause =
+            conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    // Validate sort columns
-    const validSortColumns = ['created_at', 'action_type', 'target_type'];
-    const sortColumn = validSortColumns.includes(sortBy) ? sortBy : 'created_at';
-    const order = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+        // Validate sort columns
+        const validSortColumns = ["created_at", "action_type", "target_type"];
+        const sortColumn = validSortColumns.includes(sortBy)
+            ? sortBy
+            : "created_at";
+        const order = sortOrder.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
-    // Get total count
-    const countQuery = `
+        // Get total count
+        const countQuery = `
       SELECT COUNT(*) as count
       FROM admin_audit_logs aal
       LEFT JOIN admins a ON aal.admin_id = a.id
       ${whereClause}
     `;
-    const countResult = await db.query(countQuery, params);
-    const total = parseInt(countResult.rows[0].count);
+        const countResult = await db.query(countQuery, params);
+        const total = parseInt(countResult.rows[0].count);
 
-    // Get audit logs with admin details
-    const query = `
+        // Get audit logs with admin details
+        const query = `
       SELECT 
         aal.id,
         aal.admin_id,
@@ -140,11 +141,11 @@ class AdminAuditService {
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
 
-    params.push(limit, offset);
-    const result = await db.query(query, params);
+        params.push(limit, offset);
+        const result = await db.query(query, params);
 
-    // Get summary stats
-    const statsQuery = `
+        // Get summary stats
+        const statsQuery = `
       SELECT 
         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '24 hours') as logs_24h,
         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days') as logs_7d,
@@ -153,22 +154,22 @@ class AdminAuditService {
       FROM admin_audit_logs
       WHERE created_at >= NOW() - INTERVAL '30 days'
     `;
-    const statsResult = await db.query(statsQuery);
+        const statsResult = await db.query(statsQuery);
 
-    return {
-      auditLogs: result.rows,
-      pagination: buildPaginationMeta(total, page, limit),
-      stats: statsResult.rows[0]
-    };
-  }
+        return {
+            auditLogs: result.rows,
+            pagination: buildPaginationMeta(total, page, limit),
+            stats: statsResult.rows[0],
+        };
+    }
 
-  /**
-   * Get single audit log details
-   * @param {string} logId - Audit log ID
-   * @returns {object} Audit log details
-   */
-  async getAuditLogDetails(logId) {
-    const query = `
+    /**
+     * Get single audit log details
+     * @param {string} logId - Audit log ID
+     * @returns {object} Audit log details
+     */
+    async getAuditLogDetails(logId) {
+        const query = `
       SELECT 
         aal.id,
         aal.admin_id,
@@ -190,73 +191,72 @@ class AdminAuditService {
       WHERE aal.id = $1
     `;
 
-    const result = await db.query(query, [logId]);
+        const result = await db.query(query, [logId]);
 
-    if (result.rows.length === 0) {
-      throw new ApiError(404, 'Audit log not found');
+        if (result.rows.length === 0) {
+            throw new ApiError(404, "Audit log not found");
+        }
+
+        return result.rows[0];
     }
 
-    return result.rows[0];
-  }
+    // ============================================
+    // A-AUD-003: Export Audit Logs
+    // ============================================
 
-  // ============================================
-  // A-AUD-003: Export Audit Logs
-  // ============================================
+    /**
+     * Export audit logs for compliance
+     * @param {object} options - Export options
+     * @returns {object} Export data
+     */
+    async exportAuditLogs(options = {}) {
+        const {
+            adminId,
+            actionType,
+            targetType,
+            dateFrom,
+            dateTo,
+            format = "json",
+        } = options;
 
-  /**
-   * Export audit logs for compliance
-   * @param {object} options - Export options
-   * @returns {object} Export data
-   */
-  async exportAuditLogs(options = {}) {
-    const {
-      adminId,
-      actionType,
-      targetType,
-      dateFrom,
-      dateTo,
-      format = 'json'
-    } = options;
+        const params = [];
+        const conditions = [];
+        let paramIndex = 1;
 
-    const params = [];
-    const conditions = [];
-    let paramIndex = 1;
+        if (adminId) {
+            conditions.push(`aal.admin_id = $${paramIndex}`);
+            params.push(adminId);
+            paramIndex++;
+        }
 
-    if (adminId) {
-      conditions.push(`aal.admin_id = $${paramIndex}`);
-      params.push(adminId);
-      paramIndex++;
-    }
+        if (actionType) {
+            conditions.push(`aal.action_type = $${paramIndex}`);
+            params.push(actionType);
+            paramIndex++;
+        }
 
-    if (actionType) {
-      conditions.push(`aal.action_type = $${paramIndex}`);
-      params.push(actionType);
-      paramIndex++;
-    }
+        if (targetType) {
+            conditions.push(`aal.target_type = $${paramIndex}`);
+            params.push(targetType);
+            paramIndex++;
+        }
 
-    if (targetType) {
-      conditions.push(`aal.target_type = $${paramIndex}`);
-      params.push(targetType);
-      paramIndex++;
-    }
+        if (dateFrom) {
+            conditions.push(`aal.created_at >= $${paramIndex}`);
+            params.push(dateFrom);
+            paramIndex++;
+        }
 
-    if (dateFrom) {
-      conditions.push(`aal.created_at >= $${paramIndex}`);
-      params.push(dateFrom);
-      paramIndex++;
-    }
+        if (dateTo) {
+            conditions.push(`aal.created_at <= $${paramIndex}`);
+            params.push(dateTo);
+            paramIndex++;
+        }
 
-    if (dateTo) {
-      conditions.push(`aal.created_at <= $${paramIndex}`);
-      params.push(dateTo);
-      paramIndex++;
-    }
+        const whereClause =
+            conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    const whereClause = conditions.length > 0 
-      ? `WHERE ${conditions.join(' AND ')}` 
-      : '';
-
-    const query = `
+        const query = `
       SELECT 
         aal.id,
         aal.admin_id,
@@ -279,138 +279,148 @@ class AdminAuditService {
       LIMIT 10000
     `;
 
-    const result = await db.query(query, params);
+        const result = await db.query(query, params);
 
-    // Convert to CSV if requested
-    if (format === 'csv') {
-      const headers = [
-        'ID', 'Admin ID', 'Admin Username', 'Admin Name', 'Admin Role',
-        'Action Type', 'Target Type', 'Target ID', 'Description',
-        'IP Address', 'User Agent', 'Created At'
-      ];
+        // Convert to CSV if requested
+        if (format === "csv") {
+            const headers = [
+                "ID",
+                "Admin ID",
+                "Admin Username",
+                "Admin Name",
+                "Admin Role",
+                "Action Type",
+                "Target Type",
+                "Target ID",
+                "Description",
+                "IP Address",
+                "User Agent",
+                "Created At",
+            ];
 
-      const rows = result.rows.map(log => [
-        log.id,
-        log.admin_id,
-        log.admin_username,
-        log.admin_name,
-        log.admin_role,
-        log.action_type,
-        log.target_type,
-        log.target_id,
-        log.description?.replace(/,/g, ';'),
-        log.ip_address,
-        log.user_agent?.replace(/,/g, ';'),
-        log.created_at
-      ]);
+            const rows = result.rows.map((log) => [
+                log.id,
+                log.admin_id,
+                log.admin_username,
+                log.admin_name,
+                log.admin_role,
+                log.action_type,
+                log.target_type,
+                log.target_id,
+                log.description?.replace(/,/g, ";"),
+                log.ip_address,
+                log.user_agent?.replace(/,/g, ";"),
+                log.created_at,
+            ]);
 
-      const csvContent = [
-        headers.join(','),
-        ...rows.map(row => row.join(','))
-      ].join('\n');
+            const csvContent = [
+                headers.join(","),
+                ...rows.map((row) => row.join(",")),
+            ].join("\n");
 
-      return {
-        data: csvContent,
-        contentType: 'text/csv',
-        filename: `audit_logs_export_${new Date().toISOString().split('T')[0]}.csv`,
-        totalRecords: result.rows.length
-      };
+            return {
+                data: csvContent,
+                contentType: "text/csv",
+                filename: `audit_logs_export_${new Date().toISOString().split("T")[0]}.csv`,
+                totalRecords: result.rows.length,
+            };
+        }
+
+        return {
+            data: result.rows,
+            contentType: "application/json",
+            filename: `audit_logs_export_${new Date().toISOString().split("T")[0]}.json`,
+            totalRecords: result.rows.length,
+        };
     }
 
-    return {
-      data: result.rows,
-      contentType: 'application/json',
-      filename: `audit_logs_export_${new Date().toISOString().split('T')[0]}.json`,
-      totalRecords: result.rows.length
-    };
-  }
+    // ============================================
+    // A-AUD-004: Login Attempt Logs
+    // ============================================
 
-  // ============================================
-  // A-AUD-004: Login Attempt Logs
-  // ============================================
+    /**
+     * Get login attempt logs
+     * @param {object} options - Query options
+     * @returns {object} Login attempts with pagination
+     */
+    async getLoginAttempts(options = {}) {
+        const {
+            page = 1,
+            limit = 50,
+            search,
+            entityType,
+            success,
+            ipAddress,
+            dateFrom,
+            dateTo,
+            sortBy = "created_at",
+            sortOrder = "DESC",
+        } = options;
 
-  /**
-   * Get login attempt logs
-   * @param {object} options - Query options
-   * @returns {object} Login attempts with pagination
-   */
-  async getLoginAttempts(options = {}) {
-    const {
-      page = 1,
-      limit = 50,
-      search,
-      entityType,
-      success,
-      ipAddress,
-      dateFrom,
-      dateTo,
-      sortBy = 'created_at',
-      sortOrder = 'DESC'
-    } = options;
+        const offset = (page - 1) * limit;
+        const params = [];
+        const conditions = [];
+        let paramIndex = 1;
 
-    const offset = (page - 1) * limit;
-    const params = [];
-    const conditions = [];
-    let paramIndex = 1;
-
-    if (search) {
-      conditions.push(`(
+        if (search) {
+            conditions.push(`(
         la.identifier ILIKE $${paramIndex} OR
         la.ip_address::text ILIKE $${paramIndex} OR
         la.failure_reason ILIKE $${paramIndex}
       )`);
-      params.push(`%${search}%`);
-      paramIndex++;
-    }
+            params.push(`%${search}%`);
+            paramIndex++;
+        }
 
-    if (entityType) {
-      conditions.push(`la.entity_type = $${paramIndex}`);
-      params.push(entityType);
-      paramIndex++;
-    }
+        if (entityType) {
+            conditions.push(`la.entity_type = $${paramIndex}`);
+            params.push(entityType);
+            paramIndex++;
+        }
 
-    if (success !== undefined) {
-      conditions.push(`la.success = $${paramIndex}`);
-      params.push(success);
-      paramIndex++;
-    }
+        if (success !== undefined) {
+            conditions.push(`la.success = $${paramIndex}`);
+            params.push(success);
+            paramIndex++;
+        }
 
-    if (ipAddress) {
-      conditions.push(`la.ip_address::text = $${paramIndex}`);
-      params.push(ipAddress);
-      paramIndex++;
-    }
+        if (ipAddress) {
+            conditions.push(`la.ip_address::text = $${paramIndex}`);
+            params.push(ipAddress);
+            paramIndex++;
+        }
 
-    if (dateFrom) {
-      conditions.push(`la.created_at >= $${paramIndex}`);
-      params.push(dateFrom);
-      paramIndex++;
-    }
+        if (dateFrom) {
+            conditions.push(`la.created_at >= $${paramIndex}`);
+            params.push(dateFrom);
+            paramIndex++;
+        }
 
-    if (dateTo) {
-      conditions.push(`la.created_at <= $${paramIndex}`);
-      params.push(dateTo);
-      paramIndex++;
-    }
+        if (dateTo) {
+            conditions.push(`la.created_at <= $${paramIndex}`);
+            params.push(dateTo);
+            paramIndex++;
+        }
 
-    const whereClause = conditions.length > 0 
-      ? `WHERE ${conditions.join(' AND ')}` 
-      : '';
+        const whereClause =
+            conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    // Validate sort columns
-    const validSortColumns = ['created_at', 'entity_type', 'success'];
-    const sortColumn = validSortColumns.includes(sortBy) ? sortBy : 'created_at';
-    const order = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+        // Validate sort columns
+        const validSortColumns = ["created_at", "entity_type", "success"];
+        const sortColumn = validSortColumns.includes(sortBy)
+            ? sortBy
+            : "created_at";
+        const order = sortOrder.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
-    // Get total count
-    const countResult = await db.query(
-      `SELECT COUNT(*) as count FROM login_attempts la ${whereClause}`,
-      params
-    );
-    const total = parseInt(countResult.rows[0].count);
+        // Get total count
+        const countResult = await db.query(
+            `SELECT COUNT(*) as count FROM login_attempts la ${whereClause}`,
+            params,
+        );
+        const total = parseInt(countResult.rows[0].count);
 
-    // Get login attempts
-    const query = `
+        // Get login attempts
+        const query = `
       SELECT 
         la.id,
         la.entity_type,
@@ -439,11 +449,11 @@ class AdminAuditService {
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
 
-    params.push(limit, offset);
-    const result = await db.query(query, params);
+        params.push(limit, offset);
+        const result = await db.query(query, params);
 
-    // Get statistics
-    const statsQuery = `
+        // Get statistics
+        const statsQuery = `
       SELECT 
         COUNT(*) as total_attempts,
         COUNT(*) FILTER (WHERE success = true) as successful,
@@ -454,22 +464,22 @@ class AdminAuditService {
       FROM login_attempts
       WHERE created_at >= NOW() - INTERVAL '24 hours'
     `;
-    const statsResult = await db.query(statsQuery);
+        const statsResult = await db.query(statsQuery);
 
-    return {
-      loginAttempts: result.rows,
-      pagination: buildPaginationMeta(total, page, limit),
-      stats: statsResult.rows[0]
-    };
-  }
+        return {
+            loginAttempts: result.rows,
+            pagination: buildPaginationMeta(total, page, limit),
+            stats: statsResult.rows[0],
+        };
+    }
 
-  /**
-   * Get login attempts by IP
-   * @param {string} ipAddress - IP address to check
-   * @returns {object} Login attempts for IP
-   */
-  async getLoginAttemptsByIP(ipAddress) {
-    const query = `
+    /**
+     * Get login attempts by IP
+     * @param {string} ipAddress - IP address to check
+     * @returns {object} Login attempts for IP
+     */
+    async getLoginAttemptsByIP(ipAddress) {
+        const query = `
       SELECT 
         la.id,
         la.entity_type,
@@ -487,10 +497,10 @@ class AdminAuditService {
       LIMIT 100
     `;
 
-    const result = await db.query(query, [ipAddress]);
+        const result = await db.query(query, [ipAddress]);
 
-    // Get summary
-    const summaryQuery = `
+        // Get summary
+        const summaryQuery = `
       SELECT 
         COUNT(*) as total_attempts,
         COUNT(*) FILTER (WHERE success = true) as successful,
@@ -501,108 +511,114 @@ class AdminAuditService {
       FROM login_attempts
       WHERE ip_address = $1
     `;
-    const summaryResult = await db.query(summaryQuery, [ipAddress]);
+        const summaryResult = await db.query(summaryQuery, [ipAddress]);
 
-    return {
-      attempts: result.rows,
-      summary: summaryResult.rows[0],
-      ipAddress
-    };
-  }
+        return {
+            attempts: result.rows,
+            summary: summaryResult.rows[0],
+            ipAddress,
+        };
+    }
 
-  // ============================================
-  // A-AUD-005: Security Alerts
-  // ============================================
+    // ============================================
+    // A-AUD-005: Security Alerts
+    // ============================================
 
-  /**
-   * Get security alerts
-   * @param {object} options - Query options
-   * @returns {object} Security alerts with pagination
-   */
-  async getSecurityAlerts(options = {}) {
-    const {
-      page = 1,
-      limit = 50,
-      search,
-      entityType,
-      alertType,
-      severity,
-      isResolved,
-      dateFrom,
-      dateTo,
-      sortBy = 'created_at',
-      sortOrder = 'DESC'
-    } = options;
+    /**
+     * Get security alerts
+     * @param {object} options - Query options
+     * @returns {object} Security alerts with pagination
+     */
+    async getSecurityAlerts(options = {}) {
+        const {
+            page = 1,
+            limit = 50,
+            search,
+            entityType,
+            alertType,
+            severity,
+            isResolved,
+            dateFrom,
+            dateTo,
+            sortBy = "created_at",
+            sortOrder = "DESC",
+        } = options;
 
-    const offset = (page - 1) * limit;
-    const params = [];
-    const conditions = [];
-    let paramIndex = 1;
+        const offset = (page - 1) * limit;
+        const params = [];
+        const conditions = [];
+        let paramIndex = 1;
 
-    if (search) {
-      conditions.push(`(
+        if (search) {
+            conditions.push(`(
         sa.description ILIKE $${paramIndex} OR
         sa.alert_type ILIKE $${paramIndex} OR
         sa.entity_id::text ILIKE $${paramIndex}
       )`);
-      params.push(`%${search}%`);
-      paramIndex++;
-    }
+            params.push(`%${search}%`);
+            paramIndex++;
+        }
 
-    if (entityType) {
-      conditions.push(`sa.entity_type = $${paramIndex}`);
-      params.push(entityType);
-      paramIndex++;
-    }
+        if (entityType) {
+            conditions.push(`sa.entity_type = $${paramIndex}`);
+            params.push(entityType);
+            paramIndex++;
+        }
 
-    if (alertType) {
-      conditions.push(`sa.alert_type = $${paramIndex}`);
-      params.push(alertType);
-      paramIndex++;
-    }
+        if (alertType) {
+            conditions.push(`sa.alert_type = $${paramIndex}`);
+            params.push(alertType);
+            paramIndex++;
+        }
 
-    if (severity) {
-      conditions.push(`sa.severity = $${paramIndex}`);
-      params.push(severity);
-      paramIndex++;
-    }
+        if (severity) {
+            conditions.push(`sa.severity = $${paramIndex}`);
+            params.push(severity);
+            paramIndex++;
+        }
 
-    if (isResolved !== undefined) {
-      conditions.push(`sa.is_resolved = $${paramIndex}`);
-      params.push(isResolved);
-      paramIndex++;
-    }
+        if (isResolved !== undefined) {
+            conditions.push(`sa.is_resolved = $${paramIndex}`);
+            params.push(isResolved);
+            paramIndex++;
+        }
 
-    if (dateFrom) {
-      conditions.push(`sa.created_at >= $${paramIndex}`);
-      params.push(dateFrom);
-      paramIndex++;
-    }
+        if (dateFrom) {
+            conditions.push(`sa.created_at >= $${paramIndex}`);
+            params.push(dateFrom);
+            paramIndex++;
+        }
 
-    if (dateTo) {
-      conditions.push(`sa.created_at <= $${paramIndex}`);
-      params.push(dateTo);
-      paramIndex++;
-    }
+        if (dateTo) {
+            conditions.push(`sa.created_at <= $${paramIndex}`);
+            params.push(dateTo);
+            paramIndex++;
+        }
 
-    const whereClause = conditions.length > 0 
-      ? `WHERE ${conditions.join(' AND ')}` 
-      : '';
+        const whereClause =
+            conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    // Validate sort columns
-    const validSortColumns = ['created_at', 'severity', 'alert_type', 'is_resolved'];
-    const sortColumn = validSortColumns.includes(sortBy) ? sortBy : 'created_at';
-    const order = sortOrder.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+        // Validate sort columns
+        const validSortColumns = [
+            "created_at",
+            "severity",
+            "alert_type",
+            "is_resolved",
+        ];
+        const sortColumn = validSortColumns.includes(sortBy)
+            ? sortBy
+            : "created_at";
+        const order = sortOrder.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
-    // Get total count
-    const countResult = await db.query(
-      `SELECT COUNT(*) as count FROM security_alerts sa ${whereClause}`,
-      params
-    );
-    const total = parseInt(countResult.rows[0].count);
+        // Get total count
+        const countResult = await db.query(
+            `SELECT COUNT(*) as count FROM security_alerts sa ${whereClause}`,
+            params,
+        );
+        const total = parseInt(countResult.rows[0].count);
 
-    // Get security alerts
-    const query = `
+        // Get security alerts
+        const query = `
       SELECT 
         sa.id,
         sa.entity_type,
@@ -644,11 +660,11 @@ class AdminAuditService {
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
 
-    params.push(limit, offset);
-    const result = await db.query(query, params);
+        params.push(limit, offset);
+        const result = await db.query(query, params);
 
-    // Get statistics
-    const statsQuery = `
+        // Get statistics
+        const statsQuery = `
       SELECT 
         COUNT(*) FILTER (WHERE is_resolved = false) as unresolved,
         COUNT(*) FILTER (WHERE is_resolved = false AND severity = 'CRITICAL') as critical_unresolved,
@@ -658,22 +674,22 @@ class AdminAuditService {
       FROM security_alerts
       WHERE created_at >= NOW() - INTERVAL '30 days'
     `;
-    const statsResult = await db.query(statsQuery);
+        const statsResult = await db.query(statsQuery);
 
-    return {
-      alerts: result.rows,
-      pagination: buildPaginationMeta(total, page, limit),
-      stats: statsResult.rows[0]
-    };
-  }
+        return {
+            alerts: result.rows,
+            pagination: buildPaginationMeta(total, page, limit),
+            stats: statsResult.rows[0],
+        };
+    }
 
-  /**
-   * Get security alert details
-   * @param {string} alertId - Alert ID
-   * @returns {object} Alert details
-   */
-  async getSecurityAlertDetails(alertId) {
-    const query = `
+    /**
+     * Get security alert details
+     * @param {string} alertId - Alert ID
+     * @returns {object} Alert details
+     */
+    async getSecurityAlertDetails(alertId) {
+        const query = `
       SELECT 
         sa.id,
         sa.entity_type,
@@ -708,55 +724,58 @@ class AdminAuditService {
       WHERE sa.id = $1
     `;
 
-    const result = await db.query(query, [alertId]);
+        const result = await db.query(query, [alertId]);
 
-    if (result.rows.length === 0) {
-      throw new ApiError(404, 'Security alert not found');
-    }
+        if (result.rows.length === 0) {
+            throw new ApiError(404, "Security alert not found");
+        }
 
-    // Get related alerts
-    const alert = result.rows[0];
-    const relatedQuery = `
+        // Get related alerts
+        const alert = result.rows[0];
+        const relatedQuery = `
       SELECT id, alert_type, severity, description, created_at, is_resolved
       FROM security_alerts
       WHERE entity_id = $1 AND id != $2
       ORDER BY created_at DESC
       LIMIT 10
     `;
-    const relatedResult = await db.query(relatedQuery, [alert.entity_id, alertId]);
+        const relatedResult = await db.query(relatedQuery, [
+            alert.entity_id,
+            alertId,
+        ]);
 
-    return {
-      ...alert,
-      relatedAlerts: relatedResult.rows
-    };
-  }
-
-  /**
-   * Resolve a security alert
-   * @param {string} alertId - Alert ID
-   * @param {object} resolveData - Resolution data
-   * @param {string} adminId - Admin ID
-   * @returns {object} Updated alert
-   */
-  async resolveSecurityAlert(alertId, resolveData, adminId) {
-    const { resolutionNotes, notifyUser = false } = resolveData;
-
-    // Check if alert exists
-    const checkResult = await db.query(
-      'SELECT id, is_resolved, entity_type, entity_id FROM security_alerts WHERE id = $1',
-      [alertId]
-    );
-
-    if (checkResult.rows.length === 0) {
-      throw new ApiError(404, 'Security alert not found');
+        return {
+            ...alert,
+            relatedAlerts: relatedResult.rows,
+        };
     }
 
-    if (checkResult.rows[0].is_resolved) {
-      throw new ApiError(400, 'Security alert is already resolved');
-    }
+    /**
+     * Resolve a security alert
+     * @param {string} alertId - Alert ID
+     * @param {object} resolveData - Resolution data
+     * @param {string} adminId - Admin ID
+     * @returns {object} Updated alert
+     */
+    async resolveSecurityAlert(alertId, resolveData, adminId) {
+        const {resolutionNotes, notifyUser = false} = resolveData;
 
-    // Resolve the alert
-    const updateQuery = `
+        // Check if alert exists
+        const checkResult = await db.query(
+            "SELECT id, is_resolved, entity_type, entity_id FROM security_alerts WHERE id = $1",
+            [alertId],
+        );
+
+        if (checkResult.rows.length === 0) {
+            throw new ApiError(404, "Security alert not found");
+        }
+
+        if (checkResult.rows[0].is_resolved) {
+            throw new ApiError(400, "Security alert is already resolved");
+        }
+
+        // Resolve the alert
+        const updateQuery = `
       UPDATE security_alerts
       SET 
         is_resolved = true,
@@ -769,104 +788,106 @@ class AdminAuditService {
       RETURNING *
     `;
 
-    const result = await db.query(updateQuery, [
-      adminId,
-      resolutionNotes,
-      notifyUser,
-      alertId
-    ]);
+        const result = await db.query(updateQuery, [
+            adminId,
+            resolutionNotes,
+            notifyUser,
+            alertId,
+        ]);
 
-    // Log audit
-    await db.query(`
+        // Log audit
+        await db.query(
+            `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
       VALUES ($1, 'RESOLVE', 'SECURITY_ALERT', $2, $3, $4, $5)
-    `, [
-      adminId,
-      alertId,
-      JSON.stringify({ resolution_notes: resolutionNotes }),
-      `Resolved security alert #${alertId}`,
-      '0.0.0.0'
-    ]);
+    `,
+            [
+                adminId,
+                alertId,
+                JSON.stringify({resolution_notes: resolutionNotes}),
+                `Resolved security alert #${alertId}`,
+                "0.0.0.0",
+            ],
+        );
 
-    logger.info(`Security alert ${alertId} resolved by admin ${adminId}`);
+        logger.info(`Security alert ${alertId} resolved by admin ${adminId}`);
 
-    return result.rows[0];
-  }
+        return result.rows[0];
+    }
 
-  // ============================================
-  // A-AUD-006: IP Whitelist/Blacklist Management
-  // ============================================
+    // ============================================
+    // A-AUD-006: IP Whitelist/Blacklist Management
+    // ============================================
 
-  /**
-   * Get blacklist entries
-   * @param {object} options - Query options
-   * @returns {object} Blacklist entries with pagination
-   */
-  async getBlacklist(options = {}) {
-    const {
-      page = 1,
-      limit = 50,
-      search,
-      entityType,
-      reason,
-      isActive,
-      isPermanent,
-      sortBy = 'created_at',
-      sortOrder = 'DESC'
-    } = options;
+    /**
+     * Get blacklist entries
+     * @param {object} options - Query options
+     * @returns {object} Blacklist entries with pagination
+     */
+    async getBlacklist(options = {}) {
+        const {
+            page = 1,
+            limit = 50,
+            search,
+            entityType,
+            reason,
+            isActive,
+            isPermanent,
+            sortBy = "created_at",
+            sortOrder = "DESC",
+        } = options;
 
-    const offset = (page - 1) * limit;
-    const params = [];
-    const conditions = [];
-    let paramIndex = 1;
+        const offset = (page - 1) * limit;
+        const params = [];
+        const conditions = [];
+        let paramIndex = 1;
 
-    if (search) {
-      conditions.push(`(
+        if (search) {
+            conditions.push(`(
         bl.entity_value ILIKE $${paramIndex} OR
         bl.ip_address::text ILIKE $${paramIndex} OR
         bl.description ILIKE $${paramIndex}
       )`);
-      params.push(`%${search}%`);
-      paramIndex++;
-    }
+            params.push(`%${search}%`);
+            paramIndex++;
+        }
 
-    if (entityType) {
-      conditions.push(`bl.entity_type = $${paramIndex}`);
-      params.push(entityType);
-      paramIndex++;
-    }
+        if (entityType) {
+            conditions.push(`bl.entity_type = $${paramIndex}`);
+            params.push(entityType);
+            paramIndex++;
+        }
 
-    if (reason) {
-      conditions.push(`bl.reason = $${paramIndex}`);
-      params.push(reason);
-      paramIndex++;
-    }
+        if (reason) {
+            conditions.push(`bl.reason = $${paramIndex}`);
+            params.push(reason);
+            paramIndex++;
+        }
 
-    if (isActive !== undefined) {
-      conditions.push(`bl.is_active = $${paramIndex}`);
-      params.push(isActive);
-      paramIndex++;
-    }
+        if (isActive !== undefined) {
+            conditions.push(`bl.is_active = $${paramIndex}`);
+            params.push(isActive);
+            paramIndex++;
+        }
 
-    if (isPermanent !== undefined) {
-      conditions.push(`bl.is_permanent = $${paramIndex}`);
-      params.push(isPermanent);
-      paramIndex++;
-    }
+        if (isPermanent !== undefined) {
+            conditions.push(`bl.is_permanent = $${paramIndex}`);
+            params.push(isPermanent);
+            paramIndex++;
+        }
 
-    const whereClause = conditions.length > 0 
-      ? `WHERE ${conditions.join(' AND ')}` 
-      : '';
+        const whereClause =
+            conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    // Get total count
-    const countResult = await db.query(
-      `SELECT COUNT(*) as count FROM blacklist bl ${whereClause}`,
-      params
-    );
-    const total = parseInt(countResult.rows[0].count);
+        // Get total count
+        const countResult = await db.query(
+            `SELECT COUNT(*) as count FROM blacklist bl ${whereClause}`,
+            params,
+        );
+        const total = parseInt(countResult.rows[0].count);
 
-    // Get blacklist entries
-    const query = `
+        // Get blacklist entries
+        const query = `
       SELECT 
         bl.id,
         bl.entity_type,
@@ -891,11 +912,11 @@ class AdminAuditService {
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
 
-    params.push(limit, offset);
-    const result = await db.query(query, params);
+        params.push(limit, offset);
+        const result = await db.query(query, params);
 
-    // Get stats
-    const statsQuery = `
+        // Get stats
+        const statsQuery = `
       SELECT 
         COUNT(*) FILTER (WHERE is_active = true) as active_entries,
         COUNT(*) FILTER (WHERE is_permanent = true) as permanent_entries,
@@ -904,67 +925,69 @@ class AdminAuditService {
         COUNT(*) FILTER (WHERE entity_type = 'DEVICE') as device_blocks
       FROM blacklist
     `;
-    const statsResult = await db.query(statsQuery);
+        const statsResult = await db.query(statsQuery);
 
-    return {
-      blacklist: result.rows,
-      pagination: buildPaginationMeta(total, page, limit),
-      stats: statsResult.rows[0]
-    };
-  }
+        return {
+            blacklist: result.rows,
+            pagination: buildPaginationMeta(total, page, limit),
+            stats: statsResult.rows[0],
+        };
+    }
 
-  /**
-   * Add entry to blacklist
-   * @param {object} blacklistData - Blacklist data
-   * @param {string} adminId - Admin ID
-   * @returns {object} Created blacklist entry
-   */
-  async addToBlacklist(blacklistData, adminId) {
-    const {
-      entityType,
-      entityId,
-      entityValue,
-      ipAddress,
-      reason,
-      description,
-      evidence,
-      isPermanent = false,
-      expiresAt
-    } = blacklistData;
+    /**
+     * Add entry to blacklist
+     * @param {object} blacklistData - Blacklist data
+     * @param {string} adminId - Admin ID
+     * @returns {object} Created blacklist entry
+     */
+    async addToBlacklist(blacklistData, adminId) {
+        const {
+            entityType,
+            entityId,
+            entityValue,
+            ipAddress,
+            reason,
+            description,
+            evidence,
+            isPermanent = false,
+            expiresAt,
+        } = blacklistData;
 
-    // Check for duplicate
-    let checkQuery = `
+        // Check for duplicate
+        let checkQuery = `
       SELECT id FROM blacklist 
       WHERE is_active = true AND (
     `;
-    const checkParams = [];
-    const checkConditions = [];
+        const checkParams = [];
+        const checkConditions = [];
 
-    if (entityId) {
-      checkConditions.push(`(entity_type = $${checkParams.length + 1} AND entity_id = $${checkParams.length + 2})`);
-      checkParams.push(entityType, entityId);
-    }
+        if (entityId) {
+            checkConditions.push(
+                `(entity_type = $${checkParams.length + 1} AND entity_id = $${checkParams.length + 2})`,
+            );
+            checkParams.push(entityType, entityId);
+        }
 
-    if (ipAddress) {
-      checkConditions.push(`ip_address = $${checkParams.length + 1}`);
-      checkParams.push(ipAddress);
-    }
+        if (ipAddress) {
+            checkConditions.push(`ip_address = $${checkParams.length + 1}`);
+            checkParams.push(ipAddress);
+        }
 
-    if (entityValue) {
-      checkConditions.push(`entity_value = $${checkParams.length + 1}`);
-      checkParams.push(entityValue);
-    }
+        if (entityValue) {
+            checkConditions.push(`entity_value = $${checkParams.length + 1}`);
+            checkParams.push(entityValue);
+        }
 
-    if (checkConditions.length > 0) {
-      checkQuery += checkConditions.join(' OR ') + ')';
-      const checkResult = await db.query(checkQuery, checkParams);
-      if (checkResult.rows.length > 0) {
-        throw new ApiError(400, 'Entry already exists in blacklist');
-      }
-    }
+        if (checkConditions.length > 0) {
+            checkQuery += checkConditions.join(" OR ") + ")";
+            const checkResult = await db.query(checkQuery, checkParams);
+            if (checkResult.rows.length > 0) {
+                throw new ApiError(400, "Entry already exists in blacklist");
+            }
+        }
 
-    // Insert blacklist entry
-    const insertQuery = `
+        // Insert blacklist entry
+        const insertQuery = `
       INSERT INTO blacklist (
         entity_type, entity_id, entity_value, ip_address,
         reason, description, evidence, blacklisted_by,
@@ -973,160 +996,181 @@ class AdminAuditService {
       RETURNING *
     `;
 
-    const result = await db.query(insertQuery, [
-      entityType,
-      entityId,
-      entityValue,
-      ipAddress,
-      reason,
-      description,
-      evidence ? JSON.stringify(evidence) : null,
-      adminId,
-      isPermanent,
-      isPermanent ? null : expiresAt
-    ]);
+        const result = await db.query(insertQuery, [
+            entityType,
+            entityId,
+            entityValue,
+            ipAddress,
+            reason,
+            description,
+            evidence ? JSON.stringify(evidence) : null,
+            adminId,
+            isPermanent,
+            isPermanent ? null : expiresAt,
+        ]);
 
-    // Log audit
-    await db.query(`
+        // Log audit
+        await db.query(
+            `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
       VALUES ($1, 'CREATE', 'BLACKLIST', $2, $3, $4, $5)
-    `, [
-      adminId,
-      result.rows[0].id,
-      JSON.stringify(sanitizeObject({ entityType, entityValue, ipAddress, reason })),
-      `Added ${entityType} to blacklist: ${reason}`,
-      '0.0.0.0'
-    ]);
+    `,
+            [
+                adminId,
+                result.rows[0].id,
+                JSON.stringify(
+                    sanitizeObject({
+                        entityType,
+                        entityValue,
+                        ipAddress,
+                        reason,
+                    }),
+                ),
+                `Added ${entityType} to blacklist: ${reason}`,
+                "0.0.0.0",
+            ],
+        );
 
-    logger.info(`Blacklist entry created by admin ${adminId}: ${entityType} - ${reason}`);
+        logger.info(
+            `Blacklist entry created by admin ${adminId}: ${entityType} - ${reason}`,
+        );
 
-    return result.rows[0];
-  }
-
-  /**
-   * Remove entry from blacklist
-   * @param {string} blacklistId - Blacklist entry ID
-   * @param {string} adminId - Admin ID
-   * @param {string} removalReason - Reason for removal
-   * @returns {object} Removed entry
-   */
-  async removeFromBlacklist(blacklistId, adminId, removalReason) {
-    // Check if exists
-    const checkResult = await db.query(
-      'SELECT * FROM blacklist WHERE id = $1',
-      [blacklistId]
-    );
-
-    if (checkResult.rows.length === 0) {
-      throw new ApiError(404, 'Blacklist entry not found');
+        return result.rows[0];
     }
 
-    const entry = checkResult.rows[0];
+    /**
+     * Remove entry from blacklist
+     * @param {string} blacklistId - Blacklist entry ID
+     * @param {string} adminId - Admin ID
+     * @param {string} removalReason - Reason for removal
+     * @returns {object} Removed entry
+     */
+    async removeFromBlacklist(blacklistId, adminId, removalReason) {
+        // Check if exists
+        const checkResult = await db.query(
+            "SELECT * FROM blacklist WHERE id = $1",
+            [blacklistId],
+        );
 
-    // Deactivate entry
-    const updateQuery = `
+        if (checkResult.rows.length === 0) {
+            throw new ApiError(404, "Blacklist entry not found");
+        }
+
+        const entry = checkResult.rows[0];
+
+        // Deactivate entry
+        const updateQuery = `
       UPDATE blacklist
       SET is_active = false, updated_at = NOW()
       WHERE id = $1
       RETURNING *
     `;
 
-    const result = await db.query(updateQuery, [blacklistId]);
+        const result = await db.query(updateQuery, [blacklistId]);
 
-    // Log audit
-    await db.query(`
+        // Log audit
+        await db.query(
+            `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, old_value, description, ip_address)
       VALUES ($1, 'DELETE', 'BLACKLIST', $2, $3, $4, $5)
-    `, [
-      adminId,
-      blacklistId,
-      JSON.stringify(sanitizeObject({
-        entityType: entry.entity_type,
-        entityValue: entry.entity_value,
-        ipAddress: entry.ip_address
-      })),
-      `Removed from blacklist: ${removalReason}`,
-      '0.0.0.0'
-    ]);
+    `,
+            [
+                adminId,
+                blacklistId,
+                JSON.stringify(
+                    sanitizeObject({
+                        entityType: entry.entity_type,
+                        entityValue: entry.entity_value,
+                        ipAddress: entry.ip_address,
+                    }),
+                ),
+                `Removed from blacklist: ${removalReason}`,
+                "0.0.0.0",
+            ],
+        );
 
-    logger.info(`Blacklist entry ${blacklistId} removed by admin ${adminId}`);
+        logger.info(
+            `Blacklist entry ${blacklistId} removed by admin ${adminId}`,
+        );
 
-    return result.rows[0];
-  }
-
-  /**
-   * Check if IP or entity is blacklisted
-   * @param {string} ipAddress - IP address
-   * @param {string} entityType - Entity type
-   * @param {string} entityId - Entity ID
-   * @returns {object} Blacklist status
-   */
-  async checkBlacklistStatus(ipAddress, entityType, entityId) {
-    const params = [];
-    const conditions = [];
-
-    if (ipAddress) {
-      conditions.push(`ip_address = $${params.length + 1}`);
-      params.push(ipAddress);
+        return result.rows[0];
     }
 
-    if (entityType && entityId) {
-      conditions.push(`(entity_type = $${params.length + 1} AND entity_id = $${params.length + 2})`);
-      params.push(entityType, entityId);
-    }
+    /**
+     * Check if IP or entity is blacklisted
+     * @param {string} ipAddress - IP address
+     * @param {string} entityType - Entity type
+     * @param {string} entityId - Entity ID
+     * @returns {object} Blacklist status
+     */
+    async checkBlacklistStatus(ipAddress, entityType, entityId) {
+        const params = [];
+        const conditions = [];
 
-    if (conditions.length === 0) {
-      return { isBlacklisted: false };
-    }
+        if (ipAddress) {
+            conditions.push(`ip_address = $${params.length + 1}`);
+            params.push(ipAddress);
+        }
 
-    const query = `
+        if (entityType && entityId) {
+            conditions.push(
+                `(entity_type = $${params.length + 1} AND entity_id = $${params.length + 2})`,
+            );
+            params.push(entityType, entityId);
+        }
+
+        if (conditions.length === 0) {
+            return {isBlacklisted: false};
+        }
+
+        const query = `
       SELECT id, entity_type, reason, description, is_permanent, expires_at
       FROM blacklist
       WHERE is_active = true
-        AND (${conditions.join(' OR ')})
+        AND (${conditions.join(" OR ")})
         AND (is_permanent = true OR expires_at > NOW())
       LIMIT 1
     `;
 
-    const result = await db.query(query, params);
+        const result = await db.query(query, params);
 
-    if (result.rows.length === 0) {
-      return { isBlacklisted: false };
+        if (result.rows.length === 0) {
+            return {isBlacklisted: false};
+        }
+
+        return {
+            isBlacklisted: true,
+            entry: result.rows[0],
+        };
     }
 
-    return {
-      isBlacklisted: true,
-      entry: result.rows[0]
-    };
-  }
+    // ============================================
+    // A-AUD-007: Session Management
+    // ============================================
 
-  // ============================================
-  // A-AUD-007: Session Management
-  // ============================================
+    /**
+     * Get all active sessions across entities
+     * @param {object} options - Query options
+     * @returns {object} Sessions with pagination
+     */
+    async getAllSessions(options = {}) {
+        const {
+            page = 1,
+            limit = 50,
+            entityType,
+            search,
+            isActive = true,
+            sortBy = "last_activity",
+            sortOrder = "DESC",
+        } = options;
 
-  /**
-   * Get all active sessions across entities
-   * @param {object} options - Query options
-   * @returns {object} Sessions with pagination
-   */
-  async getAllSessions(options = {}) {
-    const {
-      page = 1,
-      limit = 50,
-      entityType,
-      search,
-      isActive = true,
-      sortBy = 'last_activity',
-      sortOrder = 'DESC'
-    } = options;
+        const offset = (page - 1) * limit;
+        let results = [];
+        let total = 0;
 
-    const offset = (page - 1) * limit;
-    let results = [];
-    let total = 0;
-
-    // Admin sessions
-    if (!entityType || entityType === 'ADMIN') {
-      const adminQuery = `
+        // Admin sessions
+        if (!entityType || entityType === "ADMIN") {
+            const adminQuery = `
         SELECT 
           'ADMIN' as entity_type,
           asess.id as session_id,
@@ -1146,13 +1190,13 @@ class AdminAuditService {
         WHERE asess.is_active = $1
         ORDER BY asess.last_activity DESC
       `;
-      const adminResult = await db.query(adminQuery, [isActive]);
-      results = results.concat(adminResult.rows);
-    }
+            const adminResult = await db.query(adminQuery, [isActive]);
+            results = results.concat(adminResult.rows);
+        }
 
-    // User sessions
-    if (!entityType || entityType === 'USER') {
-      const userQuery = `
+        // User sessions
+        if (!entityType || entityType === "USER") {
+            const userQuery = `
         SELECT 
           'USER' as entity_type,
           usess.id as session_id,
@@ -1173,13 +1217,13 @@ class AdminAuditService {
         ORDER BY usess.last_activity DESC
         LIMIT 500
       `;
-      const userResult = await db.query(userQuery, [isActive]);
-      results = results.concat(userResult.rows);
-    }
+            const userResult = await db.query(userQuery, [isActive]);
+            results = results.concat(userResult.rows);
+        }
 
-    // Shop sessions
-    if (!entityType || entityType === 'SHOP') {
-      const shopQuery = `
+        // Shop sessions
+        if (!entityType || entityType === "SHOP") {
+            const shopQuery = `
         SELECT 
           'SHOP' as entity_type,
           ssess.id as session_id,
@@ -1200,13 +1244,13 @@ class AdminAuditService {
         ORDER BY ssess.last_activity DESC
         LIMIT 500
       `;
-      const shopResult = await db.query(shopQuery, [isActive]);
-      results = results.concat(shopResult.rows);
-    }
+            const shopResult = await db.query(shopQuery, [isActive]);
+            results = results.concat(shopResult.rows);
+        }
 
-    // Bank sessions
-    if (!entityType || entityType === 'BANK') {
-      const bankQuery = `
+        // Bank sessions
+        if (!entityType || entityType === "BANK") {
+            const bankQuery = `
         SELECT 
           'BANK' as entity_type,
           bsess.id as session_id,
@@ -1227,192 +1271,212 @@ class AdminAuditService {
         ORDER BY bsess.last_activity DESC
         LIMIT 100
       `;
-      const bankResult = await db.query(bankQuery, [isActive]);
-      results = results.concat(bankResult.rows);
-    }
+            const bankResult = await db.query(bankQuery, [isActive]);
+            results = results.concat(bankResult.rows);
+        }
 
-    // Sort all results
-    results.sort((a, b) => {
-      const aVal = a[sortBy] || a.last_activity;
-      const bVal = b[sortBy] || b.last_activity;
-      return sortOrder === 'DESC' 
-        ? new Date(bVal) - new Date(aVal)
-        : new Date(aVal) - new Date(bVal);
-    });
+        // Sort all results
+        results.sort((a, b) => {
+            const aVal = a[sortBy] || a.last_activity;
+            const bVal = b[sortBy] || b.last_activity;
+            return sortOrder === "DESC"
+                ? new Date(bVal) - new Date(aVal)
+                : new Date(aVal) - new Date(bVal);
+        });
 
-    // Filter by search
-    if (search) {
-      const searchLower = search.toLowerCase();
-      results = results.filter(r => 
-        r.entity_name?.toLowerCase().includes(searchLower) ||
-        r.display_name?.toLowerCase().includes(searchLower) ||
-        r.ip_address?.includes(search)
-      );
-    }
+        // Filter by search
+        if (search) {
+            const searchLower = search.toLowerCase();
+            results = results.filter(
+                (r) =>
+                    r.entity_name?.toLowerCase().includes(searchLower) ||
+                    r.display_name?.toLowerCase().includes(searchLower) ||
+                    r.ip_address?.includes(search),
+            );
+        }
 
-    total = results.length;
+        total = results.length;
 
-    // Paginate
-    const paginatedResults = results.slice(offset, offset + limit);
+        // Paginate
+        const paginatedResults = results.slice(offset, offset + limit);
 
-    // Get session stats
-    const statsQuery = `
+        // Get session stats
+        const statsQuery = `
       SELECT
         (SELECT COUNT(*) FROM admin_sessions WHERE is_active = true) as admin_sessions,
         (SELECT COUNT(*) FROM user_sessions WHERE is_active = true) as user_sessions,
         (SELECT COUNT(*) FROM shop_sessions WHERE is_active = true) as shop_sessions,
         (SELECT COUNT(*) FROM bank_sessions WHERE is_active = true) as bank_sessions
     `;
-    const statsResult = await db.query(statsQuery);
+        const statsResult = await db.query(statsQuery);
 
-    return {
-      sessions: paginatedResults,
-      pagination: buildPaginationMeta(total, page, limit),
-      stats: {
-        ...statsResult.rows[0],
-        total_active: Object.values(statsResult.rows[0]).reduce((a, b) => parseInt(a) + parseInt(b), 0)
-      }
-    };
-  }
-
-  /**
-   * Kill a specific session
-   * @param {string} sessionId - Session ID
-   * @param {string} entityType - Entity type
-   * @param {string} adminId - Admin performing the action
-   * @returns {object} Result
-   */
-  async killSession(sessionId, entityType, adminId) {
-    let tableName;
-    switch (entityType.toUpperCase()) {
-      case 'ADMIN':
-        tableName = 'admin_sessions';
-        break;
-      case 'USER':
-        tableName = 'user_sessions';
-        break;
-      case 'SHOP':
-        tableName = 'shop_sessions';
-        break;
-      case 'BANK':
-        tableName = 'bank_sessions';
-        break;
-      default:
-        throw new ApiError(400, 'Invalid entity type');
+        return {
+            sessions: paginatedResults,
+            pagination: buildPaginationMeta(total, page, limit),
+            stats: {
+                ...statsResult.rows[0],
+                total_active: Object.values(statsResult.rows[0]).reduce(
+                    (a, b) => parseInt(a) + parseInt(b),
+                    0,
+                ),
+            },
+        };
     }
 
-    // Check session exists
-    const checkResult = await db.query(
-      `SELECT * FROM ${tableName} WHERE id = $1`,
-      [sessionId]
-    );
+    /**
+     * Kill a specific session
+     * @param {string} sessionId - Session ID
+     * @param {string} entityType - Entity type
+     * @param {string} adminId - Admin performing the action
+     * @returns {object} Result
+     */
+    async killSession(sessionId, entityType, adminId) {
+        let tableName;
+        switch (entityType.toUpperCase()) {
+            case "ADMIN":
+                tableName = "admin_sessions";
+                break;
+            case "USER":
+                tableName = "user_sessions";
+                break;
+            case "SHOP":
+                tableName = "shop_sessions";
+                break;
+            case "BANK":
+                tableName = "bank_sessions";
+                break;
+            default:
+                throw new ApiError(400, "Invalid entity type");
+        }
 
-    if (checkResult.rows.length === 0) {
-      throw new ApiError(404, 'Session not found');
-    }
+        // Check session exists
+        const checkResult = await db.query(
+            `SELECT * FROM ${tableName} WHERE id = $1`,
+            [sessionId],
+        );
 
-    const session = checkResult.rows[0];
+        if (checkResult.rows.length === 0) {
+            throw new ApiError(404, "Session not found");
+        }
 
-    // Deactivate session
-    await db.query(
-      `UPDATE ${tableName} SET is_active = false WHERE id = $1`,
-      [sessionId]
-    );
+        const session = checkResult.rows[0];
 
-    // Log audit
-    await db.query(`
+        // Deactivate session
+        await db.query(
+            `UPDATE ${tableName} SET is_active = false WHERE id = $1`,
+            [sessionId],
+        );
+
+        // Log audit
+        await db.query(
+            `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, old_value, description, ip_address)
       VALUES ($1, 'DELETE', 'SESSION', $2, $3, $4, $5)
-    `, [
-      adminId,
-      sessionId,
-      JSON.stringify({ entityType, ip_address: session.ip_address }),
-      `Killed ${entityType} session: ${sessionId}`,
-      '0.0.0.0'
-    ]);
+    `,
+            [
+                adminId,
+                sessionId,
+                JSON.stringify({entityType, ip_address: session.ip_address}),
+                `Killed ${entityType} session: ${sessionId}`,
+                "0.0.0.0",
+            ],
+        );
 
-    logger.info(`Session ${sessionId} killed by admin ${adminId}`);
+        logger.info(`Session ${sessionId} killed by admin ${adminId}`);
 
-    return { success: true, message: 'Session terminated successfully' };
-  }
-
-  /**
-   * Kill all sessions for an entity
-   * @param {string} entityId - Entity ID
-   * @param {string} entityType - Entity type
-   * @param {string} adminId - Admin ID
-   * @returns {object} Result
-   */
-  async killAllEntitySessions(entityId, entityType, adminId) {
-    let tableName;
-    let idColumn;
-
-    switch (entityType.toUpperCase()) {
-      case 'ADMIN':
-        tableName = 'admin_sessions';
-        idColumn = 'admin_id';
-        break;
-      case 'USER':
-        tableName = 'user_sessions';
-        idColumn = 'user_id';
-        break;
-      case 'SHOP':
-        tableName = 'shop_sessions';
-        idColumn = 'shop_id';
-        break;
-      case 'BANK':
-        tableName = 'bank_sessions';
-        idColumn = 'bank_id';
-        break;
-      default:
-        throw new ApiError(400, 'Invalid entity type');
+        return {success: true, message: "Session terminated successfully"};
     }
 
-    // Count active sessions
-    const countResult = await db.query(
-      `SELECT COUNT(*) as count FROM ${tableName} WHERE ${idColumn} = $1 AND is_active = true`,
-      [entityId]
-    );
-    const sessionCount = parseInt(countResult.rows[0].count);
+    /**
+     * Kill all sessions for an entity
+     * @param {string} entityId - Entity ID
+     * @param {string} entityType - Entity type
+     * @param {string} adminId - Admin ID
+     * @returns {object} Result
+     */
+    async killAllEntitySessions(entityId, entityType, adminId) {
+        let tableName;
+        let idColumn;
 
-    if (sessionCount === 0) {
-      return { success: true, message: 'No active sessions found', sessionsKilled: 0 };
-    }
+        switch (entityType.toUpperCase()) {
+            case "ADMIN":
+                tableName = "admin_sessions";
+                idColumn = "admin_id";
+                break;
+            case "USER":
+                tableName = "user_sessions";
+                idColumn = "user_id";
+                break;
+            case "SHOP":
+                tableName = "shop_sessions";
+                idColumn = "shop_id";
+                break;
+            case "BANK":
+                tableName = "bank_sessions";
+                idColumn = "bank_id";
+                break;
+            default:
+                throw new ApiError(400, "Invalid entity type");
+        }
 
-    // Kill all sessions
-    await db.query(
-      `UPDATE ${tableName} SET is_active = false WHERE ${idColumn} = $1 AND is_active = true`,
-      [entityId]
-    );
+        // Count active sessions
+        const countResult = await db.query(
+            `SELECT COUNT(*) as count FROM ${tableName} WHERE ${idColumn} = $1 AND is_active = true`,
+            [entityId],
+        );
+        const sessionCount = parseInt(countResult.rows[0].count);
 
-    // Log audit
-    await db.query(`
+        if (sessionCount === 0) {
+            return {
+                success: true,
+                message: "No active sessions found",
+                sessionsKilled: 0,
+            };
+        }
+
+        // Kill all sessions
+        await db.query(
+            `UPDATE ${tableName} SET is_active = false WHERE ${idColumn} = $1 AND is_active = true`,
+            [entityId],
+        );
+
+        // Log audit
+        await db.query(
+            `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
       VALUES ($1, 'DELETE', 'SESSION', $2, $3, $4, $5)
-    `, [
-      adminId,
-      entityId,
-      JSON.stringify({ entityType, sessionsKilled: sessionCount }),
-      `Killed all ${sessionCount} ${entityType} sessions for entity ${entityId}`,
-      '0.0.0.0'
-    ]);
+    `,
+            [
+                adminId,
+                entityId,
+                JSON.stringify({entityType, sessionsKilled: sessionCount}),
+                `Killed all ${sessionCount} ${entityType} sessions for entity ${entityId}`,
+                "0.0.0.0",
+            ],
+        );
 
-    logger.info(`All ${sessionCount} sessions for ${entityType} ${entityId} killed by admin ${adminId}`);
+        logger.info(
+            `All ${sessionCount} sessions for ${entityType} ${entityId} killed by admin ${adminId}`,
+        );
 
-    return { success: true, message: `Terminated ${sessionCount} sessions`, sessionsKilled: sessionCount };
-  }
+        return {
+            success: true,
+            message: `Terminated ${sessionCount} sessions`,
+            sessionsKilled: sessionCount,
+        };
+    }
 
-  // ============================================
-  // A-AUD-008: Data Backup Status
-  // ============================================
+    // ============================================
+    // A-AUD-008: Data Backup Status
+    // ============================================
 
-  /**
-   * Get backup status and logs
-   * @returns {object} Backup information
-   */
-  async getBackupStatus() {
-    // Get scheduled backup jobs
-    const jobsQuery = `
+    /**
+     * Get backup status and logs
+     * @returns {object} Backup information
+     */
+    async getBackupStatus() {
+        // Get scheduled backup jobs
+        const jobsQuery = `
       SELECT 
         id, job_name, job_type, cron_expression, description,
         is_active, last_run_at, last_run_status, last_run_duration_ms, next_run_at
@@ -1420,10 +1484,10 @@ class AdminAuditService {
       WHERE job_type LIKE '%BACKUP%' OR job_name ILIKE '%backup%'
       ORDER BY next_run_at ASC
     `;
-    const jobsResult = await db.query(jobsQuery);
+        const jobsResult = await db.query(jobsQuery);
 
-    // Get recent backup job logs
-    const logsQuery = `
+        // Get recent backup job logs
+        const logsQuery = `
       SELECT 
         sjl.id, sj.job_name, sjl.started_at, sjl.ended_at,
         sjl.status, sjl.records_processed, sjl.error_message, sjl.execution_details
@@ -1433,37 +1497,39 @@ class AdminAuditService {
       ORDER BY sjl.started_at DESC
       LIMIT 20
     `;
-    const logsResult = await db.query(logsQuery);
+        const logsResult = await db.query(logsQuery);
 
-    // Get database size info
-    const sizeQuery = `
+        // Get database size info
+        const sizeQuery = `
       SELECT 
         pg_size_pretty(pg_database_size(current_database())) as database_size,
         (SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public') as table_count
     `;
-    const sizeResult = await db.query(sizeQuery);
+        const sizeResult = await db.query(sizeQuery);
 
-    return {
-      scheduledJobs: jobsResult.rows,
-      recentBackups: logsResult.rows,
-      databaseInfo: sizeResult.rows[0],
-      lastSuccessfulBackup: logsResult.rows.find(l => l.status === 'SUCCESS')?.started_at || null
-    };
-  }
+        return {
+            scheduledJobs: jobsResult.rows,
+            recentBackups: logsResult.rows,
+            databaseInfo: sizeResult.rows[0],
+            lastSuccessfulBackup:
+                logsResult.rows.find((l) => l.status === "SUCCESS")
+                    ?.started_at || null,
+        };
+    }
 
-  // ============================================
-  // A-AUD-009: Database Health
-  // ============================================
+    // ============================================
+    // A-AUD-009: Database Health
+    // ============================================
 
-  /**
-   * Get database health metrics
-   * @returns {object} Database health information
-   */
-  async getDatabaseHealth() {
-    const metrics = {};
+    /**
+     * Get database health metrics
+     * @returns {object} Database health information
+     */
+    async getDatabaseHealth() {
+        const metrics = {};
 
-    // Connection stats
-    const connQuery = `
+        // Connection stats
+        const connQuery = `
       SELECT 
         numbackends as active_connections,
         xact_commit as transactions_committed,
@@ -1479,18 +1545,19 @@ class AdminAuditService {
       FROM pg_stat_database
       WHERE datname = current_database()
     `;
-    const connResult = await db.query(connQuery);
-    metrics.database = connResult.rows[0];
+        const connResult = await db.query(connQuery);
+        metrics.database = connResult.rows[0];
 
-    // Calculate cache hit ratio
-    if (metrics.database) {
-      const hit = parseInt(metrics.database.blocks_hit);
-      const read = parseInt(metrics.database.blocks_read);
-      metrics.database.cache_hit_ratio = ((hit / (hit + read)) * 100).toFixed(2) + '%';
-    }
+        // Calculate cache hit ratio
+        if (metrics.database) {
+            const hit = parseInt(metrics.database.blocks_hit);
+            const read = parseInt(metrics.database.blocks_read);
+            metrics.database.cache_hit_ratio =
+                ((hit / (hit + read)) * 100).toFixed(2) + "%";
+        }
 
-    // Table sizes
-    const tableSizeQuery = `
+        // Table sizes
+        const tableSizeQuery = `
       SELECT 
         relname as table_name,
         pg_size_pretty(pg_total_relation_size(relid)) as total_size,
@@ -1504,11 +1571,11 @@ class AdminAuditService {
       ORDER BY pg_total_relation_size(relid) DESC
       LIMIT 20
     `;
-    const tableSizeResult = await db.query(tableSizeQuery);
-    metrics.largestTables = tableSizeResult.rows;
+        const tableSizeResult = await db.query(tableSizeQuery);
+        metrics.largestTables = tableSizeResult.rows;
 
-    // Index usage
-    const indexQuery = `
+        // Index usage
+        const indexQuery = `
       SELECT 
         schemaname,
         relname as table_name,
@@ -1521,11 +1588,11 @@ class AdminAuditService {
       ORDER BY idx_scan DESC
       LIMIT 20
     `;
-    const indexResult = await db.query(indexQuery);
-    metrics.indexUsage = indexResult.rows;
+        const indexResult = await db.query(indexQuery);
+        metrics.indexUsage = indexResult.rows;
 
-    // Long running queries
-    const longQueriesQuery = `
+        // Long running queries
+        const longQueriesQuery = `
       SELECT 
         pid,
         usename as username,
@@ -1542,116 +1609,115 @@ class AdminAuditService {
       ORDER BY query_start ASC
       LIMIT 10
     `;
-    const longQueriesResult = await db.query(longQueriesQuery);
-    metrics.activeQueries = longQueriesResult.rows;
+        const longQueriesResult = await db.query(longQueriesQuery);
+        metrics.activeQueries = longQueriesResult.rows;
 
-    // Locks
-    const locksQuery = `
+        // Locks
+        const locksQuery = `
       SELECT 
         count(*) as total_locks
       FROM pg_locks
       WHERE NOT granted
     `;
-    const locksResult = await db.query(locksQuery);
-    metrics.waitingLocks = parseInt(locksResult.rows[0].total_locks);
+        const locksResult = await db.query(locksQuery);
+        metrics.waitingLocks = parseInt(locksResult.rows[0].total_locks);
 
-    // Database size
-    const sizeQuery = `
+        // Database size
+        const sizeQuery = `
       SELECT 
         pg_size_pretty(pg_database_size(current_database())) as total_size
     `;
-    const sizeResult = await db.query(sizeQuery);
-    metrics.totalSize = sizeResult.rows[0].total_size;
+        const sizeResult = await db.query(sizeQuery);
+        metrics.totalSize = sizeResult.rows[0].total_size;
 
-    // Uptime (approximate from first record)
-    metrics.serverInfo = {
-      version: (await db.query('SELECT version()')).rows[0].version,
-      currentTime: new Date().toISOString()
-    };
+        // Uptime (approximate from first record)
+        metrics.serverInfo = {
+            version: (await db.query("SELECT version()")).rows[0].version,
+            currentTime: new Date().toISOString(),
+        };
 
-    return metrics;
-  }
+        return metrics;
+    }
 
-  // ============================================
-  // A-AUD-010: API Access Logs
-  // ============================================
+    // ============================================
+    // A-AUD-010: API Access Logs
+    // ============================================
 
-  /**
-   * Get API access logs
-   * @param {object} options - Query options
-   * @returns {object} API logs with pagination
-   */
-  async getApiAccessLogs(options = {}) {
-    const {
-      page = 1,
-      limit = 50,
-      search,
-      keyId,
-      method,
-      statusCode,
-      dateFrom,
-      dateTo,
-      sortBy = 'created_at',
-      sortOrder = 'DESC'
-    } = options;
+    /**
+     * Get API access logs
+     * @param {object} options - Query options
+     * @returns {object} API logs with pagination
+     */
+    async getApiAccessLogs(options = {}) {
+        const {
+            page = 1,
+            limit = 50,
+            search,
+            keyId,
+            method,
+            statusCode,
+            dateFrom,
+            dateTo,
+            sortBy = "created_at",
+            sortOrder = "DESC",
+        } = options;
 
-    const offset = (page - 1) * limit;
-    const params = [];
-    const conditions = [];
-    let paramIndex = 1;
+        const offset = (page - 1) * limit;
+        const params = [];
+        const conditions = [];
+        let paramIndex = 1;
 
-    if (search) {
-      conditions.push(`(
+        if (search) {
+            conditions.push(`(
         arl.endpoint ILIKE $${paramIndex} OR
         arl.ip_address::text ILIKE $${paramIndex}
       )`);
-      params.push(`%${search}%`);
-      paramIndex++;
-    }
+            params.push(`%${search}%`);
+            paramIndex++;
+        }
 
-    if (keyId) {
-      conditions.push(`arl.key_id = $${paramIndex}`);
-      params.push(keyId);
-      paramIndex++;
-    }
+        if (keyId) {
+            conditions.push(`arl.key_id = $${paramIndex}`);
+            params.push(keyId);
+            paramIndex++;
+        }
 
-    if (method) {
-      conditions.push(`arl.method = $${paramIndex}`);
-      params.push(method);
-      paramIndex++;
-    }
+        if (method) {
+            conditions.push(`arl.method = $${paramIndex}`);
+            params.push(method);
+            paramIndex++;
+        }
 
-    if (statusCode) {
-      conditions.push(`arl.status_code = $${paramIndex}`);
-      params.push(statusCode);
-      paramIndex++;
-    }
+        if (statusCode) {
+            conditions.push(`arl.status_code = $${paramIndex}`);
+            params.push(statusCode);
+            paramIndex++;
+        }
 
-    if (dateFrom) {
-      conditions.push(`arl.created_at >= $${paramIndex}`);
-      params.push(dateFrom);
-      paramIndex++;
-    }
+        if (dateFrom) {
+            conditions.push(`arl.created_at >= $${paramIndex}`);
+            params.push(dateFrom);
+            paramIndex++;
+        }
 
-    if (dateTo) {
-      conditions.push(`arl.created_at <= $${paramIndex}`);
-      params.push(dateTo);
-      paramIndex++;
-    }
+        if (dateTo) {
+            conditions.push(`arl.created_at <= $${paramIndex}`);
+            params.push(dateTo);
+            paramIndex++;
+        }
 
-    const whereClause = conditions.length > 0 
-      ? `WHERE ${conditions.join(' AND ')}` 
-      : '';
+        const whereClause =
+            conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-    // Get total count
-    const countResult = await db.query(
-      `SELECT COUNT(*) as count FROM api_request_logs arl ${whereClause}`,
-      params
-    );
-    const total = parseInt(countResult.rows[0].count);
+        // Get total count
+        const countResult = await db.query(
+            `SELECT COUNT(*) as count FROM api_request_logs arl ${whereClause}`,
+            params,
+        );
+        const total = parseInt(countResult.rows[0].count);
 
-    // Get API logs
-    const query = `
+        // Get API logs
+        const query = `
       SELECT 
         arl.id,
         arl.key_id,
@@ -1679,11 +1745,11 @@ class AdminAuditService {
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
 
-    params.push(limit, offset);
-    const result = await db.query(query, params);
+        params.push(limit, offset);
+        const result = await db.query(query, params);
 
-    // Get stats
-    const statsQuery = `
+        // Get stats
+        const statsQuery = `
       SELECT 
         COUNT(*) as total_requests,
         COUNT(*) FILTER (WHERE status_code >= 200 AND status_code < 300) as successful,
@@ -1694,21 +1760,21 @@ class AdminAuditService {
       FROM api_request_logs
       WHERE created_at >= NOW() - INTERVAL '24 hours'
     `;
-    const statsResult = await db.query(statsQuery);
+        const statsResult = await db.query(statsQuery);
 
-    return {
-      apiLogs: result.rows,
-      pagination: buildPaginationMeta(total, page, limit),
-      stats: statsResult.rows[0]
-    };
-  }
+        return {
+            apiLogs: result.rows,
+            pagination: buildPaginationMeta(total, page, limit),
+            stats: statsResult.rows[0],
+        };
+    }
 
-  /**
-   * Get API keys overview
-   * @returns {object} API keys summary
-   */
-  async getApiKeysOverview() {
-    const query = `
+    /**
+     * Get API keys overview
+     * @returns {object} API keys summary
+     */
+    async getApiKeysOverview() {
+        const query = `
       SELECT 
         ak.id,
         ak.key_name,
@@ -1731,10 +1797,10 @@ class AdminAuditService {
       ORDER BY ak.last_used_at DESC NULLS LAST
     `;
 
-    const result = await db.query(query);
+        const result = await db.query(query);
 
-    // Get summary
-    const summaryQuery = `
+        // Get summary
+        const summaryQuery = `
       SELECT 
         COUNT(*) FILTER (WHERE is_active = true) as active_keys,
         COUNT(*) FILTER (WHERE is_active = false) as inactive_keys,
@@ -1743,59 +1809,62 @@ class AdminAuditService {
         COUNT(*) FILTER (WHERE entity_type = 'SHOP') as shop_keys
       FROM api_keys
     `;
-    const summaryResult = await db.query(summaryQuery);
+        const summaryResult = await db.query(summaryQuery);
 
-    return {
-      apiKeys: result.rows,
-      summary: summaryResult.rows[0]
-    };
-  }
+        return {
+            apiKeys: result.rows,
+            summary: summaryResult.rows[0],
+        };
+    }
 
-  // ============================================
-  // Audit Log Helper
-  // ============================================
+    // ============================================
+    // Audit Log Helper
+    // ============================================
 
-  /**
-   * Create an audit log entry
-   * @param {object} logData - Log data
-   */
-  async createAuditLog(logData) {
-    const {
-      adminId,
-      actionType,
-      targetType,
-      targetId,
-      oldValue,
-      newValue,
-      description,
-      ipAddress = '0.0.0.0',
-      userAgent
-    } = logData;
+    /**
+     * Create an audit log entry
+     * @param {object} logData - Log data
+     */
+    async createAuditLog(logData) {
+        const {
+            adminId,
+            actionType,
+            targetType,
+            targetId,
+            oldValue,
+            newValue,
+            description,
+            ipAddress = "0.0.0.0",
+            userAgent,
+        } = logData;
 
-    await db.query(`
+        await db.query(
+            `
       INSERT INTO admin_audit_logs (
         admin_id, action_type, target_type, target_id,
         old_value, new_value, description, ip_address, user_agent
       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-    `, [
-      adminId,
-      actionType,
-      targetType,
-      targetId,
-      oldValue ? JSON.stringify(oldValue) : null,
-      newValue ? JSON.stringify(newValue) : null,
-      description,
-      ipAddress,
-      userAgent
-    ]);
-  }
+    `,
+            [
+                adminId,
+                actionType,
+                targetType,
+                targetId,
+                oldValue ? JSON.stringify(oldValue) : null,
+                newValue ? JSON.stringify(newValue) : null,
+                description,
+                ipAddress,
+                userAgent,
+            ],
+        );
+    }
 
-  /**
-   * Get action type stats
-   * @returns {object} Action type distribution
-   */
-  async getActionTypeStats() {
-    const query = `
+    /**
+     * Get action type stats
+     * @returns {object} Action type distribution
+     */
+    async getActionTypeStats() {
+        const query = `
       SELECT 
         action_type,
         COUNT(*) as count,
@@ -1806,9 +1875,9 @@ class AdminAuditService {
       ORDER BY count DESC
     `;
 
-    const result = await db.query(query);
-    return result.rows;
-  }
+        const result = await db.query(query);
+        return result.rows;
+    }
 }
 
 module.exports = new AdminAuditService();

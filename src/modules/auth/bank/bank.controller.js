@@ -4,7 +4,7 @@
  */
 
 const BankService = require("./bank.service");
-const { asyncHandler } = require("../../../utils/asyncHandler");
+const {asyncHandler} = require("../../../utils/asyncHandler");
 const ApiResponse = require("../../../utils/ApiResponse");
 
 const bankController = {
@@ -35,7 +35,7 @@ const bankController = {
         const result = await BankService.verifyOtp(
             {identifier: id, otp: code, purpose},
             ip,
-            userAgent
+            userAgent,
         );
 
         // Set refresh token in HTTP-only cookie
@@ -69,7 +69,7 @@ const bankController = {
     forgotPassword: asyncHandler(async (req, res) => {
         const result = await BankService.forgotPassword(req.body.email);
         return new ApiResponse(200, "Password reset initiated", result).send(
-            res
+            res,
         );
     }),
 
@@ -81,7 +81,7 @@ const bankController = {
     resetPassword: asyncHandler(async (req, res) => {
         const result = await BankService.resetPassword(req.body);
         return new ApiResponse(200, "Password reset successful", result).send(
-            res
+            res,
         );
     }),
 
@@ -165,7 +165,7 @@ const bankController = {
         const result = await BankService.terminateSession(
             bankId,
             sessionId,
-            ip
+            ip,
         );
         return new ApiResponse(200, "Session terminated", result).send(res);
     }),
@@ -183,10 +183,10 @@ const bankController = {
         const result = await BankService.terminateAllSessions(
             bankId,
             refreshToken,
-            ip
+            ip,
         );
         return new ApiResponse(200, "All sessions terminated", result).send(
-            res
+            res,
         );
     }),
 };

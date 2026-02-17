@@ -22,6 +22,18 @@ const {authenticateShop} = require("../../../middlewares/shopAuth");
 // ============================
 
 /**
+ * @route   POST /api/v1/shop/check-availability
+ * @desc    Check if shop email, phone, TIN, or trade license already exists
+ * @access  Public
+ */
+router.post(
+    "/check-availability",
+    generalLimiter,
+    validate(shopValidation.checkAvailability),
+    shopController.checkAvailability,
+);
+
+/**
  * @route   POST /api/v1/shop/register
  * @desc    Register a new shop (requires existing user as owner)
  *          Accepts multipart/form-data with:
