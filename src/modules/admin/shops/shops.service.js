@@ -3,15 +3,12 @@
  * =============================
  * Business logic for admin management of platform shops
  *
- * Features:
- * - A-SHP-001: View Shops [H]
- * - A-SHP-002: Shop Details [H]
- * - A-SHP-003: Edit Shop [M]
- * - A-SHP-004: Suspend Shop [H]
- * - A-SHP-005: Unsuspend Shop [M]
- * - A-SHP-006: Delete Shop [L]
- * - A-SHP-007: Shop Activity Log [M]
- * - A-SHP-008: Shop Statistics [H]
+ * Actual DB columns on `shops` table:
+ *   id, shop_code, owner_id, shop_name, shop_email, password_hash, shop_phone,
+ *   shop_type_id, address_id, tin_number, trade_license_no, shop_logo, qr_code,
+ *   status, rejection_reason, approved_by, approved_at, email_verified,
+ *   failed_login_attempts, lockout_until, last_login, last_login_ip,
+ *   created_at, updated_at
  */
 
 const {db} = require("../../../config/database");
@@ -21,11 +18,9 @@ const emailService = require("../../../services/email.service");
 const {buildPaginationMeta, sanitizeObject} = require("../../../utils/helpers");
 
 class AdminShopService {
-    /**
-     * A-SHP-001: Get paginated list of shops with filters
-     * @param {object} options - Query options
-     * @returns {object} Shops list with pagination
-     */
+    // ────────────────────────────────
+    // A-SHP-001  List shops
+    // ────────────────────────────────
     async getShops(options = {}) {
         const {
             page = 1,
@@ -33,88 +28,63 @@ class AdminShopService {
             search,
             status,
             shopTypeId,
-            tierType,
             isVerified,
-            hasActiveDues,
             sortBy = "created_at",
             sortOrder = "DESC",
             dateFrom,
             dateTo,
-            divisionId,
-            districtId,
         } = options;
 
         const offset = (page - 1) * limit;
         const params = [];
         const conditions = [];
-        let paramIndex = 1;
+        let idx = 1;
 
-        // Build WHERE conditions
         if (search) {
             conditions.push(`(
-        s.shop_name ILIKE $${paramIndex} OR 
-        s.shop_email ILIKE $${paramIndex} OR 
-        s.shop_phone ILIKE $${paramIndex} OR 
-        s.trade_license_no ILIKE $${paramIndex} OR
-        u.first_name ILIKE $${paramIndex} OR
-        u.last_name ILIKE $${paramIndex}
-      )`);
+                s.shop_name ILIKE $${idx} OR
+                s.shop_email ILIKE $${idx} OR
+                s.shop_phone ILIKE $${idx} OR
+                s.trade_license_no ILIKE $${idx} OR
+                u.first_name ILIKE $${idx} OR
+                u.last_name ILIKE $${idx}
+            )`);
             params.push(`%${search}%`);
-            paramIndex++;
+            idx++;
         }
 
         if (status) {
-            conditions.push(`s.status = $${paramIndex}`);
+            conditions.push(`s.status = $${idx}`);
             params.push(status);
-            paramIndex++;
+            idx++;
         }
 
         if (shopTypeId) {
-            conditions.push(`s.shop_type_id = $${paramIndex}`);
+            conditions.push(`s.shop_type_id = $${idx}`);
             params.push(shopTypeId);
-            paramIndex++;
-        }
-
-        if (tierType) {
-            conditions.push(`s.tier_type = $${paramIndex}`);
-            params.push(tierType);
-            paramIndex++;
+            idx++;
         }
 
         if (isVerified !== undefined) {
-            conditions.push(`s.email_verified = $${paramIndex}`);
+            conditions.push(`s.email_verified = $${idx}`);
             params.push(isVerified);
-            paramIndex++;
-        }
-
-        if (divisionId) {
-            conditions.push(`a.division = $${paramIndex}`);
-            params.push(divisionId);
-            paramIndex++;
-        }
-
-        if (districtId) {
-            conditions.push(`a.district = $${paramIndex}`);
-            params.push(districtId);
-            paramIndex++;
+            idx++;
         }
 
         if (dateFrom) {
-            conditions.push(`s.created_at >= $${paramIndex}`);
+            conditions.push(`s.created_at >= $${idx}`);
             params.push(dateFrom);
-            paramIndex++;
+            idx++;
         }
-
         if (dateTo) {
-            conditions.push(`s.created_at <= $${paramIndex}`);
+            conditions.push(`s.created_at <= $${idx}`);
             params.push(dateTo);
-            paramIndex++;
+            idx++;
         }
 
         const whereClause =
             conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
-        // Validate sort column
         const validSortColumns = {
             created_at: "s.created_at",
             shop_name: "s.shop_name",
@@ -122,237 +92,295 @@ class AdminShopService {
             total_dues: "total_dues",
             revenue: "revenue",
         };
-
         const sortColumn = validSortColumns[sortBy] || "s.created_at";
         const order = sortOrder.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
-        // Get shops with aggregated data
         const shops = await db.manyOrNone(
             `
-      SELECT 
-        s.id,
-        s.shop_name,
-        s.shop_email,
-        s.shop_phone,
-        s.shop_logo,
-        s.status,
-        s.tier_type,
-        s.trade_license_no,
-        s.email_verified,
-        s.is_open,
-        s.created_at,
-        s.approved_at,
-        st.type_name as shop_type,
-        st.id as shop_type_id,
-        u.id as owner_id,
-        u.first_name as owner_first_name,
-        u.last_name as owner_last_name,
-        u.phone as owner_phone,
-        a.division as division_name,
-        a.district as district_name,
-        COALESCE(customer_count.total, 0) as total_customers,
-        COALESCE(due_count.total, 0) as total_dues,
-        COALESCE(due_count.total_amount, 0) as total_due_amount,
-        COALESCE(payment_stats.total, 0) as total_payments,
-        COALESCE(payment_stats.amount, 0) as revenue
-      FROM shops s
-      JOIN shop_types st ON st.id = s.shop_type_id
-      JOIN users u ON u.id = s.owner_id
-      LEFT JOIN addresses a ON a.id = s.address_id
-      LEFT JOIN (
-        SELECT shop_id, COUNT(*) as total
-        FROM shop_customers
-        WHERE deleted_at IS NULL
-        GROUP BY shop_id
-      ) customer_count ON customer_count.shop_id = s.id
-      LEFT JOIN (
-        SELECT shop_id, COUNT(*) as total, COALESCE(SUM(total_amount), 0) as total_amount
-        FROM dues
-        WHERE status IN ('PENDING', 'PARTIALLY_PAID', 'OVERDUE')
-        GROUP BY shop_id
-      ) due_count ON due_count.shop_id = s.id
-      LEFT JOIN (
-        SELECT shop_id, COUNT(*) as total, COALESCE(SUM(amount), 0) as amount
-        FROM payments
-        WHERE status = 'COMPLETED'
-        GROUP BY shop_id
-      ) payment_stats ON payment_stats.shop_id = s.id
-      ${whereClause}
-      ORDER BY ${sortColumn} ${order}
-      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
-    `,
+            SELECT
+                s.id, s.shop_code, s.shop_name, s.shop_email, s.shop_phone,
+                s.shop_logo, s.status, s.trade_license_no, s.tin_number,
+                s.email_verified, s.created_at, s.approved_at,
+                st.type_name  AS shop_type,
+                st.id         AS shop_type_id,
+                u.id          AS owner_id,
+                u.first_name  AS owner_first_name,
+                u.last_name   AS owner_last_name,
+                u.phone       AS owner_phone,
+                a.division, a.district, a.thana, a.detailed_address,
+                COALESCE(cc.total, 0)         AS total_customers,
+                COALESCE(dc.total, 0)         AS total_dues,
+                COALESCE(dc.total_amount, 0)  AS total_due_amount,
+                COALESCE(ps.total, 0)         AS total_payments,
+                COALESCE(ps.amount, 0)        AS revenue
+            FROM shops s
+            JOIN shop_types st ON st.id = s.shop_type_id
+            JOIN users u       ON u.id  = s.owner_id
+            LEFT JOIN addresses a ON a.id = s.address_id
+            LEFT JOIN (
+                SELECT shop_id, COUNT(*) AS total
+                FROM shop_customers
+                GROUP BY shop_id
+            ) cc ON cc.shop_id = s.id
+            LEFT JOIN (
+                SELECT shop_id, COUNT(*) AS total,
+                       COALESCE(SUM(total_amount), 0) AS total_amount
+                FROM dues
+                WHERE status IN ('PENDING_APPROVAL','ACTIVE','PARTIALLY_PAID','OVERDUE')
+                GROUP BY shop_id
+            ) dc ON dc.shop_id = s.id
+            LEFT JOIN (
+                SELECT shop_id, COUNT(*) AS total,
+                       COALESCE(SUM(amount), 0) AS amount
+                FROM payments WHERE status = 'COMPLETED'
+                GROUP BY shop_id
+            ) ps ON ps.shop_id = s.id
+            ${whereClause}
+            ORDER BY ${sortColumn} ${order}
+            LIMIT $${idx} OFFSET $${idx + 1}
+            `,
             [...params, limit, offset],
         );
 
-        // Get total count
         const countResult = await db.one(
             `
-      SELECT COUNT(*) as total
-      FROM shops s
-      JOIN shop_types st ON st.id = s.shop_type_id
-      JOIN users u ON u.id = s.owner_id
-      ${whereClause}
-    `,
+            SELECT COUNT(*) AS total
+            FROM shops s
+            JOIN shop_types st ON st.id = s.shop_type_id
+            JOIN users u       ON u.id  = s.owner_id
+            LEFT JOIN addresses a ON a.id = s.address_id
+            ${whereClause}
+            `,
             params,
         );
 
         const total = parseInt(countResult.total);
 
         return {
-            shops: shops.map((shop) => ({
-                id: shop.id,
-                shopName: shop.shop_name,
-                email: shop.shop_email,
-                phone: shop.shop_phone,
-                logo: shop.shop_logo,
-                status: shop.status,
-                tier: shop.tier_type,
-                tradeLicense: shop.trade_license_no,
-                emailVerified: shop.email_verified,
-                isOpen: shop.is_open,
-                shopType: {
-                    id: shop.shop_type_id,
-                    name: shop.shop_type,
-                },
+            shops: shops.map((sh) => ({
+                id: sh.id,
+                shopCode: sh.shop_code,
+                shopName: sh.shop_name,
+                email: sh.shop_email,
+                phone: sh.shop_phone,
+                logo: sh.shop_logo,
+                status: sh.status,
+                tradeLicense: sh.trade_license_no,
+                tinNumber: sh.tin_number,
+                emailVerified: sh.email_verified,
+                shopType: {id: sh.shop_type_id, name: sh.shop_type},
                 owner: {
-                    id: shop.owner_id,
-                    name: `${shop.owner_first_name} ${shop.owner_last_name}`,
-                    phone: shop.owner_phone,
+                    id: sh.owner_id,
+                    name: `${sh.owner_first_name} ${sh.owner_last_name}`,
+                    phone: sh.owner_phone,
                 },
                 location: {
-                    division: shop.division_name,
-                    district: shop.district_name,
+                    division: sh.division,
+                    district: sh.district,
+                    thana: sh.thana,
+                    address: sh.detailed_address,
                 },
                 stats: {
-                    customers: shop.total_customers,
-                    activeDues: shop.total_dues,
-                    totalDueAmount: parseFloat(shop.total_due_amount),
-                    totalPayments: shop.total_payments,
-                    revenue: parseFloat(shop.revenue),
+                    customers: parseInt(sh.total_customers),
+                    activeDues: parseInt(sh.total_dues),
+                    totalDueAmount: parseFloat(sh.total_due_amount),
+                    totalPayments: parseInt(sh.total_payments),
+                    revenue: parseFloat(sh.revenue),
                 },
-                createdAt: shop.created_at,
-                approvedAt: shop.approved_at,
+                createdAt: sh.created_at,
+                approvedAt: sh.approved_at,
             })),
             pagination: buildPaginationMeta(page, limit, total),
         };
     }
 
-    /**
-     * A-SHP-002: Get detailed shop information
-     * @param {string} shopId - Shop UUID
-     * @returns {object} Complete shop details
-     */
+    // ────────────────────────────────
+    // A-SHP-002  Shop details
+    // ────────────────────────────────
     async getShopDetails(shopId) {
-        // Get shop with owner details
+        /* ── Main shop row ── */
         const shop = await db.oneOrNone(
             `
-      SELECT 
-        s.*,
-        st.type_name as shop_type,
-        st.id as shop_type_id,
-        u.id as owner_id,
-        u.first_name as owner_first_name,
-        u.last_name as owner_last_name,
-        u.email as owner_email,
-        u.phone as owner_phone,
-        u.nid_number as owner_nid,
-        u.profile_photo as owner_photo,
-        u.created_at as owner_since,
-        a.division as division_name,
-        a.district as district_name,
-        a.thana as upazila_name,
-        ap.first_name as approver_first_name,
-        ap.last_name as approver_last_name
-      FROM shops s
-      JOIN shop_types st ON st.id = s.shop_type_id
-      JOIN users u ON u.id = s.owner_id
-      LEFT JOIN addresses a ON a.id = s.address_id
-      LEFT JOIN admins ap ON ap.id = s.approved_by
-      WHERE s.id = $1
-    `,
+            SELECT
+                s.*,
+                st.type_name AS shop_type,
+                st.id        AS shop_type_id,
+                st.icon      AS shop_type_icon,
+                u.id          AS owner_id,
+                u.first_name  AS owner_first_name,
+                u.last_name   AS owner_last_name,
+                u.email       AS owner_email,
+                u.phone       AS owner_phone,
+                u.nid_number  AS owner_nid,
+                u.profile_photo AS owner_photo,
+                u.created_at  AS owner_since,
+                a.division, a.district, a.thana, a.post_office,
+                a.detailed_address,
+                ap.full_name AS approver_name
+            FROM shops s
+            JOIN shop_types st ON st.id = s.shop_type_id
+            JOIN users u       ON u.id  = s.owner_id
+            LEFT JOIN addresses a  ON a.id  = s.address_id
+            LEFT JOIN admins   ap  ON ap.id = s.approved_by
+            WHERE s.id = $1
+            `,
             [shopId],
         );
+        if (!shop) throw ApiError.notFound("Shop not found");
 
-        if (!shop) {
-            throw ApiError.notFound("Shop not found");
-        }
-
-        // Get statistics
+        /* ── Aggregated stats ── */
         const stats = await db.one(
             `
-      SELECT
-        COALESCE((SELECT COUNT(*) FROM shop_customers WHERE shop_id = $1 AND deleted_at IS NULL), 0) as total_customers,
-        COALESCE((SELECT COUNT(*) FROM shop_customers WHERE shop_id = $1 AND deleted_at IS NULL AND created_at >= NOW() - INTERVAL '30 days'), 0) as new_customers_month,
-        COALESCE((SELECT COUNT(*) FROM dues WHERE shop_id = $1 AND status IN ('PENDING', 'PARTIALLY_PAID', 'OVERDUE')), 0) as active_dues,
-        COALESCE((SELECT SUM(total_amount) FROM dues WHERE shop_id = $1 AND status IN ('PENDING', 'PARTIALLY_PAID', 'OVERDUE')), 0) as total_due_amount,
-        COALESCE((SELECT COUNT(*) FROM dues WHERE shop_id = $1 AND status = 'OVERDUE'), 0) as overdue_dues,
-        COALESCE((SELECT COUNT(*) FROM dues WHERE shop_id = $1 AND status = 'PAID'), 0) as completed_dues,
-        COALESCE((SELECT COUNT(*) FROM payments WHERE shop_id = $1 AND status = 'COMPLETED'), 0) as total_payments,
-        COALESCE((SELECT SUM(amount) FROM payments WHERE shop_id = $1 AND status = 'COMPLETED'), 0) as total_revenue,
-        COALESCE((SELECT SUM(amount) FROM payments WHERE shop_id = $1 AND status = 'COMPLETED' AND created_at >= NOW() - INTERVAL '30 days'), 0) as revenue_this_month,
-        COALESCE((SELECT COUNT(*) FROM products WHERE shop_id = $1 AND deleted_at IS NULL), 0) as total_products,
-        COALESCE((SELECT AVG(rating) FROM shop_reviews WHERE shop_id = $1 AND deleted_at IS NULL), 0) as avg_rating,
-        COALESCE((SELECT COUNT(*) FROM shop_reviews WHERE shop_id = $1 AND deleted_at IS NULL), 0) as total_reviews
-    `,
+            SELECT
+                COALESCE((SELECT COUNT(*) FROM shop_customers WHERE shop_id=$1::uuid), 0)                   AS total_customers,
+                COALESCE((SELECT COUNT(*) FROM shop_customers WHERE shop_id=$1::uuid AND created_at >= NOW()-INTERVAL '30 days'), 0) AS new_customers_month,
+                COALESCE((SELECT COUNT(*) FROM dues WHERE shop_id=$1::uuid AND status IN ('PENDING_APPROVAL','ACTIVE','PARTIALLY_PAID','OVERDUE')), 0) AS active_dues,
+                COALESCE((SELECT SUM(total_amount) FROM dues WHERE shop_id=$1::uuid AND status IN ('PENDING_APPROVAL','ACTIVE','PARTIALLY_PAID','OVERDUE')), 0) AS total_due_amount,
+                COALESCE((SELECT COUNT(*) FROM dues WHERE shop_id=$1::uuid AND status='OVERDUE'), 0) AS overdue_dues,
+                COALESCE((SELECT COUNT(*) FROM dues WHERE shop_id=$1::uuid AND status='PAID'), 0)    AS completed_dues,
+                COALESCE((SELECT COUNT(*) FROM payments WHERE shop_id=$1::uuid AND status='COMPLETED'), 0) AS total_payments,
+                COALESCE((SELECT SUM(amount) FROM payments WHERE shop_id=$1::uuid AND status='COMPLETED'), 0) AS total_revenue,
+                COALESCE((SELECT SUM(amount) FROM payments WHERE shop_id=$1::uuid AND status='COMPLETED' AND created_at >= NOW()-INTERVAL '30 days'), 0) AS revenue_this_month,
+                COALESCE((SELECT COUNT(*) FROM products WHERE shop_id=$1::uuid), 0) AS total_products,
+                COALESCE((SELECT AVG(rating) FROM reviews WHERE reviewed_type='SHOP' AND reviewed_id=$1::uuid AND status='ACTIVE'), 0) AS avg_rating,
+                COALESCE((SELECT COUNT(*) FROM reviews WHERE reviewed_type='SHOP' AND reviewed_id=$1::uuid AND status='ACTIVE'), 0) AS total_reviews
+            `,
             [shopId],
         );
 
-        // Get recent activity
+        /* ── Documents ── */
+        const documents = await db.manyOrNone(
+            `SELECT * FROM shop_documents WHERE shop_id = $1::uuid ORDER BY id`,
+            [shopId],
+        );
+
+        // Normalise file paths (same logic as user_documents)
+        const normalizedDocuments = (documents || []).map((doc) => {
+            let filePath = doc.file_path;
+            if (filePath) {
+                const fp = filePath.replace(/\\/g, "/");
+                const uploadsIdx = fp.indexOf("uploads/");
+                if (uploadsIdx !== -1) {
+                    filePath = fp.substring(uploadsIdx);
+                }
+                if (!filePath.startsWith("/uploads/")) {
+                    filePath = filePath.startsWith("uploads/")
+                        ? `/${filePath}`
+                        : `/uploads/${filePath}`;
+                }
+            }
+            return {
+                id: doc.id,
+                documentType: doc.document_type,
+                fileUrl: filePath,
+                fileSize: doc.file_size,
+                mimeType: doc.mime_type,
+                verificationStatus: doc.verification_status,
+                verifiedBy: doc.verified_by,
+                verifiedAt: doc.verified_at,
+                rejectionReason: doc.rejection_reason,
+                createdAt: doc.created_at,
+            };
+        });
+
+        /* ── Recent activity ── */
         const recentActivity = await db.manyOrNone(
-            `
-      SELECT action, entity_type, entity_id, metadata, created_at
-      FROM audit_trails
-      WHERE shop_id = $1
-      ORDER BY created_at DESC
-      LIMIT 10
-    `,
+            `SELECT action, entity_type, entity_id, new_values, created_at
+             FROM audit_trails WHERE entity_type = 'SHOP' AND entity_id = $1::uuid
+             ORDER BY created_at DESC LIMIT 20`,
             [shopId],
         );
 
-        // Get active sessions
+        /* ── Active sessions ── */
         const activeSessions = await db.manyOrNone(
-            `
-      SELECT id, device_info, ip_address, created_at, last_activity
-      FROM shop_sessions
-      WHERE shop_id = $1 AND is_active = true
-      ORDER BY last_activity DESC
-    `,
+            `SELECT id, device_info, ip_address, created_at, last_activity
+             FROM shop_sessions WHERE shop_id=$1::uuid AND is_active=true
+             ORDER BY last_activity DESC`,
             [shopId],
         );
 
-        // Get subscription history
+        /* ── Subscriptions ── */
         const subscriptions = await db.manyOrNone(
-            `
-      SELECT tier_type, start_date, end_date, amount_paid, payment_method, status
-      FROM shop_subscriptions
-      WHERE shop_id = $1
-      ORDER BY created_at DESC
-      LIMIT 5
-    `,
+            `SELECT plan_id, billing_cycle, start_date, end_date, payment_method, status
+             FROM shop_subscriptions WHERE shop_id=$1::uuid
+             ORDER BY created_at DESC LIMIT 5`,
             [shopId],
         );
 
-        // Get tier features
-        const tierFeatures = shop.features || {};
+        /* ── Recent customers ── */
+        const customers = await db.manyOrNone(
+            `SELECT sc.id, sc.current_due_balance, sc.transaction_count, sc.created_at,
+                    u.first_name, u.last_name, u.phone
+             FROM shop_customers sc
+             JOIN users u ON u.id = sc.user_id
+             WHERE sc.shop_id=$1::uuid
+             ORDER BY sc.created_at DESC LIMIT 10`,
+            [shopId],
+        );
+
+        /* ── Recent dues ── */
+        const recentDues = await db.manyOrNone(
+            `SELECT d.id, d.due_code, d.original_amount, d.current_balance,
+                    d.status, d.due_date, d.created_at,
+                    u.first_name, u.last_name
+             FROM dues d
+             JOIN users u ON u.id = d.user_id
+             WHERE d.shop_id=$1::uuid
+             ORDER BY d.created_at DESC LIMIT 10`,
+            [shopId],
+        );
+
+        /* ── Login attempts ── */
+        const loginAttempts = await db.manyOrNone(
+            `SELECT id, identifier, ip_address, user_agent, success, failure_reason, created_at
+             FROM login_attempts
+             WHERE entity_type='SHOP' AND entity_id=$1::uuid
+             ORDER BY created_at DESC LIMIT 20`,
+            [shopId],
+        );
+
+        // Normalise owner photo
+        let ownerPhoto = shop.owner_photo;
+        if (ownerPhoto) {
+            const fp = ownerPhoto.replace(/\\/g, "/");
+            const ui = fp.indexOf("uploads/");
+            ownerPhoto =
+                ui !== -1
+                    ? `/${fp.substring(ui)}`
+                    : ownerPhoto.startsWith("/")
+                      ? ownerPhoto
+                      : `/uploads/${ownerPhoto}`;
+        }
+
+        // Normalise shop logo
+        let shopLogo = shop.shop_logo;
+        if (shopLogo) {
+            const fp = shopLogo.replace(/\\/g, "/");
+            const ui = fp.indexOf("uploads/");
+            shopLogo =
+                ui !== -1
+                    ? `/${fp.substring(ui)}`
+                    : shopLogo.startsWith("/")
+                      ? shopLogo
+                      : `/uploads/${shopLogo}`;
+        }
 
         return {
             id: shop.id,
+            shopCode: shop.shop_code,
             shopName: shop.shop_name,
             email: shop.shop_email,
             phone: shop.shop_phone,
-            logo: shop.shop_logo,
-            coverPhoto: shop.cover_photo,
-            description: shop.description,
+            logo: shopLogo,
             status: shop.status,
-            tier: shop.tier_type,
-            tierFeatures,
             tradeLicense: shop.trade_license_no,
+            tinNumber: shop.tin_number,
             emailVerified: shop.email_verified,
-            isOpen: shop.is_open,
-            operatingHours: shop.operating_hours,
+            lastLogin: shop.last_login,
             shopType: {
                 id: shop.shop_type_id,
                 name: shop.shop_type,
+                icon: shop.shop_type_icon,
             },
             owner: {
                 id: shop.owner_id,
@@ -360,28 +388,20 @@ class AdminShopService {
                 email: shop.owner_email,
                 phone: shop.owner_phone,
                 nid: shop.owner_nid,
-                photo: shop.owner_photo,
+                photo: ownerPhoto,
                 memberSince: shop.owner_since,
             },
             location: {
-                division: shop.division_name,
-                district: shop.district_name,
-                upazila: shop.upazila_name,
-                address: shop.address,
-                latitude: shop.latitude,
-                longitude: shop.longitude,
+                division: shop.division,
+                district: shop.district,
+                thana: shop.thana,
+                postOffice: shop.post_office,
+                address: shop.detailed_address,
             },
             approval: {
-                approvedBy: shop.approver_first_name
-                    ? `${shop.approver_first_name} ${shop.approver_last_name}`
-                    : null,
+                approvedBy: shop.approver_name || null,
                 approvedAt: shop.approved_at,
                 rejectionReason: shop.rejection_reason,
-            },
-            suspension: {
-                suspendedAt: shop.suspended_at,
-                suspensionReason: shop.suspension_reason,
-                suspendedUntil: shop.suspended_until,
             },
             statistics: {
                 totalCustomers: parseInt(stats.total_customers),
@@ -397,25 +417,53 @@ class AdminShopService {
                 avgRating: parseFloat(stats.avg_rating).toFixed(1),
                 totalReviews: parseInt(stats.total_reviews),
             },
-            recentActivity: recentActivity.map((activity) => ({
-                action: activity.action,
-                entityType: activity.entity_type,
-                entityId: activity.entity_id,
-                metadata: activity.metadata,
-                timestamp: activity.created_at,
+            documents: normalizedDocuments,
+            recentCustomers: customers.map((c) => ({
+                id: c.id,
+                name: `${c.first_name} ${c.last_name}`,
+                phone: c.phone,
+                dueBalance: parseFloat(c.current_due_balance || 0),
+                transactions: parseInt(c.transaction_count || 0),
+                joinedAt: c.created_at,
             })),
-            activeSessions: activeSessions.map((session) => ({
-                id: session.id,
-                device: session.device_info,
-                ip: session.ip_address,
-                startedAt: session.created_at,
-                lastActivity: session.last_activity,
+            recentDues: recentDues.map((d) => ({
+                id: d.id,
+                dueCode: d.due_code,
+                customerName: `${d.first_name} ${d.last_name}`,
+                amount: parseFloat(d.original_amount),
+                balance: parseFloat(d.current_balance),
+                status: d.status,
+                dueDate: d.due_date,
+                createdAt: d.created_at,
+            })),
+            recentActivity: recentActivity.map((a) => ({
+                action: a.action,
+                entityType: a.entity_type,
+                entityId: a.entity_id,
+                metadata: a.new_values,
+                timestamp: a.created_at,
+            })),
+            activeSessions: activeSessions.map((s) => ({
+                id: s.id,
+                device: s.device_info,
+                ip: s.ip_address,
+                startedAt: s.created_at,
+                lastActivity: s.last_activity,
+            })),
+            loginAttempts: loginAttempts.map((la) => ({
+                id: la.id,
+                identifier: la.identifier,
+                ip: la.ip_address,
+                userAgent: la.user_agent,
+                success: la.success,
+                failureReason: la.failure_reason,
+                timestamp: la.created_at,
             })),
             subscriptionHistory: subscriptions.map((sub) => ({
-                tier: sub.tier_type,
+                planId: sub.plan_id,
+                billingCycle: sub.billing_cycle,
                 startDate: sub.start_date,
                 endDate: sub.end_date,
-                amount: sub.amount_paid,
                 paymentMethod: sub.payment_method,
                 status: sub.status,
             })),
@@ -424,51 +472,27 @@ class AdminShopService {
         };
     }
 
-    /**
-     * A-SHP-003: Update shop information
-     * @param {string} shopId - Shop UUID
-     * @param {object} updateData - Data to update
-     * @param {string} adminId - Admin performing the action
-     * @returns {object} Updated shop
-     */
+    // ────────────────────────────────
+    // A-SHP-003  Update shop
+    // ────────────────────────────────
     async updateShop(shopId, updateData, adminId) {
         const shop = await db.oneOrNone(
             "SELECT id, shop_name, status FROM shops WHERE id = $1",
             [shopId],
         );
+        if (!shop) throw ApiError.notFound("Shop not found");
 
-        if (!shop) {
-            throw ApiError.notFound("Shop not found");
-        }
-
-        const allowedFields = [
-            "shop_name",
-            "shop_email",
-            "shop_phone",
-            "description",
-            "address",
-            "shop_type_id",
-            "tier_type",
-            "is_open",
-            "operating_hours",
-        ];
-
-        const updates = [];
-        const values = [];
-        let paramIndex = 1;
-
-        // Map camelCase to snake_case and build update query
         const fieldMapping = {
             shopName: "shop_name",
             shopEmail: "shop_email",
             shopPhone: "shop_phone",
-            description: "description",
-            address: "address",
             shopTypeId: "shop_type_id",
-            tier: "tier_type",
-            isOpen: "is_open",
-            operatingHours: "operating_hours",
         };
+
+        const allowedFields = Object.values(fieldMapping);
+        const updates = [];
+        const values = [];
+        let pi = 1;
 
         for (const [key, value] of Object.entries(updateData)) {
             const dbField = fieldMapping[key];
@@ -477,35 +501,27 @@ class AdminShopService {
                 allowedFields.includes(dbField) &&
                 value !== undefined
             ) {
-                updates.push(`${dbField} = $${paramIndex}`);
+                updates.push(`${dbField} = $${pi}`);
                 values.push(value);
-                paramIndex++;
+                pi++;
             }
         }
 
-        if (updates.length === 0) {
+        if (updates.length === 0)
             throw ApiError.badRequest("No valid fields to update");
-        }
 
-        updates.push(`updated_at = NOW()`);
+        updates.push("updated_at = NOW()");
         values.push(shopId);
 
         const updatedShop = await db.one(
-            `
-      UPDATE shops 
-      SET ${updates.join(", ")}
-      WHERE id = $${paramIndex}
-      RETURNING id, shop_name, shop_email, shop_phone, status, tier_type, updated_at
-    `,
+            `UPDATE shops SET ${updates.join(", ")} WHERE id = $${pi}
+             RETURNING id, shop_name, shop_email, shop_phone, status, updated_at`,
             values,
         );
 
-        // Log audit trail
         await db.none(
-            `
-      INSERT INTO audit_trails (admin_id, action, entity_type, entity_id, metadata)
-      VALUES ($1, 'SHOP_UPDATED', 'SHOP', $2, $3)
-    `,
+            `INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values)
+             VALUES ('ADMIN', $1, 'SHOP_UPDATED', 'SHOP', $2, $3)`,
             [
                 adminId,
                 shopId,
@@ -524,465 +540,283 @@ class AdminShopService {
             email: updatedShop.shop_email,
             phone: updatedShop.shop_phone,
             status: updatedShop.status,
-            tier: updatedShop.tier_type,
             updatedAt: updatedShop.updated_at,
         };
     }
 
-    /**
-     * A-SHP-004: Suspend shop
-     * @param {string} shopId - Shop UUID
-     * @param {string} reason - Suspension reason
-     * @param {number} durationDays - Suspension duration (0 = indefinite)
-     * @param {string} adminId - Admin performing the action
-     * @returns {object} Result
-     */
+    // ────────────────────────────────
+    // A-SHP-004  Suspend shop
+    // ────────────────────────────────
     async suspendShop(shopId, reason, durationDays, adminId) {
         const shop = await db.oneOrNone(
             "SELECT id, shop_name, shop_email, owner_id, status FROM shops WHERE id = $1",
             [shopId],
         );
-
-        if (!shop) {
-            throw ApiError.notFound("Shop not found");
-        }
-
-        if (shop.status === "SUSPENDED") {
+        if (!shop) throw ApiError.notFound("Shop not found");
+        if (shop.status === "SUSPENDED")
             throw ApiError.badRequest("Shop is already suspended");
-        }
-
-        if (shop.status === "DELETED") {
+        if (shop.status === "DELETED")
             throw ApiError.badRequest("Cannot suspend a deleted shop");
-        }
-
-        const suspendedUntil =
-            durationDays > 0
-                ? new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000)
-                : null;
 
         await db.tx(async (t) => {
-            // Update shop status
             await t.none(
-                `
-        UPDATE shops 
-        SET status = 'SUSPENDED',
-            suspended_at = NOW(),
-            suspension_reason = $1,
-            suspended_until = $2,
-            updated_at = NOW()
-        WHERE id = $3
-      `,
-                [reason, suspendedUntil, shopId],
+                `UPDATE shops SET status = 'SUSPENDED', rejection_reason = $1, updated_at = NOW() WHERE id = $2`,
+                [reason, shopId],
             );
-
-            // Invalidate all shop sessions
             await t.none(
                 "UPDATE shop_sessions SET is_active = false WHERE shop_id = $1",
                 [shopId],
             );
 
-            // Create notification for owner
             await t.none(
-                `
-        INSERT INTO notifications (user_id, type, title, message, priority)
-        VALUES ($1, 'SHOP_SUSPENDED', 'Shop Suspended', $2, 'HIGH')
-      `,
+                `INSERT INTO notifications (recipient_type, recipient_id, notification_type, title, message, channel)
+                 VALUES ('USER', $1, 'SHOP_SUSPENDED', 'Shop Suspended', $2, 'IN_APP')`,
                 [
                     shop.owner_id,
-                    `Your shop "${shop.shop_name}" has been suspended. Reason: ${reason}${
-                        suspendedUntil
-                            ? `. Suspension will be lifted on ${suspendedUntil.toISOString().split("T")[0]}`
-                            : ""
-                    }`,
+                    `Your shop "${shop.shop_name}" has been suspended. Reason: ${reason}`,
                 ],
             );
 
-            // Log audit trail
             await t.none(
-                `
-        INSERT INTO audit_trails (admin_id, action, entity_type, entity_id, metadata)
-        VALUES ($1, 'SHOP_SUSPENDED', 'SHOP', $2, $3)
-      `,
-                [
-                    adminId,
-                    shopId,
-                    JSON.stringify({
-                        reason,
-                        durationDays,
-                        suspendedUntil,
-                    }),
-                ],
+                `INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values, reason)
+                 VALUES ('ADMIN', $1, 'SHOP_SUSPENDED', 'SHOP', $2, $3, $4)`,
+                [adminId, shopId, JSON.stringify({durationDays}), reason],
             );
         });
 
-        // Send email notification
         try {
             await emailService.sendShopSuspended(
                 shop.shop_email,
                 shop.shop_name,
                 reason,
-                suspendedUntil,
+                null,
             );
-        } catch (emailError) {
-            logger.warn(
-                `Failed to send suspension email: ${emailError.message}`,
-            );
+        } catch (e) {
+            logger.warn(`Failed to send suspension email: ${e.message}`);
         }
 
         logger.info(`Shop suspended: ${shopId} by admin ${adminId}`);
-
-        return {
-            shopId,
-            shopName: shop.shop_name,
-            status: "SUSPENDED",
-            suspendedUntil,
-            reason,
-        };
+        return {shopId, shopName: shop.shop_name, status: "SUSPENDED", reason};
     }
 
-    /**
-     * A-SHP-005: Unsuspend shop
-     * @param {string} shopId - Shop UUID
-     * @param {string} adminId - Admin performing the action
-     * @returns {object} Result
-     */
+    // ────────────────────────────────
+    // A-SHP-005  Unsuspend shop
+    // ────────────────────────────────
     async unsuspendShop(shopId, adminId) {
         const shop = await db.oneOrNone(
             "SELECT id, shop_name, shop_email, owner_id, status FROM shops WHERE id = $1",
             [shopId],
         );
-
-        if (!shop) {
-            throw ApiError.notFound("Shop not found");
-        }
-
-        if (shop.status !== "SUSPENDED") {
+        if (!shop) throw ApiError.notFound("Shop not found");
+        if (shop.status !== "SUSPENDED")
             throw ApiError.badRequest("Shop is not suspended");
-        }
 
         await db.tx(async (t) => {
-            // Restore shop to active status
             await t.none(
-                `
-        UPDATE shops 
-        SET status = 'ACTIVE',
-            suspended_at = NULL,
-            suspension_reason = NULL,
-            suspended_until = NULL,
-            updated_at = NOW()
-        WHERE id = $1
-      `,
+                `UPDATE shops SET status = 'ACTIVE', rejection_reason = NULL, updated_at = NOW() WHERE id = $1`,
                 [shopId],
             );
-
-            // Create notification for owner
             await t.none(
-                `
-        INSERT INTO notifications (user_id, type, title, message, priority)
-        VALUES ($1, 'SHOP_UNSUSPENDED', 'Shop Reactivated', $2, 'HIGH')
-      `,
+                `INSERT INTO notifications (recipient_type, recipient_id, notification_type, title, message, channel)
+                 VALUES ('USER', $1, 'SHOP_UNSUSPENDED', 'Shop Reactivated', $2, 'IN_APP')`,
                 [
                     shop.owner_id,
-                    `Good news! Your shop "${shop.shop_name}" has been reactivated. You can now login and continue operations.`,
+                    `Good news! Your shop "${shop.shop_name}" has been reactivated.`,
                 ],
             );
-
-            // Log audit trail
             await t.none(
-                `
-        INSERT INTO audit_trails (admin_id, action, entity_type, entity_id, metadata)
-        VALUES ($1, 'SHOP_UNSUSPENDED', 'SHOP', $2, $3)
-      `,
+                `INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values)
+                 VALUES ('ADMIN', $1, 'SHOP_UNSUSPENDED', 'SHOP', $2, $3)`,
                 [
                     adminId,
                     shopId,
-                    JSON.stringify({
-                        previousStatus: "SUSPENDED",
-                    }),
+                    JSON.stringify({previousStatus: "SUSPENDED"}),
                 ],
             );
         });
 
-        // Send email notification
         try {
             await emailService.sendShopUnsuspended(
                 shop.shop_email,
                 shop.shop_name,
             );
-        } catch (emailError) {
-            logger.warn(
-                `Failed to send unsuspension email: ${emailError.message}`,
-            );
+        } catch (e) {
+            logger.warn(`Failed to send unsuspension email: ${e.message}`);
         }
 
         logger.info(`Shop unsuspended: ${shopId} by admin ${adminId}`);
-
-        return {
-            shopId,
-            shopName: shop.shop_name,
-            status: "ACTIVE",
-        };
+        return {shopId, shopName: shop.shop_name, status: "ACTIVE"};
     }
 
-    /**
-     * A-SHP-006: Delete shop (soft delete)
-     * @param {string} shopId - Shop UUID
-     * @param {string} reason - Deletion reason
-     * @param {string} adminId - Admin performing the action
-     * @returns {object} Result
-     */
+    // ────────────────────────────────
+    // A-SHP-006  Delete shop (soft)
+    // ────────────────────────────────
     async deleteShop(shopId, reason, adminId) {
         const shop = await db.oneOrNone(
-            `
-      SELECT s.id, s.shop_name, s.shop_email, s.owner_id, s.status,
-             (SELECT COUNT(*) FROM dues WHERE shop_id = s.id AND status IN ('PENDING', 'PARTIALLY_PAID', 'OVERDUE')) as active_dues,
-             (SELECT COUNT(*) FROM bank_loans WHERE shop_id = s.id AND status NOT IN ('PAID', 'REJECTED', 'CANCELLED')) as active_loans
-      FROM shops s
-      WHERE s.id = $1
-    `,
+            `SELECT s.id, s.shop_name, s.shop_email, s.owner_id, s.status,
+                    (SELECT COUNT(*) FROM dues WHERE shop_id=s.id AND status IN ('PENDING_APPROVAL','ACTIVE','PARTIALLY_PAID','OVERDUE')) AS active_dues
+             FROM shops s WHERE s.id = $1`,
             [shopId],
         );
-
-        if (!shop) {
-            throw ApiError.notFound("Shop not found");
-        }
-
-        if (shop.status === "DELETED") {
+        if (!shop) throw ApiError.notFound("Shop not found");
+        if (shop.status === "DELETED")
             throw ApiError.badRequest("Shop is already deleted");
-        }
-
-        // Check for active dues/loans
         if (parseInt(shop.active_dues) > 0) {
             throw ApiError.badRequest(
-                `Cannot delete shop with ${shop.active_dues} active dues. Please resolve them first.`,
-            );
-        }
-
-        if (parseInt(shop.active_loans) > 0) {
-            throw ApiError.badRequest(
-                `Cannot delete shop with ${shop.active_loans} active loans. Please resolve them first.`,
+                `Cannot delete shop with ${shop.active_dues} active dues. Resolve them first.`,
             );
         }
 
         await db.tx(async (t) => {
-            // Soft delete the shop
             await t.none(
-                `
-        UPDATE shops 
-        SET status = 'DELETED',
-            deleted_at = NOW(),
-            deletion_reason = $1,
-            updated_at = NOW()
-        WHERE id = $2
-      `,
+                `UPDATE shops SET status = 'DELETED', rejection_reason = $1, updated_at = NOW() WHERE id = $2`,
                 [reason, shopId],
             );
-
-            // Invalidate all sessions
             await t.none(
                 "UPDATE shop_sessions SET is_active = false WHERE shop_id = $1",
                 [shopId],
             );
-
-            // Create notification for owner
             await t.none(
-                `
-        INSERT INTO notifications (user_id, type, title, message, priority)
-        VALUES ($1, 'SHOP_DELETED', 'Shop Deleted', $2, 'CRITICAL')
-      `,
+                `INSERT INTO notifications (recipient_type, recipient_id, notification_type, title, message, channel)
+                 VALUES ('USER', $1, 'SHOP_DELETED', 'Shop Deleted', $2, 'IN_APP')`,
                 [
                     shop.owner_id,
-                    `Your shop "${shop.shop_name}" has been deleted from the platform. Reason: ${reason}. If you believe this is an error, please contact support.`,
+                    `Your shop "${shop.shop_name}" has been removed. Reason: ${reason}`,
                 ],
             );
-
-            // Log audit trail
             await t.none(
-                `
-        INSERT INTO audit_trails (admin_id, action, entity_type, entity_id, metadata)
-        VALUES ($1, 'SHOP_DELETED', 'SHOP', $2, $3)
-      `,
+                `INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values, reason)
+                 VALUES ('ADMIN', $1, 'SHOP_DELETED', 'SHOP', $2, $3, $4)`,
                 [
                     adminId,
                     shopId,
                     JSON.stringify({
-                        reason,
                         previousStatus: shop.status,
                         shopName: shop.shop_name,
                     }),
+                    reason,
                 ],
             );
         });
 
-        // Send email notification
         try {
             await emailService.sendShopDeleted(
                 shop.shop_email,
                 shop.shop_name,
                 reason,
             );
-        } catch (emailError) {
-            logger.warn(`Failed to send deletion email: ${emailError.message}`);
+        } catch (e) {
+            logger.warn(`Failed to send deletion email: ${e.message}`);
         }
 
         logger.info(`Shop deleted: ${shopId} by admin ${adminId}`);
-
-        return {
-            shopId,
-            shopName: shop.shop_name,
-            status: "DELETED",
-        };
+        return {shopId, shopName: shop.shop_name, status: "DELETED"};
     }
 
-    /**
-     * A-SHP-007: Get shop activity log
-     * @param {string} shopId - Shop UUID
-     * @param {object} options - Query options
-     * @returns {object} Activity log
-     */
+    // ────────────────────────────────
+    // A-SHP-007  Shop activity
+    // ────────────────────────────────
     async getShopActivity(shopId, options = {}) {
         const {page = 1, limit = 20, action, dateFrom, dateTo} = options;
         const offset = (page - 1) * limit;
 
-        // Verify shop exists
         const shop = await db.oneOrNone("SELECT id FROM shops WHERE id = $1", [
             shopId,
         ]);
-        if (!shop) {
-            throw ApiError.notFound("Shop not found");
-        }
+        if (!shop) throw ApiError.notFound("Shop not found");
 
-        const conditions = ["shop_id = $1"];
+        const conditions = ["entity_type = 'SHOP' AND entity_id = $1::uuid"];
         const params = [shopId];
-        let paramIndex = 2;
+        let pi = 2;
 
         if (action) {
-            conditions.push(`action = $${paramIndex}`);
+            conditions.push(`action = $${pi}`);
             params.push(action);
-            paramIndex++;
+            pi++;
         }
-
         if (dateFrom) {
-            conditions.push(`created_at >= $${paramIndex}`);
+            conditions.push(`created_at >= $${pi}`);
             params.push(dateFrom);
-            paramIndex++;
+            pi++;
         }
-
         if (dateTo) {
-            conditions.push(`created_at <= $${paramIndex}`);
+            conditions.push(`created_at <= $${pi}`);
             params.push(dateTo);
-            paramIndex++;
+            pi++;
         }
 
-        const whereClause = conditions.join(" AND ");
+        const wc = conditions.join(" AND ");
 
         const activities = await db.manyOrNone(
-            `
-      SELECT 
-        at.id,
-        at.action,
-        at.entity_type,
-        at.entity_id,
-        at.metadata,
-        at.ip_address,
-        at.user_agent,
-        at.created_at,
-        CASE 
-          WHEN at.admin_id IS NOT NULL THEN CONCAT(a.first_name, ' ', a.last_name)
-          ELSE 'Shop'
-        END as performed_by,
-        CASE 
-          WHEN at.admin_id IS NOT NULL THEN 'ADMIN'
-          ELSE 'SHOP'
-        END as performer_type
-      FROM audit_trails at
-      LEFT JOIN admins a ON a.id = at.admin_id
-      WHERE ${whereClause}
-      ORDER BY at.created_at DESC
-      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
-    `,
+            `SELECT at.id, at.action, at.entity_type, at.entity_id, at.new_values,
+                    at.ip_address, at.user_agent, at.created_at, at.reason,
+                    CASE WHEN at.actor_type = 'ADMIN' THEN CONCAT(a.first_name,' ',a.last_name) ELSE 'Shop' END AS performed_by,
+                    COALESCE(at.actor_type, 'SHOP') AS performer_type
+             FROM audit_trails at
+             LEFT JOIN admins a ON at.actor_type = 'ADMIN' AND a.id = at.actor_id
+             WHERE ${wc}
+             ORDER BY at.created_at DESC
+             LIMIT $${pi} OFFSET $${pi + 1}`,
             [...params, limit, offset],
         );
 
         const countResult = await db.one(
-            `
-      SELECT COUNT(*) as total
-      FROM audit_trails
-      WHERE ${whereClause}
-    `,
+            `SELECT COUNT(*) AS total FROM audit_trails WHERE ${wc}`,
             params,
         );
 
-        const total = parseInt(countResult.total);
-
         return {
-            activities: activities.map((activity) => ({
-                id: activity.id,
-                action: activity.action,
-                entityType: activity.entity_type,
-                entityId: activity.entity_id,
-                metadata: activity.metadata,
-                ipAddress: activity.ip_address,
-                userAgent: activity.user_agent,
-                performedBy: activity.performed_by,
-                performerType: activity.performer_type,
-                timestamp: activity.created_at,
+            activities: activities.map((a) => ({
+                id: a.id,
+                action: a.action,
+                entityType: a.entity_type,
+                entityId: a.entity_id,
+                metadata: a.new_values,
+                ipAddress: a.ip_address,
+                userAgent: a.user_agent,
+                performedBy: a.performed_by,
+                performerType: a.performer_type,
+                timestamp: a.created_at,
             })),
-            pagination: buildPaginationMeta(total, page, limit),
+            pagination: buildPaginationMeta(
+                page,
+                limit,
+                parseInt(countResult.total),
+            ),
         };
     }
 
-    /**
-     * A-SHP-008: Get shop statistics for admin dashboard
-     * @returns {object} Statistics
-     */
+    // ────────────────────────────────
+    // A-SHP-008  Dashboard stats
+    // ────────────────────────────────
     async getShopStats() {
         const stats = await db.one(`
-      SELECT
-        COUNT(*) as total_shops,
-        COUNT(*) FILTER (WHERE status = 'ACTIVE') as active_shops,
-        COUNT(*) FILTER (WHERE status = 'SUSPENDED') as suspended_shops,
-        COUNT(*) FILTER (WHERE status = 'EMAIL_VERIFIED') as pending_approval,
-        COUNT(*) FILTER (WHERE status = 'REJECTED') as rejected_shops,
-        COUNT(*) FILTER (WHERE status = 'DELETED') as deleted_shops,
-        COUNT(*) FILTER (WHERE tier_type = 'FREE') as free_tier,
-        COUNT(*) FILTER (WHERE tier_type = 'PRO') as pro_tier,
-        COUNT(*) FILTER (WHERE tier_type = 'ENTERPRISE') as enterprise_tier,
-        COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days') as new_this_week,
-        COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days') as new_this_month
-      FROM shops
-    `);
+            SELECT
+                COUNT(*)                                             AS total_shops,
+                COUNT(*) FILTER (WHERE status = 'ACTIVE')            AS active_shops,
+                COUNT(*) FILTER (WHERE status = 'SUSPENDED')         AS suspended_shops,
+                COUNT(*) FILTER (WHERE status = 'EMAIL_VERIFIED')    AS pending_approval,
+                COUNT(*) FILTER (WHERE status = 'REJECTED')          AS rejected_shops,
+                COUNT(*) FILTER (WHERE status = 'DELETED')           AS deleted_shops,
+                COUNT(*) FILTER (WHERE created_at >= NOW()-INTERVAL '7 days')  AS new_this_week,
+                COUNT(*) FILTER (WHERE created_at >= NOW()-INTERVAL '30 days') AS new_this_month
+            FROM shops
+        `);
 
-        // Get shop distribution by type
         const shopsByType = await db.manyOrNone(`
-      SELECT st.type_name, COUNT(s.id) as count
-      FROM shop_types st
-      LEFT JOIN shops s ON s.shop_type_id = st.id AND s.status != 'DELETED'
-      GROUP BY st.id, st.type_name
-      ORDER BY count DESC
-      LIMIT 10
-    `);
+            SELECT st.type_name, COUNT(s.id) AS count
+            FROM shop_types st
+            LEFT JOIN shops s ON s.shop_type_id = st.id AND s.status != 'DELETED'
+            GROUP BY st.id, st.type_name ORDER BY count DESC LIMIT 10
+        `);
 
-        // Get shops by division
-        const shopsByDivision = await db.manyOrNone(`
-      SELECT a.division as division, COUNT(s.id) as count
-      FROM shops s
-      LEFT JOIN addresses a ON a.id = s.address_id
-      WHERE s.status != 'DELETED' AND a.division IS NOT NULL
-      GROUP BY a.division
-      ORDER BY count DESC
-    `);
-
-        // Get revenue stats
         const revenueStats = await db.one(`
-      SELECT
-        COALESCE(SUM(amount), 0) as total_revenue,
-        COALESCE(SUM(amount) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days'), 0) as revenue_this_month,
-        COALESCE(SUM(amount) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days'), 0) as revenue_this_week,
-        COALESCE(SUM(amount) FILTER (WHERE created_at >= DATE_TRUNC('day', NOW())), 0) as revenue_today
-      FROM payments
-      WHERE status = 'COMPLETED'
-    `);
+            SELECT
+                COALESCE(SUM(amount), 0) AS total_revenue,
+                COALESCE(SUM(amount) FILTER (WHERE created_at >= NOW()-INTERVAL '30 days'), 0) AS revenue_this_month,
+                COALESCE(SUM(amount) FILTER (WHERE created_at >= NOW()-INTERVAL '7 days'), 0)  AS revenue_this_week
+            FROM payments WHERE status = 'COMPLETED'
+        `);
 
         return {
             overview: {
@@ -993,72 +827,50 @@ class AdminShopService {
                 rejected: parseInt(stats.rejected_shops),
                 deleted: parseInt(stats.deleted_shops),
             },
-            tiers: {
-                free: parseInt(stats.free_tier),
-                pro: parseInt(stats.pro_tier),
-                enterprise: parseInt(stats.enterprise_tier),
-            },
             growth: {
                 newThisWeek: parseInt(stats.new_this_week),
                 newThisMonth: parseInt(stats.new_this_month),
             },
-            byType: shopsByType.map((item) => ({
-                type: item.type_name,
-                count: parseInt(item.count),
-            })),
-            byDivision: shopsByDivision.map((item) => ({
-                division: item.division,
-                count: parseInt(item.count),
+            byType: shopsByType.map((i) => ({
+                type: i.type_name,
+                count: parseInt(i.count),
             })),
             revenue: {
                 total: parseFloat(revenueStats.total_revenue),
                 thisMonth: parseFloat(revenueStats.revenue_this_month),
                 thisWeek: parseFloat(revenueStats.revenue_this_week),
-                today: parseFloat(revenueStats.revenue_today),
             },
         };
     }
 
-    /**
-     * Force logout shop (terminate all sessions)
-     * @param {string} shopId - Shop UUID
-     * @param {string} adminId - Admin performing the action
-     * @returns {object} Result
-     */
+    // ────────────────────────────────
+    // Force logout
+    // ────────────────────────────────
     async forceLogoutShop(shopId, adminId) {
         const shop = await db.oneOrNone(
             "SELECT id, shop_name FROM shops WHERE id = $1",
             [shopId],
         );
-
-        if (!shop) {
-            throw ApiError.notFound("Shop not found");
-        }
+        if (!shop) throw ApiError.notFound("Shop not found");
 
         const result = await db.result(
             "UPDATE shop_sessions SET is_active = false WHERE shop_id = $1 AND is_active = true",
             [shopId],
         );
 
-        // Log audit trail
         await db.none(
-            `
-      INSERT INTO audit_trails (admin_id, action, entity_type, entity_id, metadata)
-      VALUES ($1, 'SHOP_FORCE_LOGOUT', 'SHOP', $2, $3)
-    `,
+            `INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values)
+             VALUES ('ADMIN', $1, 'SHOP_FORCE_LOGOUT', 'SHOP', $2, $3)`,
             [
                 adminId,
                 shopId,
-                JSON.stringify({
-                    sessionsTerminated: result.rowCount,
-                }),
+                JSON.stringify({sessionsTerminated: result.rowCount}),
             ],
         );
 
         logger.info(
-            `Shop force logout: ${shopId} - ${result.rowCount} sessions terminated`,
+            `Shop force logout: ${shopId} - ${result.rowCount} sessions`,
         );
-
         return {
             shopId,
             shopName: shop.shop_name,

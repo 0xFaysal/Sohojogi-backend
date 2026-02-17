@@ -80,10 +80,14 @@ app.use(cookieParser()); // Cookie parser for refresh tokens
 app.use(sanitizeInput); // Sanitize all inputs
 
 // Static files for uploads (allow cross-origin access for frontend)
-app.use("/uploads", (req, res, next) => {
-    res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-    next();
-}, express.static(path.join(__dirname, "../uploads")));
+app.use(
+    "/uploads",
+    (req, res, next) => {
+        res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+        next();
+    },
+    express.static(path.join(__dirname, "../uploads")),
+);
 
 //=====================
 // Health Check Endpoint

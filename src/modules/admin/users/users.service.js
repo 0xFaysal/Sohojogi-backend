@@ -446,25 +446,39 @@ class AdminUserService {
             let filePath = doc.file_path;
             if (filePath) {
                 // If absolute path, extract relative part after "uploads/"
-                const uploadsIdx = filePath.replace(/\\/g, "/").indexOf("uploads/");
+                const uploadsIdx = filePath
+                    .replace(/\\/g, "/")
+                    .indexOf("uploads/");
                 if (uploadsIdx !== -1) {
-                    filePath = filePath.replace(/\\/g, "/").substring(uploadsIdx);
+                    filePath = filePath
+                        .replace(/\\/g, "/")
+                        .substring(uploadsIdx);
                     // filePath is now like "uploads/nid/file.png"
                     // remove leading "uploads/" since getFileUrl adds "/uploads/"
                 }
                 // Ensure it starts with /uploads/
                 if (!filePath.startsWith("/uploads/")) {
-                    filePath = filePath.startsWith("uploads/") ? `/${filePath}` : `/uploads/${filePath}`;
+                    filePath = filePath.startsWith("uploads/")
+                        ? `/${filePath}`
+                        : `/uploads/${filePath}`;
                 }
             }
-            return { ...doc, file_url: filePath };
+            return {...doc, file_url: filePath};
         });
 
         // Also convert profile_photo and cover_photo to URLs
-        if (user.profile_photo && !user.profile_photo.startsWith("/") && !user.profile_photo.startsWith("http")) {
+        if (
+            user.profile_photo &&
+            !user.profile_photo.startsWith("/") &&
+            !user.profile_photo.startsWith("http")
+        ) {
             user.profile_photo = `/uploads/${user.profile_photo}`;
         }
-        if (user.cover_photo && !user.cover_photo.startsWith("/") && !user.cover_photo.startsWith("http")) {
+        if (
+            user.cover_photo &&
+            !user.cover_photo.startsWith("/") &&
+            !user.cover_photo.startsWith("http")
+        ) {
             user.cover_photo = `/uploads/${user.cover_photo}`;
         }
 
@@ -1353,12 +1367,36 @@ class AdminUserService {
             REJECT_NID: "REJECT",
             // Fallback: if action is already a valid value, use it directly
         };
-        const VALID_ACTIONS = ["LOGIN", "LOGOUT", "CREATE", "UPDATE", "DELETE", "APPROVE", "REJECT", "SUSPEND", "RESOLVE", "EXPORT"];
-        const mappedAction = ACTION_MAP[action] || (VALID_ACTIONS.includes(action) ? action : "UPDATE");
+        const VALID_ACTIONS = [
+            "LOGIN",
+            "LOGOUT",
+            "CREATE",
+            "UPDATE",
+            "DELETE",
+            "APPROVE",
+            "REJECT",
+            "SUSPEND",
+            "RESOLVE",
+            "EXPORT",
+        ];
+        const mappedAction =
+            ACTION_MAP[action] ||
+            (VALID_ACTIONS.includes(action) ? action : "UPDATE");
 
         // Ensure target_type is uppercase
-        const VALID_TARGETS = ["USER", "SHOP", "BANK", "ADMIN", "DISPUTE", "SETTING", "LOAN", "TRANSACTION"];
-        const mappedTarget = VALID_TARGETS.includes(targetType.toUpperCase()) ? targetType.toUpperCase() : "USER";
+        const VALID_TARGETS = [
+            "USER",
+            "SHOP",
+            "BANK",
+            "ADMIN",
+            "DISPUTE",
+            "SETTING",
+            "LOAN",
+            "TRANSACTION",
+        ];
+        const mappedTarget = VALID_TARGETS.includes(targetType.toUpperCase())
+            ? targetType.toUpperCase()
+            : "USER";
 
         try {
             await db.none(

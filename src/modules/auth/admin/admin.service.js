@@ -614,13 +614,17 @@ class AdminService {
         const offset = (page - 1) * limit;
 
         const shops = await db.manyOrNone(
-            `SELECT s.id, s.shop_name, s.shop_email, s.shop_phone, 
-                    s.trade_license_no, s.status, s.created_at,
+            `SELECT s.id, s.shop_code, s.shop_name, s.shop_email, s.shop_phone, 
+                    s.trade_license_no, s.tin_number, s.shop_logo, s.status, 
+                    s.email_verified, s.created_at,
                     st.type_name as shop_type,
-                    u.first_name as owner_first_name, u.last_name as owner_last_name
+                    u.first_name as owner_first_name, u.last_name as owner_last_name,
+                    u.email as owner_email, u.phone as owner_phone,
+                    a.division, a.district, a.thana
              FROM shops s
              JOIN shop_types st ON st.id = s.shop_type_id
              JOIN users u ON u.id = s.owner_id
+             LEFT JOIN addresses a ON a.id = s.address_id
              WHERE s.status = 'EMAIL_VERIFIED' AND s.email_verified = true
              ORDER BY s.created_at ASC
              LIMIT $1 OFFSET $2`,
@@ -631,8 +635,15 @@ class AdminService {
             "SELECT COUNT(*) as count FROM shops WHERE status = 'EMAIL_VERIFIED' AND email_verified = true",
         );
 
+        const formatted = shops.map((s) => ({
+            ...s,
+            owner_name: [s.owner_first_name, s.owner_last_name]
+                .filter(Boolean)
+                .join(" "),
+        }));
+
         return {
-            shops,
+            shops: formatted,
             pagination: {
                 page,
                 limit,
@@ -676,8 +687,8 @@ class AdminService {
 
             // Create notification for shop owner
             await t.none(
-                `INSERT INTO notifications (user_id, type, title, message)
-                 VALUES ($1, 'SHOP_STATUS', $2, $3)`,
+                `INSERT INTO notifications (recipient_type, recipient_id, notification_type, title, message, channel)
+                 VALUES ('USER', $1, 'SHOP_STATUS', $2, $3, 'IN_APP')`,
                 [
                     shop.owner_id,
                     action === "APPROVE"

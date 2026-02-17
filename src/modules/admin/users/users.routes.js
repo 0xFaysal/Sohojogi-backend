@@ -20,7 +20,7 @@ const express = require("express");
 const router = express.Router();
 const usersController = require("./users.controller");
 const validate = require("../../../middlewares/validate");
-const { validateMultiple } = require("../../../middlewares/validate");
+const {validateMultiple} = require("../../../middlewares/validate");
 const {
     generalLimiter,
     strictLimiter,
@@ -60,7 +60,7 @@ router.use(authenticateAdmin);
 router.get(
     "/stats",
     requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
-    validate(getUserStatsSchema.query, 'query'),
+    validate(getUserStatsSchema.query, "query"),
     usersController.getUserStats,
 );
 
@@ -76,7 +76,7 @@ router.get(
 router.get(
     "/",
     requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
-    validate(getUsersSchema.query, 'query'),
+    validate(getUsersSchema.query, "query"),
     usersController.getUsers,
 );
 
@@ -88,7 +88,7 @@ router.get(
 router.get(
     "/:userId",
     requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
-    validate(getUserDetailsSchema.params, 'params'),
+    validate(getUserDetailsSchema.params, "params"),
     usersController.getUserDetails,
 );
 
@@ -101,7 +101,7 @@ router.post(
     "/",
     requireRole("SUPER_ADMIN", "ADMIN"),
     generalLimiter,
-    validate(createUserSchema.body, 'body'),
+    validate(createUserSchema.body, "body"),
     usersController.createUser,
 );
 
@@ -154,7 +154,7 @@ router.post(
 router.post(
     "/:userId/force-logout",
     requireRole("SUPER_ADMIN", "ADMIN"),
-    validate(forceLogoutSchema.params, 'params'),
+    validate(forceLogoutSchema.params, "params"),
     usersController.forceLogout,
 );
 
