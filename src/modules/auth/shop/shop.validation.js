@@ -205,6 +205,7 @@ const shopValidation = {
         password: Joi.string().required().messages({
             "any.required": "Password is required",
         }),
+        remember_me: Joi.boolean().optional().default(false),
         device_info: Joi.object({
             device_type: Joi.string().max(50).optional(),
             device_name: Joi.string().max(100).optional(),
@@ -233,6 +234,7 @@ const shopValidation = {
                 "any.only": "Invalid OTP purpose",
                 "any.required": "OTP purpose is required",
             }),
+        remember_me: Joi.boolean().optional().default(false),
     }),
 
     // ==================================

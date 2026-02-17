@@ -6,8 +6,8 @@
 const jwt = require("jsonwebtoken");
 const config = require("../config");
 const ApiError = require("../utils/ApiError");
-const { asyncHandler } = require("../utils/asyncHandler");
-const { db } = require("../config/database");
+const {asyncHandler} = require("../utils/asyncHandler");
+const {db} = require("../config/database");
 
 /**
  * Authenticate shop via JWT access token
@@ -35,10 +35,12 @@ const authenticateShop = asyncHandler(async (req, res, next) => {
         }
 
         // Check if shop exists and is active
+        // Token payload uses 'id' for shop_id (consistent with user tokens)
+        const shopId = decoded.id || decoded.shop_id;
         const shop = await db.oneOrNone(
-            `SELECT id, shop_name, business_email, status, owner_id
+            `SELECT id, shop_name, shop_email, status, owner_id
              FROM shops WHERE id = $1`,
-            [decoded.shop_id]
+            [shopId],
         );
 
         if (!shop) {
@@ -49,11 +51,11 @@ const authenticateShop = asyncHandler(async (req, res, next) => {
             throw ApiError.forbidden("Shop account is not active");
         }
 
-        // Attach shop to request
+        // Attach shop to request (use 'id' for consistency with controllers)
         req.shop = {
-            shop_id: shop.id,
+            id: shop.id,
             shop_name: shop.shop_name,
-            business_email: shop.business_email,
+            business_email: shop.shop_email,
             owner_id: shop.owner_id,
         };
         req.tokenPayload = decoded;

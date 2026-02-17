@@ -69,7 +69,7 @@ router.post(
 router.post(
     "/verify-otp",
     otpLimiter,
-    // validate(shopValidation.verifyOtp), // Assuming exists
+    validate(shopValidation.verifyOtp),
     shopController.verifyOtp,
 );
 
@@ -80,7 +80,7 @@ router.post(
 router.post(
     "/resend-otp",
     otpLimiter,
-    // validate(shopValidation.resendOtp),
+    validate(shopValidation.resendOtp),
     shopController.resendOtp,
 );
 

@@ -544,7 +544,7 @@ class ShopService {
      * Returns 2FA requirement, sends OTP to email
      */
     static async login(loginData, ip) {
-        const {identifier, password, device_info} = loginData;
+        const {identifier, password, remember_me, device_info} = loginData;
 
         // Find shop by email or phone
         const shop = await db.oneOrNone(
@@ -645,7 +645,10 @@ class ShopService {
         return {
             message: "2FA code sent to your email",
             shop_id: shop.id,
+            email: shop.business_email,
             requires_2fa: true,
+            otp_sent: true,
+            remember_me: !!remember_me,
             otp_expires_in: sendResult.expires_in,
         };
     }
@@ -655,7 +658,7 @@ class ShopService {
      * Replaces verify2FA and verifyEmail
      */
     static async verifyOtp(verifyData, ip, userAgent) {
-        const {identifier, otp, purpose} = verifyData; // identifier can be shop_id
+        const {identifier, otp, purpose, remember_me} = verifyData; // identifier can be shop_id
 
         if (!identifier || !otp || !purpose) {
             throw ApiError.badRequest(
@@ -715,10 +718,12 @@ class ShopService {
                 throw ApiError.notFound("Shop not found or not active");
             }
 
-            // Create session
+            // Create session — remember_me: 7 days, otherwise 1 day
+            const rememberMe = !!remember_me;
             const sessionToken = TokenService.generateRandomToken(32);
+            const sessionDays = rememberMe ? 7 : 1;
             const expiresAt = new Date(
-                Date.now() + SHOP_SESSION_HOURS * 60 * 60 * 1000,
+                Date.now() + sessionDays * 24 * 60 * 60 * 1000,
             );
 
             await db.none(
@@ -738,20 +743,22 @@ class ShopService {
                 shop_name: shop.shop_name,
             });
 
-            // Generate JWT tokens
+            // Generate JWT tokens — refresh expiry depends on rememberMe
+            const refreshExpiry = rememberMe ? "7d" : "1d";
             const accessToken = this.generateAccessToken({
                 id: shop.id,
                 role: "SHOP_OWNER",
                 shop_name: shop.shop_name,
             });
-            const refreshToken = this.generateRefreshToken({
-                id: shop.id,
-                session_token: sessionToken,
-            });
+            const refreshToken = TokenService.generateRefreshToken(
+                {id: shop.id, session_token: sessionToken, entity_type: "SHOP"},
+                refreshExpiry,
+            );
 
             return {
                 verified: true,
                 message: "Login successful",
+                remember_me: rememberMe,
                 shop: {
                     id: shop.id,
                     name: shop.shop_name,
@@ -759,6 +766,7 @@ class ShopService {
                 },
                 access_token: accessToken,
                 refresh_token: refreshToken,
+                session_id: sessionToken,
                 expires_in: 1800, // 30m
             };
         }
@@ -1013,8 +1021,9 @@ class ShopService {
         }
 
         const shop = await db.oneOrNone(
-            "SELECT id, shop_name, status FROM shops WHERE id = $1 AND status = 'ACTIVE'",
-            [decoded.shop_id],
+            `SELECT id, shop_code, shop_name, shop_email, status
+             FROM shops WHERE id = $1 AND status = 'ACTIVE'`,
+            [decoded.id],
         );
 
         if (!shop) {
@@ -1022,8 +1031,8 @@ class ShopService {
         }
 
         const accessToken = this.generateAccessToken({
-            shop_id: shop.id,
-            owner_id: decoded.owner_id,
+            id: shop.id,
+            role: "SHOP_OWNER",
             shop_name: shop.shop_name,
         });
 
@@ -1031,6 +1040,14 @@ class ShopService {
             access_token: accessToken,
             token_type: "Bearer",
             expires_in: 1800,
+            user: {
+                id: shop.id,
+                shop_code: shop.shop_code,
+                name: shop.shop_name,
+                email: shop.shop_email,
+                status: shop.status,
+                role: "shop",
+            },
         };
     }
 

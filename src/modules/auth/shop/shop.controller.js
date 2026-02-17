@@ -53,7 +53,7 @@ const shopController = {
      * @access  Public
      */
     verifyOtp: asyncHandler(async (req, res) => {
-        const {shop_id, otp_code, purpose} = req.body;
+        const {shop_id, otp_code, purpose, remember_me} = req.body;
         // Map generic names to service method
         const identifier = shop_id || req.body.identifier;
         const otp = otp_code || req.body.otp;
@@ -62,19 +62,13 @@ const shopController = {
         const userAgent = req.headers["user-agent"];
 
         const result = await ShopService.verifyOtp(
-            {identifier, otp, purpose},
+            {identifier, otp, purpose, remember_me: !!remember_me},
             ip,
             userAgent,
         );
 
-        if (result.refresh_token) {
-            res.cookie("shop_refresh_token", result.refresh_token, {
-                httpOnly: true,
-                secure: process.env.NODE_ENV === "production",
-                sameSite: "strict",
-                maxAge: 8 * 60 * 60 * 1000,
-            });
-        }
+        // Note: refresh_token cookie is set by the frontend via setAuthFromVerification
+        // (same pattern as user login — no server-side cookie needed)
 
         return new ApiResponse(200, result.message, result).send(res);
     }),
@@ -133,7 +127,9 @@ const shopController = {
      */
     refreshToken: asyncHandler(async (req, res) => {
         const refreshToken =
-            req.cookies.shop_refresh_token || req.body.refresh_token;
+            req.cookies.refresh_token ||
+            req.cookies.shop_refresh_token ||
+            req.body.refresh_token;
 
         if (!refreshToken) {
             throw new Error("Refresh token required");
@@ -151,10 +147,13 @@ const shopController = {
     logout: asyncHandler(async (req, res) => {
         const shopId = req.shop.id;
         const refreshToken =
-            req.cookies.shop_refresh_token || req.body.refresh_token;
+            req.cookies.refresh_token ||
+            req.cookies.shop_refresh_token ||
+            req.body.refresh_token;
 
         await ShopService.logout(shopId, refreshToken);
 
+        res.clearCookie("refresh_token");
         res.clearCookie("shop_refresh_token");
         return new ApiResponse(200, "Logged out successfully", null).send(res);
     }),
