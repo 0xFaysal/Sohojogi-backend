@@ -937,7 +937,9 @@ class ChatService {
             return result?.[column] || [];
         } catch (error) {
             // Column or table may not exist yet — treat as no blocks
-            logger.warn(`_getBlockList failed for ${participantType}: ${error.message}`);
+            logger.warn(
+                `_getBlockList failed for ${participantType}: ${error.message}`,
+            );
             return [];
         }
     }

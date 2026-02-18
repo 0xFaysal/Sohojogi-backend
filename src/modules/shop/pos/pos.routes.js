@@ -2,17 +2,20 @@
  * Shop POS Routes
  * ================
  * API routes for POS operations
- * 
+ *
  * Base path: /api/shop/pos
  */
 
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const posController = require('./pos.controller');
-const posValidation = require('./pos.validation');
-const { validateMultiple } = require('../../../middlewares/validate');
-const { authenticateShop } = require('../../../middlewares/shopAuth');
-const { generalLimiter, strictLimiter } = require('../../../middlewares/rateLimiter');
+const posController = require("./pos.controller");
+const posValidation = require("./pos.validation");
+const {validateMultiple} = require("../../../middlewares/validate");
+const {authenticateShop} = require("../../../middlewares/shopAuth");
+const {
+    generalLimiter,
+    strictLimiter,
+} = require("../../../middlewares/rateLimiter");
 
 // All routes require shop authentication
 router.use(authenticateShop);
@@ -27,7 +30,7 @@ router.use(authenticateShop);
  * @access  Shop (authenticated)
  * @feature S-POS-001
  */
-router.get('/initialize', generalLimiter, posController.initializePOS);
+router.get("/initialize", generalLimiter, posController.initializePOS);
 
 // ================================================
 // Product Search
@@ -40,10 +43,10 @@ router.get('/initialize', generalLimiter, posController.initializePOS);
  * @feature S-POS-024 (Barcode Scan)
  */
 router.get(
-  '/products/search',
-  generalLimiter,
-  validateMultiple(posValidation.searchProducts),
-  posController.searchProducts
+    "/products/search",
+    generalLimiter,
+    validateMultiple(posValidation.searchProducts),
+    posController.searchProducts,
 );
 
 // ================================================
@@ -57,10 +60,10 @@ router.get(
  * @feature S-POS-007
  */
 router.post(
-  '/coupons/validate',
-  generalLimiter,
-  validateMultiple(posValidation.validateCoupon),
-  posController.validateCoupon
+    "/coupons/validate",
+    generalLimiter,
+    validateMultiple(posValidation.validateCoupon),
+    posController.validateCoupon,
 );
 
 // ================================================
@@ -74,10 +77,10 @@ router.post(
  * @feature S-POS-008
  */
 router.get(
-  '/customers/search',
-  generalLimiter,
-  validateMultiple(posValidation.searchCustomers),
-  posController.searchCustomers
+    "/customers/search",
+    generalLimiter,
+    validateMultiple(posValidation.searchCustomers),
+    posController.searchCustomers,
 );
 
 /**
@@ -87,10 +90,10 @@ router.get(
  * @feature S-POS-008
  */
 router.get(
-  '/customers/:customerId',
-  generalLimiter,
-  validateMultiple(posValidation.getCustomerForPOS),
-  posController.getCustomerForPOS
+    "/customers/:customerId",
+    generalLimiter,
+    validateMultiple(posValidation.getCustomerForPOS),
+    posController.getCustomerForPOS,
 );
 
 // ================================================
@@ -104,10 +107,10 @@ router.get(
  * @feature S-POS-011, S-POS-012, S-POS-013, S-POS-014
  */
 router.post(
-  '/sales',
-  strictLimiter,
-  validateMultiple(posValidation.completeSale),
-  posController.completeSale
+    "/sales",
+    strictLimiter,
+    validateMultiple(posValidation.completeSale),
+    posController.completeSale,
 );
 
 /**
@@ -117,10 +120,10 @@ router.post(
  * @feature S-POS-019
  */
 router.get(
-  '/sales',
-  generalLimiter,
-  validateMultiple(posValidation.getSaleHistory),
-  posController.getSaleHistory
+    "/sales",
+    generalLimiter,
+    validateMultiple(posValidation.getSaleHistory),
+    posController.getSaleHistory,
 );
 
 /**
@@ -130,10 +133,10 @@ router.get(
  * @feature S-POS-019
  */
 router.get(
-  '/sales/:saleId',
-  generalLimiter,
-  validateMultiple(posValidation.getSaleDetails),
-  posController.getSaleDetails
+    "/sales/:saleId",
+    generalLimiter,
+    validateMultiple(posValidation.getSaleDetails),
+    posController.getSaleDetails,
 );
 
 /**
@@ -143,10 +146,10 @@ router.get(
  * @feature S-POS-020
  */
 router.post(
-  '/sales/:saleId/void',
-  strictLimiter,
-  validateMultiple(posValidation.voidSale),
-  posController.voidSale
+    "/sales/:saleId/void",
+    strictLimiter,
+    validateMultiple(posValidation.voidSale),
+    posController.voidSale,
 );
 
 /**
@@ -156,10 +159,10 @@ router.post(
  * @feature S-POS-017, S-POS-018
  */
 router.get(
-  '/sales/:saleId/receipt',
-  generalLimiter,
-  validateMultiple(posValidation.generateReceipt),
-  posController.generateReceipt
+    "/sales/:saleId/receipt",
+    generalLimiter,
+    validateMultiple(posValidation.generateReceipt),
+    posController.generateReceipt,
 );
 
 // ================================================
@@ -173,10 +176,10 @@ router.get(
  * @feature S-POS-021
  */
 router.get(
-  '/summary/daily',
-  generalLimiter,
-  validateMultiple(posValidation.getDailySummary),
-  posController.getDailySummary
+    "/summary/daily",
+    generalLimiter,
+    validateMultiple(posValidation.getDailySummary),
+    posController.getDailySummary,
 );
 
 // ================================================
@@ -190,10 +193,10 @@ router.get(
  * @feature S-POS-022
  */
 router.post(
-  '/hold',
-  generalLimiter,
-  validateMultiple(posValidation.holdTransaction),
-  posController.holdTransaction
+    "/hold",
+    generalLimiter,
+    validateMultiple(posValidation.holdTransaction),
+    posController.holdTransaction,
 );
 
 /**
@@ -202,7 +205,7 @@ router.post(
  * @access  Shop (authenticated)
  * @feature S-POS-023
  */
-router.get('/hold', generalLimiter, posController.getHeldTransactions);
+router.get("/hold", generalLimiter, posController.getHeldTransactions);
 
 /**
  * @route   POST /api/shop/pos/hold/:holdId/resume
@@ -211,10 +214,10 @@ router.get('/hold', generalLimiter, posController.getHeldTransactions);
  * @feature S-POS-023
  */
 router.post(
-  '/hold/:holdId/resume',
-  generalLimiter,
-  validateMultiple(posValidation.holdIdParam),
-  posController.resumeTransaction
+    "/hold/:holdId/resume",
+    generalLimiter,
+    validateMultiple(posValidation.holdIdParam),
+    posController.resumeTransaction,
 );
 
 /**
@@ -224,10 +227,10 @@ router.post(
  * @feature S-POS-022
  */
 router.delete(
-  '/hold/:holdId',
-  generalLimiter,
-  validateMultiple(posValidation.holdIdParam),
-  posController.deleteHeldTransaction
+    "/hold/:holdId",
+    generalLimiter,
+    validateMultiple(posValidation.holdIdParam),
+    posController.deleteHeldTransaction,
 );
 
 module.exports = router;

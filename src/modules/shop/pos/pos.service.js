@@ -129,7 +129,10 @@ class ShopPOSService {
                 id: p.id,
                 product_name: p.product_name,
                 sku: p.sku,
-                price: p.variant_id ? (parseFloat(p.effective_price) + parseFloat(p.variant_price || 0)) : parseFloat(p.effective_price),
+                price: p.variant_id
+                    ? parseFloat(p.effective_price) +
+                      parseFloat(p.variant_price || 0)
+                    : parseFloat(p.effective_price),
                 variant_id: p.variant_id,
                 variant_name: p.variant_name,
                 stock_quantity: parseInt(p.stock_quantity) || 0,
@@ -502,7 +505,8 @@ class ShopPOSService {
 
             const product = productResult.rows[0];
             const unitPrice = item.variant_id
-                ? parseFloat(product.effective_price) + parseFloat(product.variant_price || 0)
+                ? parseFloat(product.effective_price) +
+                  parseFloat(product.variant_price || 0)
                 : parseFloat(product.effective_price);
             const quantity = parseFloat(item.quantity);
             const itemDiscount = parseFloat(item.discount_amount || 0);
@@ -567,7 +571,10 @@ class ShopPOSService {
         const processedPayments = [];
 
         // If single payment with no amount or amount=0, auto-fill with totalAmount
-        if (payments.length === 1 && (!payments[0].amount || parseFloat(payments[0].amount) === 0)) {
+        if (
+            payments.length === 1 &&
+            (!payments[0].amount || parseFloat(payments[0].amount) === 0)
+        ) {
             payments[0].amount = totalAmount;
         }
 
