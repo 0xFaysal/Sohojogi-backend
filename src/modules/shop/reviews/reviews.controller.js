@@ -14,7 +14,7 @@ const { successResponse } = require('../../../utils/response');
  */
 const getRatingsSummary = asyncHandler(async (req, res) => {
   const result = await reviewsService.getRatingsSummary(req.shop.id);
-  res.json(successResponse('Ratings summary retrieved successfully', result));
+  successResponse(res, result, 'Ratings summary retrieved successfully');
 });
 
 /**
@@ -23,7 +23,7 @@ const getRatingsSummary = asyncHandler(async (req, res) => {
  */
 const getReviews = asyncHandler(async (req, res) => {
   const result = await reviewsService.getReviews(req.shop.id, req.query);
-  res.json(successResponse('Reviews retrieved successfully', result));
+  successResponse(res, result, 'Reviews retrieved successfully');
 });
 
 /**
@@ -32,7 +32,7 @@ const getReviews = asyncHandler(async (req, res) => {
  */
 const getReviewDetails = asyncHandler(async (req, res) => {
   const result = await reviewsService.getReviewDetails(req.shop.id, req.params.reviewId);
-  res.json(successResponse('Review details retrieved successfully', result));
+  successResponse(res, result, 'Review details retrieved successfully');
 });
 
 /**
@@ -45,7 +45,7 @@ const respondToReview = asyncHandler(async (req, res) => {
     req.params.reviewId,
     req.body.response_text
   );
-  res.status(201).json(successResponse('Response added successfully', result));
+  successResponse(res, result, 'Response added successfully', 201);
 });
 
 /**
@@ -58,7 +58,7 @@ const editResponse = asyncHandler(async (req, res) => {
     req.params.reviewId,
     req.body.response_text
   );
-  res.json(successResponse('Response updated successfully', result));
+  successResponse(res, result, 'Response updated successfully');
 });
 
 /**
@@ -67,7 +67,7 @@ const editResponse = asyncHandler(async (req, res) => {
  */
 const deleteResponse = asyncHandler(async (req, res) => {
   const result = await reviewsService.deleteResponse(req.shop.id, req.params.reviewId);
-  res.json(successResponse('Response deleted successfully', result));
+  successResponse(res, result, 'Response deleted successfully');
 });
 
 /**
@@ -80,7 +80,7 @@ const reportReview = asyncHandler(async (req, res) => {
     req.params.reviewId,
     req.body
   );
-  res.status(201).json(successResponse('Review reported successfully', result));
+  successResponse(res, result, 'Review reported successfully', 201);
 });
 
 /**
@@ -89,7 +89,7 @@ const reportReview = asyncHandler(async (req, res) => {
  */
 const getReportedReviews = asyncHandler(async (req, res) => {
   const result = await reviewsService.getReportedReviews(req.shop.id);
-  res.json(successResponse('Reported reviews retrieved successfully', result));
+  successResponse(res, result, 'Reported reviews retrieved successfully');
 });
 
 /**
@@ -98,7 +98,7 @@ const getReportedReviews = asyncHandler(async (req, res) => {
  */
 const getReviewAnalytics = asyncHandler(async (req, res) => {
   const result = await reviewsService.getReviewAnalytics(req.shop.id, req.query);
-  res.json(successResponse('Review analytics retrieved successfully', result));
+  successResponse(res, result, 'Review analytics retrieved successfully');
 });
 
 module.exports = {

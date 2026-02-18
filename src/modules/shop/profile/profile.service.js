@@ -12,7 +12,7 @@
  * - S-ACC-009: Subscription Management
  */
 
-const db = require("../../../config/database");
+const {pool: db} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 
 class ShopProfileService {
@@ -22,7 +22,7 @@ class ShopProfileService {
      * @returns {Object} Complete shop profile
      */
     async getProfile(shopId) {
-        const client = await db.getClient();
+        const client = await db.connect();
 
         try {
             // Get basic shop info with address and type
@@ -43,7 +43,6 @@ class ShopProfileService {
           s.updated_at,
           st.id as shop_type_id,
           st.type_name as shop_type,
-          st.type_name_bn as shop_type_bn,
           st.icon as shop_type_icon,
           json_build_object(
             'id', a.id,
@@ -86,10 +85,7 @@ class ShopProfileService {
           min_credit_score_required,
           notification_email,
           notification_sms,
-          notification_push,
-          language,
-          timezone,
-          currency
+          notification_push
         FROM shop_settings
         WHERE shop_id = $1
       `;
@@ -159,8 +155,8 @@ class ShopProfileService {
           (SELECT COUNT(*) FROM products WHERE shop_id = $1 AND is_active = true) as total_products,
           (SELECT COUNT(*) FROM dues WHERE shop_id = $1 AND status = 'ACTIVE') as active_dues,
           (SELECT COALESCE(SUM(current_balance), 0) FROM dues WHERE shop_id = $1 AND status = 'ACTIVE') as total_pending_amount,
-          (SELECT COALESCE(AVG(rating), 0) FROM reviews WHERE shop_id = $1) as average_rating,
-          (SELECT COUNT(*) FROM reviews WHERE shop_id = $1) as total_reviews
+          (SELECT COALESCE(AVG(rating), 0) FROM reviews WHERE reviewed_id = $1 AND reviewed_type = 'SHOP') as average_rating,
+          (SELECT COUNT(*) FROM reviews WHERE reviewed_id = $1 AND reviewed_type = 'SHOP') as total_reviews
       `;
             const statsResult = await client.query(statsQuery, [shopId]);
 
@@ -283,9 +279,6 @@ class ShopProfileService {
             "notification_email",
             "notification_sms",
             "notification_push",
-            "language",
-            "timezone",
-            "currency",
         ];
 
         const updates = [];
@@ -362,7 +355,7 @@ class ShopProfileService {
      * @returns {Array} Updated working hours
      */
     async updateWorkingHours(shopId, hours) {
-        const client = await db.getClient();
+        const client = await db.connect();
 
         try {
             await client.query("BEGIN");
@@ -435,7 +428,7 @@ class ShopProfileService {
      * @returns {Object} Created bank account
      */
     async addBankAccount(shopId, accountData) {
-        const client = await db.getClient();
+        const client = await db.connect();
 
         try {
             await client.query("BEGIN");
@@ -497,7 +490,7 @@ class ShopProfileService {
      * @returns {Object} Updated bank account
      */
     async updateBankAccount(shopId, accountId, updateData) {
-        const client = await db.getClient();
+        const client = await db.connect();
 
         try {
             await client.query("BEGIN");
@@ -577,7 +570,7 @@ class ShopProfileService {
      * @returns {Object} Success message
      */
     async deleteBankAccount(shopId, accountId) {
-        const client = await db.getClient();
+        const client = await db.connect();
 
         try {
             await client.query("BEGIN");
@@ -660,7 +653,7 @@ class ShopProfileService {
      * @returns {Object} Updated account
      */
     async setPrimaryBankAccount(shopId, accountId) {
-        const client = await db.getClient();
+        const client = await db.connect();
 
         try {
             await client.query("BEGIN");
@@ -801,7 +794,6 @@ class ShopProfileService {
       SELECT 
         id,
         type_name,
-        type_name_bn,
         description,
         icon,
         is_active
@@ -821,7 +813,7 @@ class ShopProfileService {
      * @returns {Object} Updated address
      */
     async updateAddress(shopId, addressData) {
-        const client = await db.getClient();
+        const client = await db.connect();
 
         try {
             await client.query("BEGIN");

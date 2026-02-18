@@ -14,7 +14,7 @@ const { asyncHandler } = require('../../../utils/asyncHandler');
  */
 const getDashboard = asyncHandler(async (req, res) => {
   const dashboard = await dueService.getDashboard(req.shop.id);
-  successResponse(res, 200, 'Dashboard retrieved successfully', dashboard);
+  successResponse(res, dashboard, 'Dashboard retrieved successfully');
 });
 
 /**
@@ -23,7 +23,7 @@ const getDashboard = asyncHandler(async (req, res) => {
  */
 const getDues = asyncHandler(async (req, res) => {
   const result = await dueService.getDues(req.shop.id, req.query);
-  successResponse(res, 200, 'Dues retrieved successfully', result);
+  successResponse(res, result, 'Dues retrieved successfully');
 });
 
 /**
@@ -32,7 +32,7 @@ const getDues = asyncHandler(async (req, res) => {
  */
 const createDue = asyncHandler(async (req, res) => {
   const due = await dueService.createDue(req.shop.id, req.body);
-  successResponse(res, 201, 'Due created successfully', due);
+  successResponse(res, due, 'Due created successfully', 201);
 });
 
 /**
@@ -41,7 +41,7 @@ const createDue = asyncHandler(async (req, res) => {
  */
 const getDueDetails = asyncHandler(async (req, res) => {
   const due = await dueService.getDueDetails(req.shop.id, req.params.dueId);
-  successResponse(res, 200, 'Due details retrieved successfully', due);
+  successResponse(res, due, 'Due details retrieved successfully');
 });
 
 /**
@@ -50,7 +50,7 @@ const getDueDetails = asyncHandler(async (req, res) => {
  */
 const editDue = asyncHandler(async (req, res) => {
   const due = await dueService.editDue(req.shop.id, req.params.dueId, req.body);
-  successResponse(res, 200, 'Due updated successfully', due);
+  successResponse(res, due, 'Due updated successfully');
 });
 
 /**
@@ -60,7 +60,7 @@ const editDue = asyncHandler(async (req, res) => {
 const cancelDue = asyncHandler(async (req, res) => {
   const { reason } = req.body;
   const due = await dueService.cancelDue(req.shop.id, req.params.dueId, reason);
-  successResponse(res, 200, 'Due cancelled successfully', due);
+  successResponse(res, due, 'Due cancelled successfully');
 });
 
 /**
@@ -69,7 +69,7 @@ const cancelDue = asyncHandler(async (req, res) => {
  */
 const recordPayment = asyncHandler(async (req, res) => {
   const due = await dueService.recordPayment(req.shop.id, req.params.dueId, req.body);
-  successResponse(res, 200, 'Payment recorded successfully', due);
+  successResponse(res, due, 'Payment recorded successfully');
 });
 
 /**
@@ -78,7 +78,7 @@ const recordPayment = asyncHandler(async (req, res) => {
  */
 const extendDueDate = asyncHandler(async (req, res) => {
   const due = await dueService.extendDueDate(req.shop.id, req.params.dueId, req.body);
-  successResponse(res, 200, 'Due date extended successfully', due);
+  successResponse(res, due, 'Due date extended successfully');
 });
 
 /**
@@ -87,7 +87,7 @@ const extendDueDate = asyncHandler(async (req, res) => {
  */
 const sendReminder = asyncHandler(async (req, res) => {
   const result = await dueService.sendReminder(req.shop.id, req.params.dueId, req.body.message);
-  successResponse(res, 200, 'Reminder sent successfully', result);
+  successResponse(res, result, 'Reminder sent successfully');
 });
 
 /**
@@ -96,7 +96,7 @@ const sendReminder = asyncHandler(async (req, res) => {
  */
 const getOverdueDues = asyncHandler(async (req, res) => {
   const result = await dueService.getOverdueDues(req.shop.id, req.query);
-  successResponse(res, 200, 'Overdue dues retrieved successfully', result);
+  successResponse(res, result, 'Overdue dues retrieved successfully');
 });
 
 /**
@@ -105,7 +105,7 @@ const getOverdueDues = asyncHandler(async (req, res) => {
  */
 const recordBulkPayment = asyncHandler(async (req, res) => {
   const result = await dueService.recordBulkPayment(req.shop.id, req.body);
-  successResponse(res, 200, 'Bulk payment processed', result);
+  successResponse(res, result, 'Bulk payment processed');
 });
 
 module.exports = {

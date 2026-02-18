@@ -455,9 +455,11 @@ class ChatService {
                 id: message.id,
                 conversation_id: conversationId,
                 sender_type: senderType,
+                sender_id: senderId,
                 message_type: message.message_type,
                 message_content: message.message_content,
                 attachments: message.attachments,
+                is_read: false,
                 created_at: message.created_at,
             };
         } catch (error) {
@@ -731,7 +733,7 @@ class ChatService {
         switch (type) {
             case "USER":
                 result = await db.oneOrNone(
-                    `SELECT full_name as name, profile_image as avatar FROM users WHERE id = $1`,
+                    `SELECT CONCAT(first_name, ' ', last_name) as name, profile_photo as avatar FROM users WHERE id = $1`,
                     [id],
                 );
                 break;
@@ -922,16 +924,22 @@ class ChatService {
      * Get block list
      */
     async _getBlockList(participantType, participantId) {
-        const table = this._getPreferencesTable(participantType);
-        const column = "blocked_chats";
-        const idColumn = this._getPreferencesIdColumn(participantType);
+        try {
+            const table = this._getPreferencesTable(participantType);
+            const column = "blocked_chats";
+            const idColumn = this._getPreferencesIdColumn(participantType);
 
-        const result = await db.oneOrNone(
-            `SELECT ${column} FROM ${table} WHERE ${idColumn} = $1`,
-            [participantId],
-        );
+            const result = await db.oneOrNone(
+                `SELECT ${column} FROM ${table} WHERE ${idColumn} = $1`,
+                [participantId],
+            );
 
-        return result?.[column] || [];
+            return result?.[column] || [];
+        } catch (error) {
+            // Column or table may not exist yet — treat as no blocks
+            logger.warn(`_getBlockList failed for ${participantType}: ${error.message}`);
+            return [];
+        }
     }
 
     /**

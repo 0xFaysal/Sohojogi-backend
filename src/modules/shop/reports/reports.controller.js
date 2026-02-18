@@ -14,7 +14,7 @@ const { successResponse } = require('../../../utils/response');
 
 const getDashboard = asyncHandler(async (req, res) => {
   const result = await reportsService.getDashboard(req.shop.id);
-  successResponse(res, 200, 'Dashboard retrieved successfully', result);
+  successResponse(res, result, 'Dashboard retrieved successfully');
 });
 
 // ========================================
@@ -25,7 +25,7 @@ const getDailyReport = asyncHandler(async (req, res) => {
   const { date } = req.query;
   const targetDate = date || new Date().toISOString().split('T')[0];
   const result = await reportsService.getDailyReport(req.shop.id, targetDate);
-  successResponse(res, 200, 'Daily report retrieved successfully', result);
+  successResponse(res, result, 'Daily report retrieved successfully');
 });
 
 // ========================================
@@ -45,7 +45,7 @@ const getWeeklyReport = asyncHandler(async (req, res) => {
   }
   
   const result = await reportsService.getWeeklyReport(req.shop.id, weekStart);
-  successResponse(res, 200, 'Weekly report retrieved successfully', result);
+  successResponse(res, result, 'Weekly report retrieved successfully');
 });
 
 // ========================================
@@ -64,7 +64,7 @@ const getMonthlyReport = asyncHandler(async (req, res) => {
     targetYear, 
     targetMonth
   );
-  successResponse(res, 200, 'Monthly report retrieved successfully', result);
+  successResponse(res, result, 'Monthly report retrieved successfully');
 });
 
 // ========================================
@@ -76,7 +76,7 @@ const getYearlyReport = asyncHandler(async (req, res) => {
   const targetYear = year ? parseInt(year) : new Date().getFullYear();
   
   const result = await reportsService.getYearlyReport(req.shop.id, targetYear);
-  successResponse(res, 200, 'Yearly report retrieved successfully', result);
+  successResponse(res, result, 'Yearly report retrieved successfully');
 });
 
 // ========================================
@@ -90,7 +90,7 @@ const getCustomerAnalytics = asyncHandler(async (req, res) => {
     startDate,
     endDate
   });
-  successResponse(res, 200, 'Customer analytics retrieved successfully', result);
+  successResponse(res, result, 'Customer analytics retrieved successfully');
 });
 
 // ========================================
@@ -99,7 +99,7 @@ const getCustomerAnalytics = asyncHandler(async (req, res) => {
 
 const getOverdueReport = asyncHandler(async (req, res) => {
   const result = await reportsService.getOverdueReport(req.shop.id);
-  successResponse(res, 200, 'Overdue report retrieved successfully', result);
+  successResponse(res, result, 'Overdue report retrieved successfully');
 });
 
 // ========================================
@@ -113,7 +113,7 @@ const getCollectionReport = asyncHandler(async (req, res) => {
     startDate,
     endDate
   });
-  successResponse(res, 200, 'Collection report retrieved successfully', result);
+  successResponse(res, result, 'Collection report retrieved successfully');
 });
 
 // ========================================
@@ -145,7 +145,7 @@ const getTrendingItems = asyncHandler(async (req, res) => {
     days: days ? parseInt(days) : 30,
     limit: limit ? parseInt(limit) : 20
   });
-  successResponse(res, 200, 'Trending items retrieved successfully', result);
+  successResponse(res, result, 'Trending items retrieved successfully');
 });
 
 // ========================================
@@ -164,7 +164,7 @@ const getAdvancedAnalytics = asyncHandler(async (req, res) => {
     endDate,
     granularity: granularity || 'daily'
   });
-  successResponse(res, 200, 'Advanced analytics retrieved successfully', result);
+  successResponse(res, result, 'Advanced analytics retrieved successfully');
 });
 
 /**
@@ -177,7 +177,7 @@ const getSalesInsights = asyncHandler(async (req, res) => {
   const result = await reportsService.getSalesInsights(req.shop.id, {
     days: days ? parseInt(days) : 30
   });
-  successResponse(res, 200, 'Sales insights retrieved successfully', result);
+  successResponse(res, result, 'Sales insights retrieved successfully');
 });
 
 /**
@@ -192,7 +192,7 @@ const getDemandForecast = asyncHandler(async (req, res) => {
     days: days ? parseInt(days) : 30,
     forecastDays: forecastDays ? parseInt(forecastDays) : 7
   });
-  successResponse(res, 200, 'Demand forecast retrieved successfully', result);
+  successResponse(res, result, 'Demand forecast retrieved successfully');
 });
 
 /**
@@ -201,7 +201,7 @@ const getDemandForecast = asyncHandler(async (req, res) => {
  */
 const getAreaDemandInsights = asyncHandler(async (req, res) => {
   const result = await reportsService.getAreaDemandInsights(req.shop.id);
-  successResponse(res, 200, 'Area demand insights retrieved successfully', result);
+  successResponse(res, result, 'Area demand insights retrieved successfully');
 });
 
 /**
@@ -210,7 +210,7 @@ const getAreaDemandInsights = asyncHandler(async (req, res) => {
  */
 const getCustomerBehaviorPatterns = asyncHandler(async (req, res) => {
   const result = await reportsService.getCustomerBehaviorPatterns(req.shop.id);
-  successResponse(res, 200, 'Customer behavior patterns retrieved successfully', result);
+  successResponse(res, result, 'Customer behavior patterns retrieved successfully');
 });
 
 // ========================================
@@ -223,7 +223,7 @@ const getCustomerBehaviorPatterns = asyncHandler(async (req, res) => {
  */
 const getCompetitorTrends = asyncHandler(async (req, res) => {
   const result = await reportsService.getCompetitorTrends(req.shop.id);
-  successResponse(res, 200, 'Competitor trends retrieved successfully', result);
+  successResponse(res, result, 'Competitor trends retrieved successfully');
 });
 
 /**
@@ -232,7 +232,7 @@ const getCompetitorTrends = asyncHandler(async (req, res) => {
  */
 const createCustomReport = asyncHandler(async (req, res) => {
   const result = await reportsService.createCustomReport(req.shop.id, req.body);
-  successResponse(res, 201, 'Custom report template created successfully', result);
+  successResponse(res, result, 'Custom report template created successfully', 201);
 });
 
 /**
@@ -241,7 +241,7 @@ const createCustomReport = asyncHandler(async (req, res) => {
  */
 const getCustomReports = asyncHandler(async (req, res) => {
   const result = await reportsService.getCustomReports(req.shop.id);
-  successResponse(res, 200, 'Custom reports retrieved successfully', result);
+  successResponse(res, result, 'Custom reports retrieved successfully');
 });
 
 /**
@@ -251,7 +251,7 @@ const getCustomReports = asyncHandler(async (req, res) => {
 const generateCustomReport = asyncHandler(async (req, res) => {
   const { templateId } = req.params;
   const result = await reportsService.generateCustomReport(req.shop.id, templateId, req.body);
-  successResponse(res, 200, 'Custom report generated successfully', result);
+  successResponse(res, result, 'Custom report generated successfully');
 });
 
 /**
@@ -266,7 +266,7 @@ const getWhiteLabelReport = asyncHandler(async (req, res) => {
     startDate,
     endDate
   });
-  successResponse(res, 200, 'White label report retrieved successfully', result);
+  successResponse(res, result, 'White label report retrieved successfully');
 });
 
 /**
@@ -275,7 +275,7 @@ const getWhiteLabelReport = asyncHandler(async (req, res) => {
  */
 const getEarlyAccessFeatures = asyncHandler(async (req, res) => {
   const result = await reportsService.getEarlyAccessFeatures(req.shop.id);
-  successResponse(res, 200, 'Early access features retrieved successfully', result);
+  successResponse(res, result, 'Early access features retrieved successfully');
 });
 
 /**
@@ -284,7 +284,7 @@ const getEarlyAccessFeatures = asyncHandler(async (req, res) => {
  */
 const getAccountManager = asyncHandler(async (req, res) => {
   const result = await reportsService.getAccountManager(req.shop.id);
-  successResponse(res, 200, 'Account manager info retrieved successfully', result);
+  successResponse(res, result, 'Account manager info retrieved successfully');
 });
 
 module.exports = {

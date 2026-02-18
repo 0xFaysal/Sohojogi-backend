@@ -18,7 +18,7 @@
  * - U-NTF-006: Payment Reminders
  */
 
-const db = require('../../../config/database');
+const { pool: db } = require('../../../config/database');
 const ApiError = require('../../../utils/ApiError');
 
 class ShopCommunicationService {

@@ -14,7 +14,7 @@ const {successResponse} = require("../../../utils/response");
  */
 const initializePOS = asyncHandler(async (req, res) => {
     const result = await posService.initializePOS(req.shop.id);
-    res.json(successResponse("POS initialized successfully", result));
+    successResponse(res, result, "POS initialized successfully");
 });
 
 /**
@@ -23,7 +23,7 @@ const initializePOS = asyncHandler(async (req, res) => {
  */
 const searchProducts = asyncHandler(async (req, res) => {
     const result = await posService.searchProducts(req.shop.id, req.query);
-    res.json(successResponse("Products retrieved successfully", result));
+    successResponse(res, result, "Products retrieved successfully");
 });
 
 /**
@@ -38,7 +38,7 @@ const validateCoupon = asyncHandler(async (req, res) => {
         cart_total,
         customer_id,
     );
-    res.json(successResponse("Coupon validated successfully", result));
+    successResponse(res, result, "Coupon validated successfully");
 });
 
 /**
@@ -50,7 +50,7 @@ const searchCustomers = asyncHandler(async (req, res) => {
         req.shop.id,
         req.query.query,
     );
-    res.json(successResponse("Customers retrieved successfully", result));
+    successResponse(res, result, "Customers retrieved successfully");
 });
 
 /**
@@ -62,9 +62,7 @@ const getCustomerForPOS = asyncHandler(async (req, res) => {
         req.shop.id,
         req.params.customerId,
     );
-    res.json(
-        successResponse("Customer details retrieved successfully", result),
-    );
+    successResponse(res, result, "Customer details retrieved successfully");
 });
 
 /**
@@ -73,9 +71,7 @@ const getCustomerForPOS = asyncHandler(async (req, res) => {
  */
 const completeSale = asyncHandler(async (req, res) => {
     const result = await posService.completeSale(req.shop.id, req.body);
-    res.status(201).json(
-        successResponse("Sale completed successfully", result),
-    );
+    successResponse(res, result, "Sale completed successfully", 201);
 });
 
 /**
@@ -84,7 +80,7 @@ const completeSale = asyncHandler(async (req, res) => {
  */
 const getSaleHistory = asyncHandler(async (req, res) => {
     const result = await posService.getSaleHistory(req.shop.id, req.query);
-    res.json(successResponse("Sale history retrieved successfully", result));
+    successResponse(res, result, "Sale history retrieved successfully");
 });
 
 /**
@@ -96,7 +92,7 @@ const getSaleDetails = asyncHandler(async (req, res) => {
         req.shop.id,
         req.params.saleId,
     );
-    res.json(successResponse("Sale details retrieved successfully", result));
+    successResponse(res, result, "Sale details retrieved successfully");
 });
 
 /**
@@ -109,7 +105,7 @@ const voidSale = asyncHandler(async (req, res) => {
         req.params.saleId,
         req.body.reason,
     );
-    res.json(successResponse("Sale voided successfully", result));
+    successResponse(res, result, "Sale voided successfully");
 });
 
 /**
@@ -121,7 +117,7 @@ const getDailySummary = asyncHandler(async (req, res) => {
         req.shop.id,
         req.query.date,
     );
-    res.json(successResponse("Daily summary retrieved successfully", result));
+    successResponse(res, result, "Daily summary retrieved successfully");
 });
 
 /**
@@ -130,9 +126,7 @@ const getDailySummary = asyncHandler(async (req, res) => {
  */
 const holdTransaction = asyncHandler(async (req, res) => {
     const result = await posService.holdTransaction(req.shop.id, req.body);
-    res.status(201).json(
-        successResponse("Transaction held successfully", result),
-    );
+    successResponse(res, result, "Transaction held successfully", 201);
 });
 
 /**
@@ -141,9 +135,7 @@ const holdTransaction = asyncHandler(async (req, res) => {
  */
 const getHeldTransactions = asyncHandler(async (req, res) => {
     const result = await posService.getHeldTransactions(req.shop.id);
-    res.json(
-        successResponse("Held transactions retrieved successfully", result),
-    );
+    successResponse(res, result, "Held transactions retrieved successfully");
 });
 
 /**
@@ -155,7 +147,7 @@ const resumeTransaction = asyncHandler(async (req, res) => {
         req.shop.id,
         req.params.holdId,
     );
-    res.json(successResponse("Transaction resumed successfully", result));
+    successResponse(res, result, "Transaction resumed successfully");
 });
 
 /**
@@ -167,7 +159,7 @@ const deleteHeldTransaction = asyncHandler(async (req, res) => {
         req.shop.id,
         req.params.holdId,
     );
-    res.json(successResponse("Held transaction deleted successfully", result));
+    successResponse(res, result, "Held transaction deleted successfully");
 });
 
 /**
@@ -179,7 +171,7 @@ const generateReceipt = asyncHandler(async (req, res) => {
         req.shop.id,
         req.params.saleId,
     );
-    res.json(successResponse("Receipt generated successfully", result));
+    successResponse(res, result, "Receipt generated successfully");
 });
 
 module.exports = {

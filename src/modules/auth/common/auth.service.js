@@ -79,7 +79,7 @@ class AuthService {
                         business_phone as phone,
                         owner_id,
                         status,
-                        logo_url as profile_photo
+                        shop_logo as profile_photo
                      FROM shops 
                      WHERE id = $1`,
                     [userId],

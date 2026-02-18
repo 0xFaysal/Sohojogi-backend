@@ -15,7 +15,7 @@
  * - S-TIER-009: Billing history
  */
 
-const db = require('../../../../config/database');
+const { pool: db } = require('../../../../config/database');
 const ApiError = require('../../../../utils/ApiError');
 
 // Plan codes in order of tier level
@@ -180,7 +180,7 @@ class TierService {
    * @returns {Object} Free subscription details
    */
   async createFreeSubscription(shopId) {
-    const client = await db.getClient();
+    const client = await db.connect();
     
     try {
       await client.query('BEGIN');
@@ -244,7 +244,7 @@ class TierService {
       throw new ApiError(400, 'Cannot start trial for FREE plan');
     }
     
-    const client = await db.getClient();
+    const client = await db.connect();
     
     try {
       await client.query('BEGIN');
@@ -329,7 +329,7 @@ class TierService {
    * @returns {Object} New subscription
    */
   async changePlan(shopId, newPlanCode, billingCycle = 'MONTHLY', paymentInfo = null) {
-    const client = await db.getClient();
+    const client = await db.connect();
     
     try {
       await client.query('BEGIN');
@@ -523,7 +523,7 @@ class TierService {
    * @returns {Object} Updated subscription
    */
   async cancelSubscription(shopId, reason, immediate = false) {
-    const client = await db.getClient();
+    const client = await db.connect();
     
     try {
       await client.query('BEGIN');
@@ -886,7 +886,7 @@ class TierService {
    * Check and handle expired subscriptions (for cron job)
    */
   async processExpiredSubscriptions() {
-    const client = await db.getClient();
+    const client = await db.connect();
     
     try {
       await client.query('BEGIN');

@@ -23,7 +23,7 @@
  * - U-TXN-005: Reject Transaction
  */
 
-const db = require('../../../config/database');
+const { pool: db } = require('../../../config/database');
 const ApiError = require('../../../utils/ApiError');
 
 class ShopDueService {
@@ -144,7 +144,7 @@ class ShopDueService {
     const finalDueDate = due_date || new Date(Date.now() + settings.default_due_days * 24 * 60 * 60 * 1000);
 
     // Start transaction
-    const client = await db.pool.connect();
+    const client = await db.connect();
     try {
       await client.query('BEGIN');
 
@@ -533,7 +533,7 @@ class ShopDueService {
     const isFullPayment = newBalance <= 0;
     const newStatus = isFullPayment ? 'PAID' : 'PARTIALLY_PAID';
 
-    const client = await db.pool.connect();
+    const client = await db.connect();
     try {
       await client.query('BEGIN');
 
@@ -709,7 +709,7 @@ class ShopDueService {
       throw new ApiError(400, 'Cannot cancel due with completed payments. Use refund instead.');
     }
 
-    const client = await db.pool.connect();
+    const client = await db.connect();
     try {
       await client.query('BEGIN');
 
@@ -799,7 +799,7 @@ class ShopDueService {
       throw new ApiError(400, 'New due date must be in the future');
     }
 
-    const client = await db.pool.connect();
+    const client = await db.connect();
     try {
       await client.query('BEGIN');
 
@@ -1029,7 +1029,7 @@ class ShopDueService {
       total_amount: 0
     };
 
-    const client = await db.pool.connect();
+    const client = await db.connect();
     try {
       await client.query('BEGIN');
 

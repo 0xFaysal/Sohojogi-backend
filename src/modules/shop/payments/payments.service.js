@@ -19,7 +19,7 @@
  * - U-TXN-021: Payment Receipt
  */
 
-const db = require("../../../config/database");
+const { pool: db } = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 
 class ShopPaymentsService {
@@ -181,7 +181,7 @@ class ShopPaymentsService {
         const paymentAmount = parseFloat(payment.amount);
         const currentBalance = parseFloat(payment.current_balance);
 
-        const client = await db.pool.connect();
+        const client = await db.connect();
         try {
             await client.query("BEGIN");
 
@@ -735,7 +735,7 @@ class ShopPaymentsService {
 
         const settlementCode = await this.generateSettlementCode();
 
-        const client = await db.pool.connect();
+        const client = await db.connect();
         try {
             await client.query("BEGIN");
 
@@ -1220,7 +1220,7 @@ class ShopPaymentsService {
             );
         }
 
-        const client = await db.pool.connect();
+        const client = await db.connect();
         try {
             await client.query("BEGIN");
 
@@ -1643,7 +1643,7 @@ class ShopPaymentsService {
 
         const receipt = receiptResult.rows[0];
 
-        const client = await db.pool.connect();
+        const client = await db.connect();
         try {
             await client.query("BEGIN");
 

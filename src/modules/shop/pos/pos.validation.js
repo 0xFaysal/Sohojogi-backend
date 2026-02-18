@@ -13,7 +13,7 @@ const searchProducts = {
   query: Joi.object({
     barcode: Joi.string().max(50),
     query: Joi.string().max(100),
-    category_id: Joi.string().uuid(),
+    category_id: Joi.alternatives().try(Joi.string(), Joi.number().integer()),
     limit: Joi.number().integer().min(1).max(100).default(20)
   })
 };
@@ -54,8 +54,8 @@ const completeSale = {
   body: Joi.object({
     items: Joi.array().items(
       Joi.object({
-        product_id: Joi.string().uuid().required(),
-        variant_id: Joi.string().uuid().allow(null),
+        product_id: Joi.alternatives().try(Joi.string(), Joi.number().integer()).required(),
+        variant_id: Joi.alternatives().try(Joi.string(), Joi.number().integer()).allow(null),
         quantity: Joi.number().positive().required(),
         discount_amount: Joi.number().min(0).default(0)
       })
@@ -69,7 +69,7 @@ const completeSale = {
     payments: Joi.array().items(
       Joi.object({
         method: Joi.string().valid('CASH', 'CARD', 'MOBILE', 'SSL', 'DUE').required(),
-        amount: Joi.number().positive().required(),
+        amount: Joi.number().min(0).required(),
         transaction_id: Joi.string().max(100).allow(null, '')
       })
     ).min(1).required(),

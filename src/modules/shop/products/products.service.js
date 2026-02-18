@@ -2,7 +2,7 @@
  * Shop Products Service
  * =====================
  * Business logic for shop product and inventory management
- * 
+ *
  * Features:
  * - S-PRD-001: Add Product [H]
  * - S-PRD-002: Edit Product [H]
@@ -31,8 +31,8 @@
  * - S-PRD-025: Clone Product [L]
  */
 
-const db = require('../../../config/database');
-const ApiError = require('../../../utils/ApiError');
+const {pool: db} = require("../../../config/database");
+const ApiError = require("../../../utils/ApiError");
 const bwipjs = require("bwip-js");
 
 class ShopProductsService {
@@ -44,7 +44,7 @@ class ShopProductsService {
     async generateProductCode(shopId) {
         const result = await db.query(
             `SELECT COUNT(*) FROM products WHERE shop_id = $1`,
-            [shopId]
+            [shopId],
         );
         const count = parseInt(result.rows[0].count) + 1;
         return `PRD-${count.toString().padStart(6, "0")}`;
@@ -73,7 +73,7 @@ class ShopProductsService {
     validateEAN13(barcode) {
         if (!/^\d{13}$/.test(barcode)) return false;
         const checkDigit = this.calculateEAN13CheckDigit(
-            barcode.substring(0, 12)
+            barcode.substring(0, 12),
         );
         return checkDigit === parseInt(barcode[12]);
     }
@@ -92,7 +92,7 @@ class ShopProductsService {
         // Get shop's product count for unique numbering
         const result = await db.query(
             `SELECT COUNT(*) FROM products WHERE shop_id = $1`,
-            [shopId]
+            [shopId],
         );
         const productCount = parseInt(result.rows[0].count) + 1;
 
@@ -165,7 +165,7 @@ class ShopProductsService {
         } catch (error) {
             throw new ApiError(
                 500,
-                `Failed to generate barcode image: ${error.message}`
+                `Failed to generate barcode image: ${error.message}`,
             );
         }
     }
@@ -223,7 +223,7 @@ class ShopProductsService {
       FROM products p
       LEFT JOIN product_categories pc ON p.category_id = pc.id
       WHERE p.shop_id = $1 AND p.barcode = $2`,
-            [shopId, barcode]
+            [shopId, barcode],
         );
 
         if (result.rows.length === 0) {
@@ -235,7 +235,7 @@ class ShopProductsService {
         FROM product_variants pv
         JOIN products p ON pv.product_id = p.id
         WHERE p.shop_id = $1 AND pv.barcode = $2`,
-                [shopId, barcode]
+                [shopId, barcode],
             );
 
             if (variantResult.rows.length === 0) {
@@ -421,7 +421,7 @@ class ShopProductsService {
         const duplicate = await db.query(
             `SELECT id FROM product_categories 
        WHERE shop_id = $1 AND LOWER(category_name) = LOWER($2) AND parent_category_id IS NOT DISTINCT FROM $3`,
-            [shopId, category_name, parent_category_id || null]
+            [shopId, category_name, parent_category_id || null],
         );
 
         if (duplicate.rows[0]) {
@@ -432,7 +432,7 @@ class ShopProductsService {
         if (parent_category_id) {
             const parentCheck = await db.query(
                 `SELECT id FROM product_categories WHERE id = $1 AND shop_id = $2`,
-                [parent_category_id, shopId]
+                [parent_category_id, shopId],
             );
             if (!parentCheck.rows[0]) {
                 throw new ApiError(404, "Parent category not found");
@@ -450,7 +450,7 @@ class ShopProductsService {
                 description,
                 image,
                 sort_order || 0,
-            ]
+            ],
         );
 
         return result.rows[0];
@@ -476,7 +476,7 @@ class ShopProductsService {
         // Check category exists
         const existing = await db.query(
             `SELECT * FROM product_categories WHERE id = $1 AND shop_id = $2`,
-            [categoryId, shopId]
+            [categoryId, shopId],
         );
 
         if (!existing.rows[0]) {
@@ -540,7 +540,7 @@ class ShopProductsService {
             `UPDATE product_categories SET ${updates.join(", ")}
        WHERE id = $${paramCount + 1} AND shop_id = $${paramCount + 2}
        RETURNING *`,
-            params
+            params,
         );
 
         return result.rows[0];
@@ -556,32 +556,32 @@ class ShopProductsService {
         // Check for products using this category
         const productsCheck = await db.query(
             `SELECT COUNT(*) FROM products WHERE category_id = $1 AND shop_id = $2`,
-            [categoryId, shopId]
+            [categoryId, shopId],
         );
 
         if (parseInt(productsCheck.rows[0].count) > 0) {
             throw new ApiError(
                 400,
-                "Cannot delete category with products. Move products first."
+                "Cannot delete category with products. Move products first.",
             );
         }
 
         // Check for child categories
         const childCheck = await db.query(
             `SELECT COUNT(*) FROM product_categories WHERE parent_category_id = $1`,
-            [categoryId]
+            [categoryId],
         );
 
         if (parseInt(childCheck.rows[0].count) > 0) {
             throw new ApiError(
                 400,
-                "Cannot delete category with subcategories"
+                "Cannot delete category with subcategories",
             );
         }
 
         await db.query(
             `DELETE FROM product_categories WHERE id = $1 AND shop_id = $2`,
-            [categoryId, shopId]
+            [categoryId, shopId],
         );
 
         return true;
@@ -668,7 +668,7 @@ class ShopProductsService {
         // Get total count
         const countResult = await db.query(
             `SELECT COUNT(*) FROM products p WHERE ${whereClause}`,
-            params
+            params,
         );
         const totalItems = parseInt(countResult.rows[0].count);
 
@@ -691,7 +691,7 @@ class ShopProductsService {
       WHERE ${whereClause}
       ORDER BY p.${safeSort} ${safeOrder}
       LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`,
-            [...params, limit, offset]
+            [...params, limit, offset],
         );
 
         return {
@@ -732,7 +732,7 @@ class ShopProductsService {
       FROM products p
       LEFT JOIN product_categories pc ON pc.id = p.category_id
       WHERE p.id = $1 AND p.shop_id = $2`,
-            [productId, shopId]
+            [productId, shopId],
         );
 
         if (!productResult.rows[0]) {
@@ -746,7 +746,7 @@ class ShopProductsService {
             `SELECT id, image_path, is_primary, sort_order
        FROM product_images WHERE product_id = $1
        ORDER BY is_primary DESC, sort_order`,
-            [productId]
+            [productId],
         );
 
         // Get variants
@@ -758,7 +758,7 @@ class ShopProductsService {
       FROM product_variants pv
       WHERE pv.product_id = $1
       ORDER BY pv.variant_name`,
-            [productId]
+            [productId],
         );
 
         // Get inventory
@@ -770,7 +770,7 @@ class ShopProductsService {
       FROM inventory i
       LEFT JOIN product_variants pv ON pv.id = i.variant_id
       WHERE i.product_id = $1 AND i.shop_id = $2`,
-            [productId, shopId]
+            [productId, shopId],
         );
 
         return {
@@ -790,12 +790,12 @@ class ShopProductsService {
                 stock_quantity: parseInt(i.stock_quantity),
                 reserved_quantity: parseInt(i.reserved_quantity || 0),
                 available_quantity: parseInt(
-                    i.available_quantity || i.stock_quantity
+                    i.available_quantity || i.stock_quantity,
                 ),
             })),
             total_stock: inventoryResult.rows.reduce(
                 (sum, i) => sum + parseInt(i.stock_quantity),
-                0
+                0,
             ),
         };
     }
@@ -841,7 +841,7 @@ class ShopProductsService {
             // Check barcode uniqueness
             const barcodeCheck = await db.query(
                 `SELECT id FROM products WHERE shop_id = $1 AND barcode = $2`,
-                [shopId, barcode]
+                [shopId, barcode],
             );
             if (barcodeCheck.rows[0]) {
                 throw new ApiError(400, "Barcode already exists");
@@ -852,7 +852,7 @@ class ShopProductsService {
         if (sku) {
             const skuCheck = await db.query(
                 `SELECT id FROM products WHERE shop_id = $1 AND sku = $2`,
-                [shopId, sku]
+                [shopId, sku],
             );
             if (skuCheck.rows[0]) {
                 throw new ApiError(400, "SKU already exists");
@@ -863,14 +863,14 @@ class ShopProductsService {
         if (category_id) {
             const categoryCheck = await db.query(
                 `SELECT id FROM product_categories WHERE id = $1 AND shop_id = $2`,
-                [category_id, shopId]
+                [category_id, shopId],
             );
             if (!categoryCheck.rows[0]) {
                 throw new ApiError(404, "Category not found");
             }
         }
 
-        const client = await db.pool.connect();
+        const client = await db.connect();
         try {
             await client.query("BEGIN");
 
@@ -900,7 +900,7 @@ class ShopProductsService {
                     is_taxable,
                     track_inventory,
                     low_stock_threshold,
-                ]
+                ],
             );
 
             const product = productResult.rows[0];
@@ -908,29 +908,29 @@ class ShopProductsService {
             // Create initial inventory if tracking
             if (track_inventory) {
                 await client.query(
-                    `INSERT INTO inventory (shop_id, product_id, stock_quantity, available_quantity, last_restock_date, last_restock_quantity)
-           VALUES ($1, $2, $3, $3, NOW(), $3)`,
-                    [shopId, product.id, initial_stock]
+                    `INSERT INTO inventory (shop_id, product_id, stock_quantity, last_restock_date, last_restock_quantity)
+           VALUES ($1, $2, $3, NOW(), $3)`,
+                    [shopId, product.id, initial_stock],
                 );
 
                 // Record initial stock movement
                 if (initial_stock > 0) {
                     const inventoryResult = await client.query(
                         `SELECT id FROM inventory WHERE shop_id = $1 AND product_id = $2`,
-                        [shopId, product.id]
+                        [shopId, product.id],
                     );
 
                     await client.query(
                         `INSERT INTO inventory_movements (
               inventory_id, product_id, shop_id, movement_type, quantity,
               quantity_before, quantity_after, reference_type, notes
-            ) VALUES ($1, $2, $3, 'RESTOCK', $4, 0, $4, 'INITIAL', 'Initial stock')`,
+            ) VALUES ($1, $2, $3, 'STOCK_IN', $4, 0, $4, 'PURCHASE', 'Initial stock')`,
                         [
                             inventoryResult.rows[0].id,
                             product.id,
                             shopId,
                             initial_stock,
-                        ]
+                        ],
                     );
                 }
             }
@@ -951,20 +951,20 @@ class ShopProductsService {
                         variant.sku || null,
                         variantBarcode,
                         variant.additional_price || 0,
-                    ]
+                    ],
                 );
 
                 // Create variant inventory
                 if (track_inventory) {
                     await client.query(
-                        `INSERT INTO inventory (shop_id, product_id, variant_id, stock_quantity, available_quantity)
-             VALUES ($1, $2, $3, $4, $4)`,
+                        `INSERT INTO inventory (shop_id, product_id, variant_id, stock_quantity)
+             VALUES ($1, $2, $3, $4)`,
                         [
                             shopId,
                             product.id,
                             variantResult.rows[0].id,
                             variant.initial_stock || 0,
-                        ]
+                        ],
                     );
                 }
             }
@@ -974,7 +974,7 @@ class ShopProductsService {
                 await client.query(
                     `INSERT INTO product_images (product_id, image_path, is_primary, sort_order)
            VALUES ($1, $2, $3, $4)`,
-                    [product.id, images[i], i === 0, i]
+                    [product.id, images[i], i === 0, i],
                 );
             }
 
@@ -1002,7 +1002,7 @@ class ShopProductsService {
         // Check product exists
         const existing = await db.query(
             `SELECT * FROM products WHERE id = $1 AND shop_id = $2`,
-            [productId, shopId]
+            [productId, shopId],
         );
 
         if (!existing.rows[0]) {
@@ -1048,7 +1048,7 @@ class ShopProductsService {
         if (updateData.sku && updateData.sku !== existing.rows[0].sku) {
             const skuCheck = await db.query(
                 `SELECT id FROM products WHERE shop_id = $1 AND sku = $2 AND id != $3`,
-                [shopId, updateData.sku, productId]
+                [shopId, updateData.sku, productId],
             );
             if (skuCheck.rows[0]) {
                 throw new ApiError(400, "SKU already exists");
@@ -1061,7 +1061,7 @@ class ShopProductsService {
         ) {
             const barcodeCheck = await db.query(
                 `SELECT id FROM products WHERE shop_id = $1 AND barcode = $2 AND id != $3`,
-                [shopId, updateData.barcode, productId]
+                [shopId, updateData.barcode, productId],
             );
             if (barcodeCheck.rows[0]) {
                 throw new ApiError(400, "Barcode already exists");
@@ -1074,7 +1074,7 @@ class ShopProductsService {
         await db.query(
             `UPDATE products SET ${updates.join(", ")}
        WHERE id = $${paramCount + 1} AND shop_id = $${paramCount + 2}`,
-            params
+            params,
         );
 
         return this.getProductDetails(shopId, productId);
@@ -1093,7 +1093,7 @@ class ShopProductsService {
             `SELECT COUNT(*) FROM due_items di
        JOIN dues d ON d.id = di.due_id
        WHERE di.product_id = $1 AND d.status NOT IN ('PAID', 'CANCELLED')`,
-            [productId]
+            [productId],
         );
 
         if (parseInt(dueCheck.rows[0].count) > 0) {
@@ -1104,7 +1104,7 @@ class ShopProductsService {
         await db.query(
             `UPDATE products SET is_active = false, updated_at = NOW()
        WHERE id = $1 AND shop_id = $2`,
-            [productId, shopId]
+            [productId, shopId],
         );
 
         return true;
@@ -1193,10 +1193,9 @@ class ShopProductsService {
             throw new ApiError(400, "Cannot reduce stock below 0");
         }
 
-        const movementType =
-            adjustment > 0 ? "ADJUSTMENT_IN" : "ADJUSTMENT_OUT";
+        const movementType = "ADJUSTMENT";
 
-        const client = await db.pool.connect();
+        const client = await db.connect();
         try {
             await client.query("BEGIN");
 
@@ -1204,10 +1203,9 @@ class ShopProductsService {
             await client.query(
                 `UPDATE inventory SET
           stock_quantity = $1,
-          available_quantity = $1 - COALESCE(reserved_quantity, 0),
           updated_at = NOW()
         WHERE id = $2`,
-                [newQty, inventory.id]
+                [newQty, inventory.id],
             );
 
             // Record movement
@@ -1226,7 +1224,7 @@ class ShopProductsService {
                     newQty,
                     reason || "MANUAL",
                     notes,
-                ]
+                ],
             );
 
             await client.query("COMMIT");
@@ -1265,7 +1263,7 @@ class ShopProductsService {
       GROUP BY p.id
       HAVING COALESCE(SUM(i.stock_quantity), 0) <= p.low_stock_threshold
       ORDER BY COALESCE(SUM(i.stock_quantity), 0) ASC`,
-            [shopId]
+            [shopId],
         );
 
         return {
@@ -1313,7 +1311,7 @@ class ShopProductsService {
 
         const countResult = await db.query(
             `SELECT COUNT(*) FROM inventory_movements im WHERE ${whereClause}`,
-            params
+            params,
         );
         const totalItems = parseInt(countResult.rows[0].count);
 
@@ -1327,7 +1325,7 @@ class ShopProductsService {
       WHERE ${whereClause}
       ORDER BY im.created_at DESC
       LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`,
-            [...params, limit, offset]
+            [...params, limit, offset],
         );
 
         return {
@@ -1357,7 +1355,7 @@ class ShopProductsService {
         COALESCE((SELECT SUM(stock_quantity) FROM inventory i WHERE i.product_id = p.id), 0) as stock_quantity
       FROM products p
       WHERE p.shop_id = $1 AND p.barcode = $2`,
-            [shopId, barcode]
+            [shopId, barcode],
         );
 
         if (productResult.rows[0]) {
@@ -1379,7 +1377,7 @@ class ShopProductsService {
       FROM product_variants pv
       JOIN products p ON p.id = pv.product_id
       WHERE p.shop_id = $1 AND pv.barcode = $2 AND pv.is_active = true`,
-            [shopId, barcode]
+            [shopId, barcode],
         );
 
         if (variantResult.rows[0]) {
@@ -1414,14 +1412,14 @@ class ShopProductsService {
         COUNT(*) FILTER (WHERE is_active = true) as active_products,
         COUNT(*) FILTER (WHERE is_active = false) as inactive_products
       FROM products WHERE shop_id = $1`,
-            [shopId]
+            [shopId],
         );
 
         // Category stats
         const categoryStats = await db.query(
             `SELECT COUNT(*) as total_categories
        FROM product_categories WHERE shop_id = $1 AND is_active = true`,
-            [shopId]
+            [shopId],
         );
 
         // Inventory stats
@@ -1433,7 +1431,7 @@ class ShopProductsService {
       FROM products p
       LEFT JOIN inventory i ON i.product_id = p.id
       WHERE p.shop_id = $1 AND p.is_active = true AND p.track_inventory = true`,
-            [shopId]
+            [shopId],
         );
 
         // Recent movements
@@ -1446,7 +1444,7 @@ class ShopProductsService {
       WHERE im.shop_id = $1
       ORDER BY im.created_at DESC
       LIMIT 5`,
-            [shopId]
+            [shopId],
         );
 
         // Top selling products (from due_items)
@@ -1462,7 +1460,7 @@ class ShopProductsService {
       GROUP BY p.id
       ORDER BY total_sold DESC
       LIMIT 5`,
-            [shopId]
+            [shopId],
         );
 
         const pStats = productStats.rows[0];

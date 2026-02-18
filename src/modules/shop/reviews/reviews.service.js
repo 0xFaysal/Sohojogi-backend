@@ -17,7 +17,7 @@
  * - U-SHP-008: View Shop Reviews
  */
 
-const db = require('../../../config/database');
+const { pool: db } = require('../../../config/database');
 const ApiError = require('../../../utils/ApiError');
 
 class ShopReviewsService {

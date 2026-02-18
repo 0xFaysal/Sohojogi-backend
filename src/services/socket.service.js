@@ -48,7 +48,7 @@ class SocketService {
                     return next(new Error("Authentication required"));
                 }
 
-                const decoded = jwt.verify(token, config.jwt.secret);
+                const decoded = jwt.verify(token, config.jwt.accessSecret);
                 socket.user = decoded;
                 next();
             } catch (error) {
@@ -71,7 +71,7 @@ class SocketService {
      */
     _handleConnection(socket) {
         const {user} = socket;
-        const entityType = user.type || "USER"; // USER, SHOP, BANK, ADMIN
+        const entityType = user.type || user.entity_type || "USER"; // USER, SHOP, BANK, ADMIN
         const entityId = user.id;
 
         // Join appropriate room based on entity type

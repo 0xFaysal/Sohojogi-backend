@@ -10,7 +10,7 @@ const express = require('express');
 const router = express.Router();
 const posController = require('./pos.controller');
 const posValidation = require('./pos.validation');
-const validate = require('../../../middlewares/validate');
+const { validateMultiple } = require('../../../middlewares/validate');
 const { authenticateShop } = require('../../../middlewares/shopAuth');
 const { generalLimiter, strictLimiter } = require('../../../middlewares/rateLimiter');
 
@@ -42,7 +42,7 @@ router.get('/initialize', generalLimiter, posController.initializePOS);
 router.get(
   '/products/search',
   generalLimiter,
-  validate(posValidation.searchProducts),
+  validateMultiple(posValidation.searchProducts),
   posController.searchProducts
 );
 
@@ -59,7 +59,7 @@ router.get(
 router.post(
   '/coupons/validate',
   generalLimiter,
-  validate(posValidation.validateCoupon),
+  validateMultiple(posValidation.validateCoupon),
   posController.validateCoupon
 );
 
@@ -76,7 +76,7 @@ router.post(
 router.get(
   '/customers/search',
   generalLimiter,
-  validate(posValidation.searchCustomers),
+  validateMultiple(posValidation.searchCustomers),
   posController.searchCustomers
 );
 
@@ -89,7 +89,7 @@ router.get(
 router.get(
   '/customers/:customerId',
   generalLimiter,
-  validate(posValidation.getCustomerForPOS),
+  validateMultiple(posValidation.getCustomerForPOS),
   posController.getCustomerForPOS
 );
 
@@ -106,7 +106,7 @@ router.get(
 router.post(
   '/sales',
   strictLimiter,
-  validate(posValidation.completeSale),
+  validateMultiple(posValidation.completeSale),
   posController.completeSale
 );
 
@@ -119,7 +119,7 @@ router.post(
 router.get(
   '/sales',
   generalLimiter,
-  validate(posValidation.getSaleHistory),
+  validateMultiple(posValidation.getSaleHistory),
   posController.getSaleHistory
 );
 
@@ -132,7 +132,7 @@ router.get(
 router.get(
   '/sales/:saleId',
   generalLimiter,
-  validate(posValidation.getSaleDetails),
+  validateMultiple(posValidation.getSaleDetails),
   posController.getSaleDetails
 );
 
@@ -145,7 +145,7 @@ router.get(
 router.post(
   '/sales/:saleId/void',
   strictLimiter,
-  validate(posValidation.voidSale),
+  validateMultiple(posValidation.voidSale),
   posController.voidSale
 );
 
@@ -158,7 +158,7 @@ router.post(
 router.get(
   '/sales/:saleId/receipt',
   generalLimiter,
-  validate(posValidation.generateReceipt),
+  validateMultiple(posValidation.generateReceipt),
   posController.generateReceipt
 );
 
@@ -175,7 +175,7 @@ router.get(
 router.get(
   '/summary/daily',
   generalLimiter,
-  validate(posValidation.getDailySummary),
+  validateMultiple(posValidation.getDailySummary),
   posController.getDailySummary
 );
 
@@ -192,7 +192,7 @@ router.get(
 router.post(
   '/hold',
   generalLimiter,
-  validate(posValidation.holdTransaction),
+  validateMultiple(posValidation.holdTransaction),
   posController.holdTransaction
 );
 
@@ -213,7 +213,7 @@ router.get('/hold', generalLimiter, posController.getHeldTransactions);
 router.post(
   '/hold/:holdId/resume',
   generalLimiter,
-  validate(posValidation.holdIdParam),
+  validateMultiple(posValidation.holdIdParam),
   posController.resumeTransaction
 );
 
@@ -226,7 +226,7 @@ router.post(
 router.delete(
   '/hold/:holdId',
   generalLimiter,
-  validate(posValidation.holdIdParam),
+  validateMultiple(posValidation.holdIdParam),
   posController.deleteHeldTransaction
 );
 

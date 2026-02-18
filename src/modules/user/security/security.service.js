@@ -2,7 +2,7 @@
  * User Security Service
  * =====================
  * Business logic for user security and privacy management
- * 
+ *
  * Features:
  * - U-SEC-003: PIN Lock [M]
  * - U-SEC-005: Login Alerts [H]
@@ -11,15 +11,15 @@
  * - U-SEC-008: QR Privacy [H]
  * - U-SEC-009: Block Shops [L]
  * - U-SEC-010: Activity Log [M]
- * 
+ *
  * Note: 2FA, Biometric, Devices, Login History are handled in auth/profile modules
  */
 
-const { db } = require('../../../config/database');
-const logger = require('../../../utils/logger');
-const ApiError = require('../../../utils/ApiError');
-const { generateCode } = require('../../../utils/helpers');
-const { sendEmail } = require('../../../services/email.service');
+const {db} = require("../../../config/database");
+const logger = require("../../../utils/logger");
+const ApiError = require("../../../utils/ApiError");
+const {generateCode} = require("../../../utils/helpers");
+const {sendEmail} = require("../../../services/email.service");
 const bcrypt = require("bcryptjs");
 const bwipjs = require("bwip-js");
 
@@ -43,7 +43,7 @@ class SecurityService {
         FROM users u
         LEFT JOIN user_preferences up ON u.id = up.user_id
         WHERE u.id = $1 AND u.status = 'ACTIVE'`,
-                [userId]
+                [userId],
             );
 
             if (!settings) {
@@ -72,7 +72,7 @@ class SecurityService {
 
             if (this._isWeakPin(pin)) {
                 throw ApiError.badRequest(
-                    "PIN is too simple. Avoid sequential or repeated digits"
+                    "PIN is too simple. Avoid sequential or repeated digits",
                 );
             }
 
@@ -92,7 +92,7 @@ class SecurityService {
                         pin_set_at: new Date().toISOString(),
                         pin_failed_attempts: 0,
                     }),
-                ]
+                ],
             );
 
             await this._logActivity(
@@ -101,7 +101,7 @@ class SecurityService {
                 "security",
                 userId,
                 ipAddress,
-                null
+                null,
             );
 
             return {message: "PIN set successfully", pinLength: pin.length};
@@ -121,7 +121,7 @@ class SecurityService {
           security_settings->>'pin_hash' as pin_hash,
           COALESCE((security_settings->>'pin_failed_attempts')::int, 0) as failed_attempts
         FROM user_preferences WHERE user_id = $1`,
-                [userId]
+                [userId],
             );
 
             if (!settings || !settings.pin_hash) {
@@ -130,7 +130,7 @@ class SecurityService {
 
             if (settings.failed_attempts >= 5) {
                 throw ApiError.forbidden(
-                    "PIN locked. Please reset your PIN or contact support"
+                    "PIN locked. Please reset your PIN or contact support",
                 );
             }
 
@@ -144,11 +144,11 @@ class SecurityService {
             to_jsonb(COALESCE((security_settings->>'pin_failed_attempts')::int, 0) + 1)
           ), updated_at = NOW()
           WHERE user_id = $1`,
-                    [userId]
+                    [userId],
                 );
                 const remainingAttempts = 5 - (settings.failed_attempts + 1);
                 throw ApiError.unauthorized(
-                    `Invalid PIN. ${remainingAttempts} attempts remaining`
+                    `Invalid PIN. ${remainingAttempts} attempts remaining`,
                 );
             }
 
@@ -157,7 +157,7 @@ class SecurityService {
         SET security_settings = jsonb_set(security_settings, '{pin_failed_attempts}', '0'),
             updated_at = NOW()
         WHERE user_id = $1`,
-                [userId]
+                [userId],
             );
 
             return {verified: true};
@@ -192,7 +192,7 @@ class SecurityService {
         SET security_settings = security_settings - 'pin_enabled' - 'pin_hash' - 'pin_set_at' - 'pin_failed_attempts',
             updated_at = NOW()
         WHERE user_id = $1`,
-                [userId]
+                [userId],
             );
 
             await this._logActivity(
@@ -201,7 +201,7 @@ class SecurityService {
                 "security",
                 userId,
                 ipAddress,
-                null
+                null,
             );
 
             return {message: "PIN removed successfully"};
@@ -250,7 +250,7 @@ class SecurityService {
         FROM users u
         LEFT JOIN user_preferences up ON u.id = up.user_id
         WHERE u.id = $1`,
-                [userId]
+                [userId],
             );
 
             if (!settings) throw ApiError.notFound("User not found");
@@ -288,7 +288,7 @@ class SecurityService {
                         login_alert_push: push !== undefined ? push : true,
                         login_alert_sms: sms !== undefined ? sms : false,
                     }),
-                ]
+                ],
             );
 
             await this._logActivity(
@@ -298,7 +298,7 @@ class SecurityService {
                 userId,
                 ipAddress,
                 null,
-                settings
+                settings,
             );
 
             return {
@@ -348,11 +348,11 @@ class SecurityService {
             device_info, is_resolved, resolved_at, notified_at, created_at
           FROM security_alerts ${whereClause}
           ORDER BY created_at DESC LIMIT $${paramIndex++} OFFSET $${paramIndex}`,
-                    [...params, limit, offset]
+                    [...params, limit, offset],
                 ),
                 db.oneOrNone(
                     `SELECT COUNT(*) as count FROM security_alerts ${whereClause}`,
-                    params
+                    params,
                 ),
             ]);
 
@@ -403,7 +403,7 @@ class SecurityService {
         FROM users u
         LEFT JOIN user_preferences up ON u.id = up.user_id
         WHERE u.id = $1`,
-                [userId]
+                [userId],
             );
 
             if (!settings) throw ApiError.notFound("User not found");
@@ -442,11 +442,11 @@ class SecurityService {
             if (profileVisibility) {
                 if (
                     !["PUBLIC", "PRIVATE", "SHOPS_ONLY"].includes(
-                        profileVisibility
+                        profileVisibility,
                     )
                 ) {
                     throw ApiError.badRequest(
-                        "Invalid profile visibility option"
+                        "Invalid profile visibility option",
                     );
                 }
                 securitySettings.profile_visibility = profileVisibility;
@@ -477,7 +477,7 @@ class SecurityService {
         ON CONFLICT (user_id) DO UPDATE SET
           security_settings = COALESCE(user_preferences.security_settings, '{}'::jsonb) || $2::jsonb,
           updated_at = NOW()`,
-                [userId, JSON.stringify(securitySettings)]
+                [userId, JSON.stringify(securitySettings)],
             );
 
             await this._logActivity(
@@ -487,7 +487,7 @@ class SecurityService {
                 userId,
                 ipAddress,
                 null,
-                settings
+                settings,
             );
 
             return {
@@ -519,11 +519,11 @@ class SecurityService {
             const requestedTypes = dataTypes || validTypes;
 
             const invalidTypes = requestedTypes.filter(
-                (t) => !validTypes.includes(t)
+                (t) => !validTypes.includes(t),
             );
             if (invalidTypes.length > 0) {
                 throw ApiError.badRequest(
-                    `Invalid data types: ${invalidTypes.join(", ")}`
+                    `Invalid data types: ${invalidTypes.join(", ")}`,
                 );
             }
 
@@ -532,12 +532,12 @@ class SecurityService {
         WHERE actor_type = 'USER' AND actor_id = $1 AND action = 'DATA_DOWNLOAD_REQUEST'
           AND created_at > NOW() - INTERVAL '24 hours'
         ORDER BY created_at DESC LIMIT 1`,
-                [userId]
+                [userId],
             );
 
             if (existingRequest) {
                 throw ApiError.badRequest(
-                    "Data download already requested. Please wait 24 hours"
+                    "Data download already requested. Please wait 24 hours",
                 );
             }
 
@@ -554,12 +554,12 @@ class SecurityService {
                     requestId,
                     dataTypes: requestedTypes,
                     status: "PENDING",
-                }
+                },
             );
 
             const user = await db.oneOrNone(
-                `SELECT email, full_name FROM users WHERE id = $1`,
-                [userId]
+                `SELECT email, CONCAT(first_name, ' ', last_name) as full_name FROM users WHERE id = $1`,
+                [userId],
             );
 
             if (user) {
@@ -602,7 +602,7 @@ class SecurityService {
         FROM audit_trails
         WHERE actor_type = 'USER' AND actor_id = $1 AND action = 'DATA_DOWNLOAD_REQUEST'
         ORDER BY created_at DESC LIMIT 5`,
-                [userId]
+                [userId],
             );
 
             return {
@@ -641,7 +641,7 @@ class SecurityService {
         FROM users u
         LEFT JOIN user_preferences up ON u.id = up.user_id
         WHERE u.id = $1`,
-                [userId]
+                [userId],
             );
 
             if (!settings) throw ApiError.notFound("User not found");
@@ -682,7 +682,7 @@ class SecurityService {
         ON CONFLICT (user_id) DO UPDATE SET
           security_settings = COALESCE(user_preferences.security_settings, '{}'::jsonb) || $2::jsonb,
           updated_at = NOW()`,
-                [userId, JSON.stringify(qrSettings)]
+                [userId, JSON.stringify(qrSettings)],
             );
 
             await this._logActivity(
@@ -692,7 +692,7 @@ class SecurityService {
                 userId,
                 ipAddress,
                 null,
-                settings
+                settings,
             );
 
             return {message: "QR settings updated", settings: qrSettings};
@@ -708,7 +708,7 @@ class SecurityService {
 
             await db.none(
                 `UPDATE users SET qr_code = $1, updated_at = NOW() WHERE id = $2`,
-                [newQrCode, userId]
+                [newQrCode, userId],
             );
 
             await db.none(
@@ -717,7 +717,7 @@ class SecurityService {
           COALESCE(security_settings, '{}'::jsonb), '{qr_regenerated_at}', to_jsonb($1::text)
         ), updated_at = NOW()
         WHERE user_id = $2`,
-                [new Date().toISOString(), userId]
+                [new Date().toISOString(), userId],
             );
 
             await this._logActivity(
@@ -726,7 +726,7 @@ class SecurityService {
                 "security",
                 userId,
                 ipAddress,
-                null
+                null,
             );
 
             return {
@@ -764,7 +764,7 @@ class SecurityService {
         FROM users u
         LEFT JOIN user_preferences up ON u.id = up.user_id
         WHERE u.id = $1 AND u.status = 'ACTIVE'`,
-                [userId]
+                [userId],
             );
 
             if (!user) {
@@ -773,7 +773,7 @@ class SecurityService {
 
             if (!user.qr_enabled) {
                 throw ApiError.forbidden(
-                    "QR code is disabled for this account"
+                    "QR code is disabled for this account",
                 );
             }
 
@@ -783,7 +783,7 @@ class SecurityService {
                 qrCode = generateCode("QR", 20);
                 await db.none(
                     `UPDATE users SET qr_code = $1, updated_at = NOW() WHERE id = $2`,
-                    [qrCode, userId]
+                    [qrCode, userId],
                 );
             }
 
@@ -867,7 +867,7 @@ class SecurityService {
         FROM users u
         LEFT JOIN user_preferences up ON u.id = up.user_id
         WHERE u.qr_code = $1 AND u.status = 'ACTIVE'`,
-                [codeToVerify]
+                [codeToVerify],
             );
 
             if (!user) {
@@ -932,7 +932,7 @@ class SecurityService {
             const settings = await db.oneOrNone(
                 `SELECT COALESCE(security_settings->'blocked_shops', '[]'::jsonb) as blocked_shops
         FROM user_preferences WHERE user_id = $1`,
-                [userId]
+                [userId],
             );
 
             const blockedShopIds = settings?.blocked_shops || [];
@@ -955,7 +955,7 @@ class SecurityService {
         LEFT JOIN shop_types st ON s.shop_type_id = st.type_id
         WHERE s.id = ANY($1::int[])
         LIMIT $2 OFFSET $3`,
-                [blockedShopIds, limit, offset]
+                [blockedShopIds, limit, offset],
             );
 
             return {
@@ -983,7 +983,7 @@ class SecurityService {
         try {
             const shop = await db.oneOrNone(
                 `SELECT id, shop_name FROM shops WHERE id = $1`,
-                [shopId]
+                [shopId],
             );
             if (!shop) throw ApiError.notFound("Shop not found");
 
@@ -998,7 +998,7 @@ class SecurityService {
           ),
           updated_at = NOW()
         WHERE NOT (COALESCE(user_preferences.security_settings->'blocked_shops', '[]'::jsonb) @> to_jsonb($2::int))`,
-                [userId, shopId]
+                [userId, shopId],
             );
 
             await this._logActivity(
@@ -1008,7 +1008,7 @@ class SecurityService {
                 shopId,
                 ipAddress,
                 null,
-                {shopName: shop.shop_name, reason}
+                {shopName: shop.shop_name, reason},
             );
 
             return {
@@ -1032,7 +1032,7 @@ class SecurityService {
            WHERE elem::int != $2)
         ), updated_at = NOW()
         WHERE user_id = $1`,
-                [userId, shopId]
+                [userId, shopId],
             );
 
             await this._logActivity(
@@ -1041,7 +1041,7 @@ class SecurityService {
                 "shop",
                 shopId,
                 ipAddress,
-                null
+                null,
             );
 
             return {message: "Shop unblocked successfully", shopId};
@@ -1090,11 +1090,11 @@ class SecurityService {
                     `SELECT audit_id, action, entity_type, entity_id, new_values, ip_address, user_agent, created_at
           FROM audit_trails ${whereClause}
           ORDER BY created_at DESC LIMIT $${paramIndex++} OFFSET $${paramIndex}`,
-                    [...params, limit, offset]
+                    [...params, limit, offset],
                 ),
                 db.oneOrNone(
                     `SELECT COUNT(*) as count FROM audit_trails ${whereClause}`,
-                    params
+                    params,
                 ),
             ]);
 
@@ -1136,7 +1136,7 @@ class SecurityService {
         entityId,
         ipAddress,
         userAgent,
-        metadata = {}
+        metadata = {},
     ) {
         try {
             await db.none(
@@ -1151,7 +1151,7 @@ class SecurityService {
                     JSON.stringify(metadata),
                     ipAddress,
                     userAgent,
-                ]
+                ],
             );
         } catch (error) {
             logger.error("Error logging activity:", error);

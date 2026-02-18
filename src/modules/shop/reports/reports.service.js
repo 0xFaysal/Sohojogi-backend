@@ -2,7 +2,7 @@
  * Shop Reports Service
  * ====================
  * Business logic for shop analytics and reporting
- * 
+ *
  * Features:
  * - S-RPT-001: Dashboard [H]
  * - S-RPT-002: Daily Report [H]
@@ -16,10 +16,10 @@
  * - S-RPT-010: Trending Items [L]
  */
 
-const db = require('../../../config/database');
-const ApiError = require('../../../utils/ApiError');
-const path = require('path');
-const fs = require('fs').promises;
+const {pool: db} = require("../../../config/database");
+const ApiError = require("../../../utils/ApiError");
+const path = require("path");
+const fs = require("fs").promises;
 
 class ShopReportsService {
     // ========================================
@@ -50,7 +50,7 @@ class ShopReportsService {
         COUNT(*) FILTER (WHERE created_at >= date_trunc('month', CURRENT_DATE)) as this_month_dues,
         COALESCE(SUM(original_amount) FILTER (WHERE created_at >= date_trunc('month', CURRENT_DATE)), 0) as this_month_due_amount
       FROM dues WHERE shop_id = $1`,
-            [shopId]
+            [shopId],
         );
 
         // Get payment stats
@@ -61,17 +61,17 @@ class ShopReportsService {
         COUNT(*) FILTER (WHERE created_at >= date_trunc('month', CURRENT_DATE)) as month_payments,
         COALESCE(SUM(amount) FILTER (WHERE created_at >= date_trunc('month', CURRENT_DATE) AND status = 'COMPLETED'), 0) as month_collected
       FROM payments WHERE shop_id = $1`,
-            [shopId]
+            [shopId],
         );
 
         // Get customer stats
         const customerStats = await db.query(
             `SELECT 
         COUNT(*) as total_customers,
-        COUNT(*) FILTER (WHERE status = 'ACTIVE') as active_customers,
+        COUNT(*) FILTER (WHERE is_blocked = false) as active_customers,
         COUNT(*) FILTER (WHERE created_at >= date_trunc('month', CURRENT_DATE)) as new_customers_this_month
       FROM shop_customers WHERE shop_id = $1`,
-            [shopId]
+            [shopId],
         );
 
         // Get product stats
@@ -80,7 +80,7 @@ class ShopReportsService {
         COUNT(*) as total_products,
         COUNT(*) FILTER (WHERE is_active = true) as active_products
       FROM products WHERE shop_id = $1`,
-            [shopId]
+            [shopId],
         );
 
         // Get low stock count
@@ -90,7 +90,7 @@ class ShopReportsService {
        JOIN inventory i ON i.product_id = p.id
        WHERE p.shop_id = $1 AND p.track_inventory = true AND p.is_active = true
        AND i.stock_quantity <= p.low_stock_threshold`,
-            [shopId]
+            [shopId],
         );
 
         // Get recent activities
@@ -102,7 +102,7 @@ class ShopReportsService {
        WHERE d.shop_id = $1
        ORDER BY d.created_at DESC
        LIMIT 5`,
-            [shopId]
+            [shopId],
         );
 
         const recentPayments = await db.query(
@@ -113,7 +113,7 @@ class ShopReportsService {
        WHERE p.shop_id = $1 AND p.status = 'COMPLETED'
        ORDER BY p.created_at DESC
        LIMIT 5`,
-            [shopId]
+            [shopId],
         );
 
         const summary = summaryStats.rows[0];
@@ -189,7 +189,7 @@ class ShopReportsService {
         COUNT(*) FILTER (WHERE status = 'CANCELLED') as dues_cancelled
       FROM dues 
       WHERE shop_id = $1 AND created_at >= $2 AND created_at <= $3`,
-            [shopId, startOfDay.toISOString(), endOfDay.toISOString()]
+            [shopId, startOfDay.toISOString(), endOfDay.toISOString()],
         );
 
         // Payment stats for the day
@@ -203,17 +203,17 @@ class ShopReportsService {
         COALESCE(SUM(amount) FILTER (WHERE payment_method != 'CASH'), 0) as online_amount
       FROM payments 
       WHERE shop_id = $1 AND status = 'COMPLETED' AND created_at >= $2 AND created_at <= $3`,
-            [shopId, startOfDay.toISOString(), endOfDay.toISOString()]
+            [shopId, startOfDay.toISOString(), endOfDay.toISOString()],
         );
 
         // POS sales for the day
         const posStats = await db.query(
             `SELECT 
         COUNT(*) as pos_sales,
-        COALESCE(SUM(net_amount), 0) as pos_revenue
+        COALESCE(SUM(total_amount), 0) as pos_revenue
       FROM pos_sales 
-      WHERE shop_id = $1 AND status = 'COMPLETED' AND created_at >= $2 AND created_at <= $3`,
-            [shopId, startOfDay.toISOString(), endOfDay.toISOString()]
+      WHERE shop_id = $1 AND sale_status = 'COMPLETED' AND created_at >= $2 AND created_at <= $3`,
+            [shopId, startOfDay.toISOString(), endOfDay.toISOString()],
         );
 
         // Top products sold
@@ -225,12 +225,12 @@ class ShopReportsService {
       FROM pos_sale_items psi
       JOIN pos_sales ps ON ps.id = psi.sale_id
       JOIN products p ON p.id = psi.product_id
-      WHERE ps.shop_id = $1 AND ps.status = 'COMPLETED' 
+      WHERE ps.shop_id = $1 AND ps.sale_status = 'COMPLETED' 
         AND ps.created_at >= $2 AND ps.created_at <= $3
       GROUP BY p.id
       ORDER BY quantity_sold DESC
       LIMIT 5`,
-            [shopId, startOfDay.toISOString(), endOfDay.toISOString()]
+            [shopId, startOfDay.toISOString(), endOfDay.toISOString()],
         );
 
         const dues = dueStats.rows[0];
@@ -289,7 +289,7 @@ class ShopReportsService {
         AND DATE(created_at) = $2
       GROUP BY EXTRACT(HOUR FROM created_at)
       ORDER BY hour`,
-            [shopId, date]
+            [shopId, date],
         );
 
         // Get all transactions for the day
@@ -303,7 +303,7 @@ class ShopReportsService {
       JOIN dues d ON d.id = p.due_id
       WHERE p.shop_id = $1 AND p.status = 'COMPLETED' AND DATE(p.created_at) = $2
       ORDER BY p.created_at DESC`,
-            [shopId, date]
+            [shopId, date],
         );
 
         return {
@@ -347,7 +347,7 @@ class ShopReportsService {
         AND created_at >= $2 AND created_at <= $3
       GROUP BY DATE(created_at)
       ORDER BY date`,
-            [shopId, start.toISOString(), end.toISOString()]
+            [shopId, start.toISOString(), end.toISOString()],
         );
 
         // Week summary
@@ -368,7 +368,7 @@ class ShopReportsService {
          AND created_at >= $2 AND created_at <= $3) as new_customers
       FROM dues d
       WHERE d.shop_id = $1 AND d.created_at >= $2 AND d.created_at <= $3`,
-            [shopId, start.toISOString(), end.toISOString()]
+            [shopId, start.toISOString(), end.toISOString()],
         );
 
         // Compare with previous week
@@ -382,7 +382,7 @@ class ShopReportsService {
        FROM payments 
        WHERE shop_id = $1 AND status = 'COMPLETED' 
        AND created_at >= $2 AND created_at <= $3`,
-            [shopId, prevStart.toISOString(), prevEnd.toISOString()]
+            [shopId, prevStart.toISOString(), prevEnd.toISOString()],
         );
 
         const summary = weekSummary.rows[0];
@@ -448,7 +448,7 @@ class ShopReportsService {
         COUNT(*) FILTER (WHERE is_overdue = true AND status NOT IN ('PAID', 'CANCELLED')) as current_overdue,
         COALESCE(SUM(current_balance) FILTER (WHERE is_overdue = true AND status NOT IN ('PAID', 'CANCELLED')), 0) as overdue_amount
       FROM dues WHERE shop_id = $1`,
-            [shopId, startDate.toISOString(), endDate.toISOString()]
+            [shopId, startDate.toISOString(), endDate.toISOString()],
         );
 
         // Payment summary
@@ -461,7 +461,7 @@ class ShopReportsService {
       FROM payments 
       WHERE shop_id = $1 AND status = 'COMPLETED' 
         AND created_at >= $2 AND created_at <= $3`,
-            [shopId, startDate.toISOString(), endDate.toISOString()]
+            [shopId, startDate.toISOString(), endDate.toISOString()],
         );
 
         // Weekly breakdown
@@ -476,7 +476,7 @@ class ShopReportsService {
         AND created_at >= $2 AND created_at <= $3
       GROUP BY EXTRACT(WEEK FROM created_at)
       ORDER BY week_number`,
-            [shopId, startDate.toISOString(), endDate.toISOString()]
+            [shopId, startDate.toISOString(), endDate.toISOString()],
         );
 
         // Customer growth
@@ -485,7 +485,7 @@ class ShopReportsService {
         COUNT(*) FILTER (WHERE created_at >= $2 AND created_at <= $3) as new_customers,
         COUNT(*) as total_customers
       FROM shop_customers WHERE shop_id = $1`,
-            [shopId, startDate.toISOString(), endDate.toISOString()]
+            [shopId, startDate.toISOString(), endDate.toISOString()],
         );
 
         // Top customers by payment
@@ -501,7 +501,7 @@ class ShopReportsService {
       GROUP BY u.id, u.first_name, u.last_name
       ORDER BY total_paid DESC
       LIMIT 10`,
-            [shopId, startDate.toISOString(), endDate.toISOString()]
+            [shopId, startDate.toISOString(), endDate.toISOString()],
         );
 
         // Compare with previous month
@@ -513,7 +513,7 @@ class ShopReportsService {
        FROM payments 
        WHERE shop_id = $1 AND status = 'COMPLETED' 
        AND created_at >= $2 AND created_at <= $3`,
-            [shopId, prevStartDate.toISOString(), prevEndDate.toISOString()]
+            [shopId, prevStartDate.toISOString(), prevEndDate.toISOString()],
         );
 
         const dues = monthlySummary.rows[0];
@@ -598,7 +598,7 @@ class ShopReportsService {
         COUNT(*) FILTER (WHERE status = 'PAID') as dues_paid
       FROM dues 
       WHERE shop_id = $1 AND created_at >= $2 AND created_at <= $3`,
-            [shopId, startDate.toISOString(), endDate.toISOString()]
+            [shopId, startDate.toISOString(), endDate.toISOString()],
         );
 
         // Payment summary
@@ -609,7 +609,7 @@ class ShopReportsService {
       FROM payments 
       WHERE shop_id = $1 AND status = 'COMPLETED' 
         AND created_at >= $2 AND created_at <= $3`,
-            [shopId, startDate.toISOString(), endDate.toISOString()]
+            [shopId, startDate.toISOString(), endDate.toISOString()],
         );
 
         // Monthly breakdown
@@ -623,7 +623,7 @@ class ShopReportsService {
         AND created_at >= $2 AND created_at <= $3
       GROUP BY EXTRACT(MONTH FROM created_at)
       ORDER BY month`,
-            [shopId, startDate.toISOString(), endDate.toISOString()]
+            [shopId, startDate.toISOString(), endDate.toISOString()],
         );
 
         // Quarterly breakdown
@@ -637,7 +637,7 @@ class ShopReportsService {
         AND created_at >= $2 AND created_at <= $3
       GROUP BY EXTRACT(QUARTER FROM created_at)
       ORDER BY quarter`,
-            [shopId, startDate.toISOString(), endDate.toISOString()]
+            [shopId, startDate.toISOString(), endDate.toISOString()],
         );
 
         // Customer growth by month
@@ -649,7 +649,7 @@ class ShopReportsService {
       WHERE shop_id = $1 AND created_at >= $2 AND created_at <= $3
       GROUP BY EXTRACT(MONTH FROM created_at)
       ORDER BY month`,
-            [shopId, startDate.toISOString(), endDate.toISOString()]
+            [shopId, startDate.toISOString(), endDate.toISOString()],
         );
 
         const monthNames = [
@@ -745,7 +745,7 @@ class ShopReportsService {
           ELSE 'New'
         END
       ORDER BY total_revenue DESC`,
-            [shopId]
+            [shopId],
         );
 
         // Payment behavior distribution
@@ -777,7 +777,7 @@ class ShopReportsService {
           WHEN overdue_rate < 0.3 THEN 'Average'
           ELSE 'Poor'
         END`,
-            [shopId]
+            [shopId],
         );
 
         // Top customers
@@ -795,7 +795,7 @@ class ShopReportsService {
       GROUP BY u.id, u.first_name, u.last_name, u.phone
       ORDER BY total_paid DESC
       LIMIT 20`,
-            [shopId]
+            [shopId],
         );
 
         // Credit utilization
@@ -812,7 +812,7 @@ class ShopReportsService {
         GROUP BY user_id, shop_id
       ) d ON d.user_id = sc.user_id AND d.shop_id = sc.shop_id
       WHERE sc.shop_id = $1`,
-            [shopId]
+            [shopId],
         );
 
         return {
@@ -875,7 +875,7 @@ class ShopReportsService {
           ELSE 'critical'
         END
       ORDER BY avg_overdue_days DESC`,
-            [shopId]
+            [shopId],
         );
 
         // Total overdue
@@ -888,7 +888,7 @@ class ShopReportsService {
         AVG(overdue_days) as avg_overdue_days
       FROM dues 
       WHERE shop_id = $1 AND is_overdue = true AND status NOT IN ('PAID', 'CANCELLED')`,
-            [shopId]
+            [shopId],
         );
 
         // Top overdue customers
@@ -904,7 +904,7 @@ class ShopReportsService {
       GROUP BY u.id, u.first_name, u.last_name, u.phone
       ORDER BY total_overdue DESC
       LIMIT 20`,
-            [shopId]
+            [shopId],
         );
 
         // Overdue dues list
@@ -918,7 +918,7 @@ class ShopReportsService {
       WHERE d.shop_id = $1 AND d.is_overdue = true AND d.status NOT IN ('PAID', 'CANCELLED')
       ORDER BY d.overdue_days DESC
       LIMIT 50`,
-            [shopId]
+            [shopId],
         );
 
         // Aging analysis
@@ -954,7 +954,7 @@ class ShopReportsService {
           WHEN age_bucket = '61-90 days' THEN 5
           ELSE 6
         END`,
-            [shopId]
+            [shopId],
         );
 
         const total = totalOverdue.rows[0];
@@ -1028,7 +1028,7 @@ class ShopReportsService {
         MIN(amount) as min_payment
       FROM payments 
       WHERE shop_id = $1 AND status = 'COMPLETED' ${dateFilter}`,
-            params
+            params,
         );
 
         // By payment method
@@ -1041,7 +1041,7 @@ class ShopReportsService {
       WHERE shop_id = $1 AND status = 'COMPLETED' ${dateFilter}
       GROUP BY payment_method
       ORDER BY amount DESC`,
-            params
+            params,
         );
 
         // Collection rate
@@ -1052,7 +1052,7 @@ class ShopReportsService {
             startDate ? `AND created_at >= $2 AND created_at <= $3` : ""
         }) as due_created
       `,
-            params
+            params,
         );
 
         // Daily collection trend
@@ -1066,7 +1066,7 @@ class ShopReportsService {
       GROUP BY DATE(created_at)
       ORDER BY date DESC
       LIMIT 30`,
-            params
+            params,
         );
 
         // Top collectors (if staff exist)
@@ -1080,7 +1080,7 @@ class ShopReportsService {
       GROUP BY marked_by
       ORDER BY total_collected DESC
       LIMIT 10`,
-            params
+            params,
         );
 
         const summary = collectionSummary.rows[0];
@@ -1148,11 +1148,11 @@ class ShopReportsService {
       FROM pos_sale_items psi
       JOIN pos_sales ps ON ps.id = psi.sale_id
       JOIN products p ON p.id = psi.product_id
-      WHERE ps.shop_id = $1 AND ps.status = 'COMPLETED' AND ps.created_at >= $2
+      WHERE ps.shop_id = $1 AND ps.sale_status = 'COMPLETED' AND ps.created_at >= $2
       GROUP BY p.id
       ORDER BY quantity_sold DESC
       LIMIT $3`,
-            [shopId, startDate.toISOString(), limit]
+            [shopId, startDate.toISOString(), limit],
         );
 
         // Top products in dues
@@ -1169,7 +1169,7 @@ class ShopReportsService {
       GROUP BY p.id
       ORDER BY quantity_on_credit DESC
       LIMIT $3`,
-            [shopId, startDate.toISOString(), limit]
+            [shopId, startDate.toISOString(), limit],
         );
 
         // Revenue by category
@@ -1182,11 +1182,11 @@ class ShopReportsService {
       JOIN pos_sales ps ON ps.id = psi.sale_id
       JOIN products p ON p.id = psi.product_id
       LEFT JOIN product_categories pc ON pc.id = p.category_id
-      WHERE ps.shop_id = $1 AND ps.status = 'COMPLETED' AND ps.created_at >= $2
+      WHERE ps.shop_id = $1 AND ps.sale_status = 'COMPLETED' AND ps.created_at >= $2
       GROUP BY pc.id, pc.category_name
       ORDER BY revenue DESC
       LIMIT 10`,
-            [shopId, startDate.toISOString()]
+            [shopId, startDate.toISOString()],
         );
 
         // Slow moving products
@@ -1207,7 +1207,7 @@ class ShopReportsService {
       WHERE p.shop_id = $1 AND p.is_active = true
       ORDER BY COALESCE(sales.quantity_sold, 0) ASC
       LIMIT $3`,
-            [shopId, startDate.toISOString(), limit]
+            [shopId, startDate.toISOString(), limit],
         );
 
         return {
@@ -1324,7 +1324,7 @@ class ShopReportsService {
       JOIN users u ON u.id = d.user_id
       WHERE d.shop_id = $1 ${dateFilter}
       ORDER BY d.created_at DESC`,
-            params
+            params,
         );
 
         return result.rows;
@@ -1354,7 +1354,7 @@ class ShopReportsService {
       JOIN users u ON u.id = p.user_id
       WHERE p.shop_id = $1 ${dateFilter}
       ORDER BY p.created_at DESC`,
-            params
+            params,
         );
 
         return result.rows;
@@ -1386,7 +1386,7 @@ class ShopReportsService {
       ) stats ON stats.user_id = sc.user_id
       WHERE sc.shop_id = $1
       ORDER BY sc.created_at DESC`,
-            [shopId]
+            [shopId],
         );
 
         return result.rows;
@@ -1408,7 +1408,7 @@ class ShopReportsService {
       LEFT JOIN inventory i ON i.product_id = p.id AND i.variant_id IS NULL
       WHERE p.shop_id = $1
       ORDER BY p.product_name`,
-            [shopId]
+            [shopId],
         );
 
         return result.rows;
@@ -1468,11 +1468,11 @@ class ShopReportsService {
         COUNT(DISTINCT ps.customer_id) as unique_customers
       FROM pos_sales ps
       WHERE ps.shop_id = $1 
-        AND ps.status = 'COMPLETED'
+        AND ps.sale_status = 'COMPLETED'
         ${dateFilter}
       GROUP BY DATE_TRUNC('${granularity}', ps.created_at)
       ORDER BY period DESC`,
-            [shopId]
+            [shopId],
         );
 
         // Payment method analysis
@@ -1484,11 +1484,11 @@ class ShopReportsService {
         ROUND(COUNT(*) * 100.0 / NULLIF(SUM(COUNT(*)) OVER(), 0), 2) as percentage
       FROM pos_sales
       WHERE shop_id = $1 
-        AND status = 'COMPLETED'
+        AND sale_status = 'COMPLETED'
         ${dateFilter}
       GROUP BY payment_method
       ORDER BY total_amount DESC`,
-            [shopId]
+            [shopId],
         );
 
         // Hour-wise sales pattern
@@ -1499,11 +1499,11 @@ class ShopReportsService {
         COALESCE(SUM(total_amount), 0) as revenue
       FROM pos_sales
       WHERE shop_id = $1 
-        AND status = 'COMPLETED'
+        AND sale_status = 'COMPLETED'
         ${dateFilter}
       GROUP BY EXTRACT(HOUR FROM created_at)
       ORDER BY hour`,
-            [shopId]
+            [shopId],
         );
 
         // Day-of-week pattern
@@ -1515,11 +1515,11 @@ class ShopReportsService {
         COALESCE(SUM(total_amount), 0) as revenue
       FROM pos_sales
       WHERE shop_id = $1 
-        AND status = 'COMPLETED'
+        AND sale_status = 'COMPLETED'
         ${dateFilter}
       GROUP BY EXTRACT(DOW FROM created_at), TO_CHAR(created_at, 'Day')
       ORDER BY day_of_week`,
-            [shopId]
+            [shopId],
         );
 
         // Credit vs cash ratio
@@ -1530,9 +1530,9 @@ class ShopReportsService {
         COALESCE(SUM(total_amount), 0) as total_sales
       FROM pos_sales
       WHERE shop_id = $1 
-        AND status = 'COMPLETED'
+        AND sale_status = 'COMPLETED'
         ${dateFilter}`,
-            [shopId]
+            [shopId],
         );
 
         return {
@@ -1569,12 +1569,12 @@ class ShopReportsService {
       JOIN pos_sales ps ON ps.id = psi.sale_id
       JOIN products p ON p.id = psi.product_id
       WHERE ps.shop_id = $1 
-        AND ps.status = 'COMPLETED'
+        AND ps.sale_status = 'COMPLETED'
         AND ps.created_at >= CURRENT_DATE - INTERVAL '${days} days'
       GROUP BY p.id, p.product_name, p.product_code, p.selling_price
       ORDER BY total_revenue DESC
       LIMIT 10`,
-            [shopId]
+            [shopId],
         );
 
         // Slow moving products
@@ -1594,7 +1594,7 @@ class ShopReportsService {
         FROM pos_sale_items psi
         JOIN pos_sales ps ON ps.id = psi.sale_id
         WHERE ps.shop_id = $1 
-          AND ps.status = 'COMPLETED'
+          AND ps.sale_status = 'COMPLETED'
           AND ps.created_at >= CURRENT_DATE - INTERVAL '${days} days'
         GROUP BY psi.product_id
       ) sold ON sold.product_id = p.id
@@ -1603,7 +1603,7 @@ class ShopReportsService {
         AND COALESCE(i.stock_quantity, 0) > 0
       ORDER BY COALESCE(sold.qty, 0) ASC
       LIMIT 10`,
-            [shopId]
+            [shopId],
         );
 
         // Best customers
@@ -1616,12 +1616,12 @@ class ShopReportsService {
       FROM pos_sales ps
       JOIN users u ON u.id = ps.customer_id
       WHERE ps.shop_id = $1 
-        AND ps.status = 'COMPLETED'
+        AND ps.sale_status = 'COMPLETED'
         AND ps.created_at >= CURRENT_DATE - INTERVAL '${days} days'
       GROUP BY u.id, u.first_name, u.last_name, u.phone
       ORDER BY total_spent DESC
       LIMIT 10`,
-            [shopId]
+            [shopId],
         );
 
         // Generate insights/recommendations
@@ -1678,12 +1678,12 @@ class ShopReportsService {
       FROM pos_sale_items psi
       JOIN pos_sales ps ON ps.id = psi.sale_id
       WHERE ps.shop_id = $1 
-        AND ps.status = 'COMPLETED'
+        AND ps.sale_status = 'COMPLETED'
         AND ps.created_at >= CURRENT_DATE - INTERVAL '${days} days'
         ${historicalQuery}
       GROUP BY DATE(ps.created_at) ${productId ? ", psi.product_id" : ""}
       ORDER BY sale_date`,
-            [shopId]
+            [shopId],
         );
 
         // Calculate simple moving average for forecast
@@ -1692,7 +1692,7 @@ class ShopReportsService {
             salesData.length > 0
                 ? salesData.reduce(
                       (sum, row) => sum + parseFloat(row.quantity_sold || 0),
-                      0
+                      0,
                   ) / salesData.length
                 : 0;
 
@@ -1700,7 +1700,7 @@ class ShopReportsService {
             salesData.length > 0
                 ? salesData.reduce(
                       (sum, row) => sum + parseFloat(row.revenue || 0),
-                      0
+                      0,
                   ) / salesData.length
                 : 0;
 
@@ -1711,12 +1711,12 @@ class ShopReportsService {
             const xSum = (n * (n + 1)) / 2;
             const ySum = salesData.reduce(
                 (sum, row) => sum + parseFloat(row.quantity_sold || 0),
-                0
+                0,
             );
             const xySum = salesData.reduce(
                 (sum, row, i) =>
                     sum + (i + 1) * parseFloat(row.quantity_sold || 0),
-                0
+                0,
             );
             const x2Sum = (n * (n + 1) * (2 * n + 1)) / 6;
             trend = (n * xySum - xSum * ySum) / (n * x2Sum - xSum * xSum);
@@ -1730,14 +1730,14 @@ class ShopReportsService {
 
             const predictedQty = Math.max(
                 0,
-                Math.round(avgDailySales + trend * i)
+                Math.round(avgDailySales + trend * i),
             );
             const predictedRevenue = Math.max(
                 0,
                 Math.round(
                     avgDailyRevenue +
-                        trend * i * (avgDailyRevenue / avgDailySales || 0)
-                )
+                        trend * i * (avgDailyRevenue / avgDailySales || 0),
+                ),
             );
 
             forecast.push({
@@ -1769,7 +1769,7 @@ class ShopReportsService {
         FROM pos_sale_items psi
         JOIN pos_sales ps ON ps.id = psi.sale_id
         WHERE ps.shop_id = $1 
-          AND ps.status = 'COMPLETED'
+          AND ps.sale_status = 'COMPLETED'
           AND ps.created_at >= CURRENT_DATE - INTERVAL '${days} days'
         GROUP BY psi.product_id
       ) sold ON sold.product_id = p.id
@@ -1783,7 +1783,7 @@ class ShopReportsService {
         ELSE 999
       END ASC
       LIMIT 10`,
-            [shopId]
+            [shopId],
         );
 
         return {
@@ -1795,8 +1795,8 @@ class ShopReportsService {
                     trend > 0.1
                         ? "GROWING"
                         : trend < -0.1
-                        ? "DECLINING"
-                        : "STABLE",
+                          ? "DECLINING"
+                          : "STABLE",
                 trend_value: Math.round(trend * 100) / 100,
             },
             forecast,
@@ -1825,11 +1825,11 @@ class ShopReportsService {
       FROM pos_sales ps
       JOIN users u ON u.id = ps.customer_id
       WHERE ps.shop_id = $1 
-        AND ps.status = 'COMPLETED'
+        AND ps.sale_status = 'COMPLETED'
         AND ps.created_at >= CURRENT_DATE - INTERVAL '90 days'
       GROUP BY COALESCE(u.district, 'Unknown')
       ORDER BY total_revenue DESC`,
-            [shopId]
+            [shopId],
         );
 
         // Popular products by area
@@ -1844,11 +1844,11 @@ class ShopReportsService {
       JOIN products p ON p.id = psi.product_id
       JOIN users u ON u.id = ps.customer_id
       WHERE ps.shop_id = $1 
-        AND ps.status = 'COMPLETED'
+        AND ps.sale_status = 'COMPLETED'
         AND ps.created_at >= CURRENT_DATE - INTERVAL '90 days'
       GROUP BY COALESCE(u.district, 'Unknown'), p.product_name
       ORDER BY area, revenue DESC`,
-            [shopId]
+            [shopId],
         );
 
         // Group products by area
@@ -1895,7 +1895,7 @@ class ShopReportsService {
           MIN(created_at) as first_purchase
         FROM pos_sales
         WHERE shop_id = $1 
-          AND status = 'COMPLETED'
+          AND sale_status = 'COMPLETED'
           AND created_at >= CURRENT_DATE - INTERVAL '90 days'
         GROUP BY customer_id
       )
@@ -1919,7 +1919,7 @@ class ShopReportsService {
         ELSE 'Loyal (10+)'
       END
       ORDER BY avg_lifetime_value DESC`,
-            [shopId]
+            [shopId],
         );
 
         // Repeat purchase rate
@@ -1928,7 +1928,7 @@ class ShopReportsService {
         SELECT customer_id, COUNT(*) as purchases
         FROM pos_sales
         WHERE shop_id = $1 
-          AND status = 'COMPLETED'
+          AND sale_status = 'COMPLETED'
           AND created_at >= CURRENT_DATE - INTERVAL '90 days'
         GROUP BY customer_id
       )
@@ -1937,7 +1937,7 @@ class ShopReportsService {
         COUNT(*) FILTER (WHERE purchases > 1) as repeat_customers,
         ROUND(COUNT(*) FILTER (WHERE purchases > 1) * 100.0 / NULLIF(COUNT(*), 0), 2) as repeat_rate
       FROM customer_counts`,
-            [shopId]
+            [shopId],
         );
 
         // Churn risk (customers who haven't purchased recently)
@@ -1950,13 +1950,13 @@ class ShopReportsService {
         EXTRACT(DAY FROM NOW() - MAX(ps.created_at)) as days_since_purchase
       FROM users u
       JOIN pos_sales ps ON ps.customer_id = u.id AND ps.shop_id = $1
-      WHERE ps.status = 'COMPLETED'
+      WHERE ps.sale_status = 'COMPLETED'
       GROUP BY u.id, u.first_name, u.last_name, u.phone
       HAVING MAX(ps.created_at) < CURRENT_DATE - INTERVAL '30 days'
         AND COUNT(*) >= 2
       ORDER BY lifetime_value DESC
       LIMIT 20`,
-            [shopId]
+            [shopId],
         );
 
         // Average time between purchases
@@ -1967,13 +1967,13 @@ class ShopReportsService {
           created_at,
           LAG(created_at) OVER (PARTITION BY customer_id ORDER BY created_at) as prev_purchase
         FROM pos_sales
-        WHERE shop_id = $1 AND status = 'COMPLETED'
+        WHERE shop_id = $1 AND sale_status = 'COMPLETED'
       )
       SELECT 
         ROUND(AVG(EXTRACT(DAY FROM created_at - prev_purchase)), 1) as avg_days_between_purchases
       FROM purchase_gaps
       WHERE prev_purchase IS NOT NULL`,
-            [shopId]
+            [shopId],
         );
 
         return {
@@ -2009,16 +2009,16 @@ class ShopReportsService {
         ROUND(AVG(total_amount), 2) as avg_order_value
       FROM pos_sales
       WHERE shop_id = $1 
-        AND status = 'COMPLETED'
+        AND sale_status = 'COMPLETED'
         AND created_at >= CURRENT_DATE - INTERVAL '30 days'`,
-            [shopId]
+            [shopId],
         );
 
         // Get shop category
         const shopInfo = await db.query(
             `SELECT shop_name, business_type, district 
        FROM shops WHERE id = $1`,
-            [shopId]
+            [shopId],
         );
 
         // Industry benchmarks (simulated based on business type)
@@ -2101,7 +2101,7 @@ class ShopReportsService {
                 JSON.stringify(metrics),
                 JSON.stringify(filters),
                 schedule || null,
-            ]
+            ],
         );
 
         return result.rows[0];
@@ -2117,7 +2117,7 @@ class ShopReportsService {
             `SELECT * FROM custom_report_templates
        WHERE shop_id = $1 AND is_active = true
        ORDER BY created_at DESC`,
-            [shopId]
+            [shopId],
         );
 
         return result.rows;
@@ -2134,7 +2134,7 @@ class ShopReportsService {
         const template = await db.query(
             `SELECT * FROM custom_report_templates
        WHERE id = $1 AND shop_id = $2`,
-            [templateId, shopId]
+            [templateId, shopId],
         );
 
         if (template.rows.length === 0) {
@@ -2159,25 +2159,25 @@ class ShopReportsService {
                 case "revenue":
                     reportData.revenue = await this.getRevenueMetric(
                         shopId,
-                        options
+                        options,
                     );
                     break;
                 case "transactions":
                     reportData.transactions = await this.getTransactionMetric(
                         shopId,
-                        options
+                        options,
                     );
                     break;
                 case "customers":
                     reportData.customers = await this.getCustomerMetric(
                         shopId,
-                        options
+                        options,
                     );
                     break;
                 case "products":
                     reportData.products = await this.getProductMetric(
                         shopId,
-                        options
+                        options,
                     );
                     break;
                 case "dues":
@@ -2208,8 +2208,8 @@ class ShopReportsService {
         COUNT(*) as transaction_count,
         ROUND(AVG(total_amount), 2) as avg_order_value
       FROM pos_sales
-      WHERE shop_id = $1 AND status = 'COMPLETED' ${dateFilter}`,
-            [shopId]
+      WHERE shop_id = $1 AND sale_status = 'COMPLETED' ${dateFilter}`,
+            [shopId],
         );
         return result.rows[0];
     }
@@ -2224,11 +2224,11 @@ class ShopReportsService {
         const result = await db.query(
             `SELECT 
         COUNT(*) as total,
-        COUNT(*) FILTER (WHERE status = 'COMPLETED') as completed,
-        COUNT(*) FILTER (WHERE status = 'CANCELLED') as cancelled
+        COUNT(*) FILTER (WHERE sale_status = 'COMPLETED') as completed,
+        COUNT(*) FILTER (WHERE sale_status = 'CANCELLED') as cancelled
       FROM pos_sales
       WHERE shop_id = $1 ${dateFilter}`,
-            [shopId]
+            [shopId],
         );
         return result.rows[0];
     }
@@ -2241,7 +2241,7 @@ class ShopReportsService {
         COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE - INTERVAL '30 days') as new_this_month
       FROM shop_customers
       WHERE shop_id = $1`,
-            [shopId]
+            [shopId],
         );
         return result.rows[0];
     }
@@ -2254,7 +2254,7 @@ class ShopReportsService {
         COUNT(*) FILTER (WHERE track_inventory = true) as tracked
       FROM products
       WHERE shop_id = $1`,
-            [shopId]
+            [shopId],
         );
         return result.rows[0];
     }
@@ -2267,7 +2267,7 @@ class ShopReportsService {
         COUNT(*) FILTER (WHERE is_overdue = true) as overdue_count
       FROM dues
       WHERE shop_id = $1 AND status NOT IN ('PAID', 'CANCELLED')`,
-            [shopId]
+            [shopId],
         );
         return result.rows[0];
     }
@@ -2286,7 +2286,7 @@ class ShopReportsService {
         shop_name, shop_logo, business_type, phone as shop_phone,
         address as shop_address, district, division
       FROM shops WHERE id = $1`,
-            [shopId]
+            [shopId],
         );
 
         if (shopInfo.rows.length === 0) {
@@ -2354,7 +2354,7 @@ class ShopReportsService {
        JOIN subscription_plans sp ON sp.id = ss.plan_id
        WHERE ss.shop_id = $1 AND ss.status IN ('ACTIVE', 'TRIAL')
        ORDER BY ss.created_at DESC LIMIT 1`,
-            [shopId]
+            [shopId],
         );
 
         const features = subscription.rows[0]?.features || {};
@@ -2412,7 +2412,7 @@ class ShopReportsService {
        JOIN subscription_plans sp ON sp.id = ss.plan_id
        WHERE ss.shop_id = $1 AND ss.status IN ('ACTIVE', 'TRIAL')
        ORDER BY ss.created_at DESC LIMIT 1`,
-            [shopId]
+            [shopId],
         );
 
         const features = subscription.rows[0]?.features || {};
@@ -2459,7 +2459,7 @@ class ShopReportsService {
         const nextMonth = new Date(
             today.getFullYear(),
             today.getMonth() + 1,
-            15
+            15,
         );
         return nextMonth.toISOString().split("T")[0];
     }

@@ -74,7 +74,7 @@ class LoansService {
             const user = await db.oneOrNone(
                 `SELECT 
           u.id,
-          u.full_name,
+          CONCAT(u.first_name, ' ', u.last_name) as full_name,
           u.email,
           u.phone,
           u.nid_verified,
@@ -1627,7 +1627,7 @@ class LoansService {
             const user = await db.oneOrNone(
                 `SELECT 
           u.id,
-          u.full_name,
+          CONCAT(u.first_name, ' ', u.last_name) as full_name,
           u.date_of_birth,
           u.nid_verified,
           cs.score,

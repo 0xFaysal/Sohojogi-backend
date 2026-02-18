@@ -14,7 +14,7 @@ const { successResponse } = require('../../../utils/response');
  */
 const getMessageTemplates = asyncHandler(async (req, res) => {
   const result = await communicationService.getMessageTemplates(req.shop.id);
-  res.json(successResponse('Templates retrieved successfully', result));
+  successResponse(res, result, 'Templates retrieved successfully');
 });
 
 /**
@@ -23,7 +23,7 @@ const getMessageTemplates = asyncHandler(async (req, res) => {
  */
 const createMessageTemplate = asyncHandler(async (req, res) => {
   const result = await communicationService.createMessageTemplate(req.shop.id, req.body);
-  res.status(201).json(successResponse('Template created successfully', result));
+  successResponse(res, result, 'Template created successfully', 201);
 });
 
 /**
@@ -36,7 +36,7 @@ const updateMessageTemplate = asyncHandler(async (req, res) => {
     req.params.templateId,
     req.body
   );
-  res.json(successResponse('Template updated successfully', result));
+  successResponse(res, result, 'Template updated successfully');
 });
 
 /**
@@ -48,7 +48,7 @@ const deleteMessageTemplate = asyncHandler(async (req, res) => {
     req.shop.id,
     req.params.templateId
   );
-  res.json(successResponse('Template deleted successfully', result));
+  successResponse(res, result, 'Template deleted successfully');
 });
 
 /**
@@ -57,7 +57,7 @@ const deleteMessageTemplate = asyncHandler(async (req, res) => {
  */
 const getReminderSettings = asyncHandler(async (req, res) => {
   const result = await communicationService.getReminderSettings(req.shop.id);
-  res.json(successResponse('Reminder settings retrieved successfully', result));
+  successResponse(res, result, 'Reminder settings retrieved successfully');
 });
 
 /**
@@ -66,7 +66,7 @@ const getReminderSettings = asyncHandler(async (req, res) => {
  */
 const updateReminderSettings = asyncHandler(async (req, res) => {
   const result = await communicationService.updateReminderSettings(req.shop.id, req.body);
-  res.json(successResponse('Reminder settings updated successfully', result));
+  successResponse(res, result, 'Reminder settings updated successfully');
 });
 
 /**
@@ -75,7 +75,7 @@ const updateReminderSettings = asyncHandler(async (req, res) => {
  */
 const sendBulkSMS = asyncHandler(async (req, res) => {
   const result = await communicationService.sendBulkSMS(req.shop.id, req.body);
-  res.status(201).json(successResponse('Bulk SMS queued successfully', result));
+  successResponse(res, result, 'Bulk SMS queued successfully', 201);
 });
 
 /**
@@ -84,7 +84,7 @@ const sendBulkSMS = asyncHandler(async (req, res) => {
  */
 const getBulkSMSHistory = asyncHandler(async (req, res) => {
   const result = await communicationService.getBulkSMSHistory(req.shop.id, req.query);
-  res.json(successResponse('Bulk SMS history retrieved successfully', result));
+  successResponse(res, result, 'Bulk SMS history retrieved successfully');
 });
 
 /**
@@ -98,7 +98,7 @@ const sendCustomerReminder = asyncHandler(async (req, res) => {
     customer_id,
     reminderData
   );
-  res.status(201).json(successResponse('Reminder sent successfully', result));
+  successResponse(res, result, 'Reminder sent successfully', 201);
 });
 
 module.exports = {

@@ -3,11 +3,11 @@
  * Verifies JWT tokens and attaches user to request
  */
 
-const jwt = require('jsonwebtoken');
-const config = require('../config');
-const ApiError = require('../utils/ApiError');
-const { asyncHandler } = require('../utils/asyncHandler');
-const { db } = require('../config/database');
+const jwt = require("jsonwebtoken");
+const config = require("../config");
+const ApiError = require("../utils/ApiError");
+const {asyncHandler} = require("../utils/asyncHandler");
+const {db} = require("../config/database");
 
 /**
  * Authenticate user via JWT access token
@@ -16,47 +16,47 @@ const { db } = require('../config/database');
 const authenticate = asyncHandler(async (req, res, next) => {
     // Get token from Authorization header
     const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        throw ApiError.unauthorized('Access token required');
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        throw ApiError.unauthorized("Access token required");
     }
-    
-    const token = authHeader.split(' ')[1];
-    
+
+    const token = authHeader.split(" ")[1];
+
     if (!token) {
-        throw ApiError.unauthorized('Access token required');
+        throw ApiError.unauthorized("Access token required");
     }
-    
+
     try {
         // Verify token
         const decoded = jwt.verify(token, config.jwt.accessSecret);
-        
+
         // Check if user exists and is active
         const user = await db.oneOrNone(
             `SELECT id, first_name, last_name, email, phone, username, status, profile_photo
              FROM users WHERE id = $1`,
-            [decoded.id]
+            [decoded.id],
         );
-        
+
         if (!user) {
-            throw ApiError.unauthorized('User not found');
+            throw ApiError.unauthorized("User not found");
         }
-        
-        if (user.status !== 'ACTIVE') {
-            throw ApiError.forbidden('Account is not active');
+
+        if (user.status !== "ACTIVE") {
+            throw ApiError.forbidden("Account is not active");
         }
-        
+
         // Attach user to request
         req.user = user;
         req.tokenPayload = decoded;
-        
+
         next();
     } catch (error) {
-        if (error.name === 'TokenExpiredError') {
-            throw ApiError.unauthorized('Access token expired');
+        if (error.name === "TokenExpiredError") {
+            throw ApiError.unauthorized("Access token expired");
         }
-        if (error.name === 'JsonWebTokenError') {
-            throw ApiError.unauthorized('Invalid access token');
+        if (error.name === "JsonWebTokenError") {
+            throw ApiError.unauthorized("Invalid access token");
         }
         throw error;
     }
@@ -68,26 +68,26 @@ const authenticate = asyncHandler(async (req, res, next) => {
  */
 const optionalAuth = asyncHandler(async (req, res, next) => {
     const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
         return next();
     }
-    
-    const token = authHeader.split(' ')[1];
-    
+
+    const token = authHeader.split(" ")[1];
+
     if (!token) {
         return next();
     }
-    
+
     try {
         const decoded = jwt.verify(token, config.jwt.accessSecret);
-        
+
         const user = await db.oneOrNone(
             `SELECT id, first_name, last_name, email, phone, username, status, profile_photo
              FROM users WHERE id = $1 AND status = 'ACTIVE'`,
-            [decoded.id]
+            [decoded.id],
         );
-        
+
         if (user) {
             req.user = user;
             req.tokenPayload = decoded;
@@ -95,7 +95,7 @@ const optionalAuth = asyncHandler(async (req, res, next) => {
     } catch (error) {
         // Silently ignore token errors for optional auth
     }
-    
+
     next();
 });
 
@@ -106,16 +106,18 @@ const optionalAuth = asyncHandler(async (req, res, next) => {
 const authorize = (...allowedRoles) => {
     return asyncHandler(async (req, res, next) => {
         if (!req.user) {
-            throw ApiError.unauthorized('Authentication required');
+            throw ApiError.unauthorized("Authentication required");
         }
-        
+
         // For now, check user type from token
-        const userType = req.tokenPayload?.type || 'USER';
-        
+        const userType = req.tokenPayload?.type || "USER";
+
         if (!allowedRoles.includes(userType)) {
-            throw ApiError.forbidden('You do not have permission to perform this action');
+            throw ApiError.forbidden(
+                "You do not have permission to perform this action",
+            );
         }
-        
+
         next();
     });
 };
@@ -125,44 +127,44 @@ const authorize = (...allowedRoles) => {
  */
 const authenticateShop = asyncHandler(async (req, res, next) => {
     const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        throw ApiError.unauthorized('Access token required');
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        throw ApiError.unauthorized("Access token required");
     }
-    
-    const token = authHeader.split(' ')[1];
-    
+
+    const token = authHeader.split(" ")[1];
+
     try {
         const decoded = jwt.verify(token, config.jwt.accessSecret);
-        
-        if (decoded.type !== 'SHOP') {
-            throw ApiError.forbidden('Shop authentication required');
+
+        if (decoded.type !== "SHOP") {
+            throw ApiError.forbidden("Shop authentication required");
         }
-        
+
         const shop = await db.oneOrNone(
             `SELECT id, shop_name, shop_code, owner_id, status
              FROM shops WHERE id = $1`,
-            [decoded.id]
+            [decoded.id],
         );
-        
+
         if (!shop) {
-            throw ApiError.unauthorized('Shop not found');
+            throw ApiError.unauthorized("Shop not found");
         }
-        
-        if (shop.status !== 'ACTIVE') {
-            throw ApiError.forbidden('Shop is not active');
+
+        if (shop.status !== "ACTIVE") {
+            throw ApiError.forbidden("Shop is not active");
         }
-        
+
         req.shop = shop;
         req.tokenPayload = decoded;
-        
+
         next();
     } catch (error) {
-        if (error.name === 'TokenExpiredError') {
-            throw ApiError.unauthorized('Access token expired');
+        if (error.name === "TokenExpiredError") {
+            throw ApiError.unauthorized("Access token expired");
         }
-        if (error.name === 'JsonWebTokenError') {
-            throw ApiError.unauthorized('Invalid access token');
+        if (error.name === "JsonWebTokenError") {
+            throw ApiError.unauthorized("Invalid access token");
         }
         throw error;
     }
@@ -173,44 +175,44 @@ const authenticateShop = asyncHandler(async (req, res, next) => {
  */
 const authenticateBank = asyncHandler(async (req, res, next) => {
     const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        throw ApiError.unauthorized('Access token required');
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        throw ApiError.unauthorized("Access token required");
     }
-    
-    const token = authHeader.split(' ')[1];
-    
+
+    const token = authHeader.split(" ")[1];
+
     try {
         const decoded = jwt.verify(token, config.jwt.accessSecret);
-        
-        if (decoded.type !== 'BANK') {
-            throw ApiError.forbidden('Bank authentication required');
+
+        if (decoded.type !== "BANK") {
+            throw ApiError.forbidden("Bank authentication required");
         }
-        
+
         const bank = await db.oneOrNone(
             `SELECT id, bank_name, bank_code, status
              FROM banks WHERE id = $1`,
-            [decoded.id]
+            [decoded.id],
         );
-        
+
         if (!bank) {
-            throw ApiError.unauthorized('Bank not found');
+            throw ApiError.unauthorized("Bank not found");
         }
-        
-        if (bank.status !== 'ACTIVE') {
-            throw ApiError.forbidden('Bank account is not active');
+
+        if (bank.status !== "ACTIVE") {
+            throw ApiError.forbidden("Bank account is not active");
         }
-        
+
         req.bank = bank;
         req.tokenPayload = decoded;
-        
+
         next();
     } catch (error) {
-        if (error.name === 'TokenExpiredError') {
-            throw ApiError.unauthorized('Access token expired');
+        if (error.name === "TokenExpiredError") {
+            throw ApiError.unauthorized("Access token expired");
         }
-        if (error.name === 'JsonWebTokenError') {
-            throw ApiError.unauthorized('Invalid access token');
+        if (error.name === "JsonWebTokenError") {
+            throw ApiError.unauthorized("Invalid access token");
         }
         throw error;
     }
@@ -221,44 +223,44 @@ const authenticateBank = asyncHandler(async (req, res, next) => {
  */
 const authenticateAdmin = asyncHandler(async (req, res, next) => {
     const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        throw ApiError.unauthorized('Access token required');
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        throw ApiError.unauthorized("Access token required");
     }
-    
-    const token = authHeader.split(' ')[1];
-    
+
+    const token = authHeader.split(" ")[1];
+
     try {
         const decoded = jwt.verify(token, config.jwt.accessSecret);
-        
-        if (decoded.type !== 'ADMIN') {
-            throw ApiError.forbidden('Admin authentication required');
+
+        if (decoded.type !== "ADMIN") {
+            throw ApiError.forbidden("Admin authentication required");
         }
-        
+
         const admin = await db.oneOrNone(
             `SELECT id, username, email, first_name, last_name, role, permissions, status
              FROM admins WHERE id = $1`,
-            [decoded.id]
+            [decoded.id],
         );
-        
+
         if (!admin) {
-            throw ApiError.unauthorized('Admin not found');
+            throw ApiError.unauthorized("Admin not found");
         }
-        
-        if (admin.status !== 'ACTIVE') {
-            throw ApiError.forbidden('Admin account is not active');
+
+        if (admin.status !== "ACTIVE") {
+            throw ApiError.forbidden("Admin account is not active");
         }
-        
+
         req.admin = admin;
         req.tokenPayload = decoded;
-        
+
         next();
     } catch (error) {
-        if (error.name === 'TokenExpiredError') {
-            throw ApiError.unauthorized('Access token expired');
+        if (error.name === "TokenExpiredError") {
+            throw ApiError.unauthorized("Access token expired");
         }
-        if (error.name === 'JsonWebTokenError') {
-            throw ApiError.unauthorized('Invalid access token');
+        if (error.name === "JsonWebTokenError") {
+            throw ApiError.unauthorized("Invalid access token");
         }
         throw error;
     }
@@ -271,24 +273,26 @@ const authenticateAdmin = asyncHandler(async (req, res, next) => {
 const adminPermission = (...requiredPermissions) => {
     return asyncHandler(async (req, res, next) => {
         if (!req.admin) {
-            throw ApiError.unauthorized('Admin authentication required');
+            throw ApiError.unauthorized("Admin authentication required");
         }
-        
+
         // Super admin has all permissions
-        if (req.admin.role === 'SUPER_ADMIN') {
+        if (req.admin.role === "SUPER_ADMIN") {
             return next();
         }
-        
+
         const adminPermissions = req.admin.permissions || [];
-        
+
         const hasPermission = requiredPermissions.some(
-            permission => adminPermissions.includes(permission) || adminPermissions.includes('*')
+            (permission) =>
+                adminPermissions.includes(permission) ||
+                adminPermissions.includes("*"),
         );
-        
+
         if (!hasPermission) {
-            throw ApiError.forbidden('Insufficient permissions');
+            throw ApiError.forbidden("Insufficient permissions");
         }
-        
+
         next();
     });
 };
@@ -300,85 +304,89 @@ const adminPermission = (...requiredPermissions) => {
  */
 const authenticateAny = asyncHandler(async (req, res, next) => {
     const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        throw ApiError.unauthorized('Access token required');
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        throw ApiError.unauthorized("Access token required");
     }
-    
-    const token = authHeader.split(' ')[1];
-    
+
+    const token = authHeader.split(" ")[1];
+
     if (!token) {
-        throw ApiError.unauthorized('Access token required');
+        throw ApiError.unauthorized("Access token required");
     }
-    
+
     try {
         const decoded = jwt.verify(token, config.jwt.accessSecret);
-        const userType = decoded.type || 'USER';
-        
+        const userType = decoded.type || decoded.entity_type || "USER";
+
         let entity = null;
-        
+
         switch (userType) {
-            case 'USER':
+            case "USER":
                 entity = await db.oneOrNone(
-                    `SELECT id, first_name, last_name, full_name, email, phone, status, profile_photo
+                    `SELECT id, first_name, last_name, CONCAT(first_name, ' ', last_name) as full_name, email, phone, status, profile_photo
                      FROM users WHERE id = $1`,
-                    [decoded.id]
+                    [decoded.id],
                 );
-                if (!entity) throw ApiError.unauthorized('User not found');
-                if (entity.status !== 'ACTIVE') throw ApiError.forbidden('Account is not active');
+                if (!entity) throw ApiError.unauthorized("User not found");
+                if (entity.status !== "ACTIVE")
+                    throw ApiError.forbidden("Account is not active");
                 break;
-                
-            case 'SHOP':
+
+            case "SHOP":
                 entity = await db.oneOrNone(
-                    `SELECT id, shop_name as name, shop_code, owner_id, status, logo_url as profile_photo
+                    `SELECT id, shop_name as name, shop_code, owner_id, status, shop_logo as profile_photo
                      FROM shops WHERE id = $1`,
-                    [decoded.id]
+                    [decoded.id],
                 );
-                if (!entity) throw ApiError.unauthorized('Shop not found');
-                if (entity.status !== 'ACTIVE') throw ApiError.forbidden('Shop is not active');
+                if (!entity) throw ApiError.unauthorized("Shop not found");
+                if (entity.status !== "ACTIVE")
+                    throw ApiError.forbidden("Shop is not active");
                 break;
-                
-            case 'BANK':
+
+            case "BANK":
                 entity = await db.oneOrNone(
                     `SELECT bu.id, bu.full_name as name, bu.email, bu.status, b.bank_name, b.id as bank_id
                      FROM bank_users bu
                      JOIN banks b ON bu.bank_id = b.id
                      WHERE bu.id = $1`,
-                    [decoded.id]
+                    [decoded.id],
                 );
-                if (!entity) throw ApiError.unauthorized('Bank user not found');
-                if (entity.status !== 'ACTIVE') throw ApiError.forbidden('Bank account is not active');
+                if (!entity) throw ApiError.unauthorized("Bank user not found");
+                if (entity.status !== "ACTIVE")
+                    throw ApiError.forbidden("Bank account is not active");
                 break;
-                
-            case 'ADMIN':
+
+            case "ADMIN":
                 entity = await db.oneOrNone(
                     `SELECT id, username, email, first_name, last_name, role, status
                      FROM admins WHERE id = $1`,
-                    [decoded.id]
+                    [decoded.id],
                 );
-                if (!entity) throw ApiError.unauthorized('Admin not found');
-                if (entity.status !== 'ACTIVE') throw ApiError.forbidden('Admin account is not active');
+                if (!entity) throw ApiError.unauthorized("Admin not found");
+                if (entity.status !== "ACTIVE")
+                    throw ApiError.forbidden("Admin account is not active");
                 break;
-                
+
             default:
-                throw ApiError.unauthorized('Invalid user type');
+                throw ApiError.unauthorized("Invalid user type");
         }
-        
+
         // Attach unified user object
         req.user = {
             type: userType,
             id: entity.id,
-            ...entity
+            ...entity,
         };
         req.tokenPayload = decoded;
-        
+
         next();
     } catch (error) {
-        if (error.name === 'TokenExpiredError') {
-            throw ApiError.unauthorized('Access token expired');
+        if (error.name === "TokenExpiredError") {
+            throw ApiError.unauthorized("Access token expired");
         }
-        if (error.name === 'JsonWebTokenError') {
-            throw ApiError.unauthorized('Invalid access token');
+        if (error.name === "JsonWebTokenError") {
+            throw ApiError.unauthorized("Invalid access token");
         }
         throw error;
     }
@@ -392,5 +400,5 @@ module.exports = {
     authenticateBank,
     authenticateAdmin,
     adminPermission,
-    authenticateAny
+    authenticateAny,
 };
