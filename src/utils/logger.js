@@ -40,17 +40,14 @@ const transports = [
     }),
 ];
 
-// 5. Add file transports (only in development/production):
+// 5. Add file transports (skip entirely on Vercel — read-only filesystem):
 //    - Error log: logs only 'error' level to 'error-%DATE%.log'
 //    - Combined log: logs all levels to 'combined-%DATE%.log'
 //    - Use DailyRotateFile with:
 //      - datePattern: 'YYYY-MM-DD'
 //      - maxSize: '20m'
 //      - maxFiles: '14d' (keep 14 days)
-if (
-    ["development"].includes(process.env.NODE_ENV) ||
-    (process.env.NODE_ENV === "production" && !process.env.VERCEL)
-) {
+if (!process.env.VERCEL) {
     transports.push(
         new DailyRotateFile({
             filename: path.join(config.logging.filePath, "error-%DATE%.log"),
