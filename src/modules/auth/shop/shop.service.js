@@ -727,9 +727,9 @@ class ShopService {
             );
 
             await db.none(
-                `INSERT INTO shop_sessions (shop_id, session_token, ip_address, user_agent, expires_at)
+                `INSERT INTO shop_sessions (id, shop_id, ip_address, user_agent, expires_at)
                 VALUES ($1, $2, $3, $4, $5)`,
-                [shop.id, sessionToken, ip, userAgent, expiresAt],
+                [sessionToken, shop.id, ip, userAgent, expiresAt],
             );
 
             // Update last_login timestamp
