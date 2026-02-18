@@ -1,47 +1,44 @@
 // 1. Require necessary modules:
-const winston = require('winston');
-const DailyRotateFile = require('winston-daily-rotate-file');
-const path = require('path');
-const config = require('../config');
-
+const winston = require("winston");
+const DailyRotateFile = require("winston-daily-rotate-file");
+const path = require("path");
+const config = require("../config");
 
 // 2. Define log format using winston.format.combine():
 //    - Add timestamp with format 'YYYY-MM-DD HH:mm:ss'
 //    - Add errors({ stack: true }) to capture stack traces
 //    - Add a custom printf that outputs: [timestamp] [LEVEL]: message
-const { combine, timestamp, printf, errors, colorize } = winston.format;
+const {combine, timestamp, printf, errors, colorize} = winston.format;
 const logFormat = combine(
-    timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
-    errors({ stack: true }),
-    printf(({ timestamp, level, message, stack }) => {
+    timestamp({format: "YYYY-MM-DD HH:mm:ss"}),
+    errors({stack: true}),
+    printf(({timestamp, level, message, stack}) => {
         return stack
             ? `[${timestamp}] [${level.toUpperCase()}]: ${stack}`
             : `[${timestamp}] [${level.toUpperCase()}]: ${message}`;
-    })
+    }),
 );
-
 
 // 3. Define console format (separate from file format):
 //    - Add colorize({ all: true }) for colored output
 //    - Same timestamp and printf structure
 const consoleFormat = combine(
-    colorize({ all: true }),
-    timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
-    printf(({ timestamp, level, message, stack }) => {
+    colorize({all: true}),
+    timestamp({format: "YYYY-MM-DD HH:mm:ss"}),
+    printf(({timestamp, level, message, stack}) => {
         return stack
             ? `[${timestamp}] [${level}]: ${stack}`
             : `[${timestamp}] [${level}]: ${message}`;
-    })
+    }),
 );
 
 // 4. Create transports array:
 //    - Console transport with consoleFormat
 const transports = [
     new winston.transports.Console({
-        format: consoleFormat
-    })
+        format: consoleFormat,
+    }),
 ];
-
 
 // 5. Add file transports (only in development/production):
 //    - Error log: logs only 'error' level to 'error-%DATE%.log'
@@ -50,23 +47,26 @@ const transports = [
 //      - datePattern: 'YYYY-MM-DD'
 //      - maxSize: '20m'
 //      - maxFiles: '14d' (keep 14 days)
-if (['development', 'production'].includes(process.env.NODE_ENV)) {
+if (
+    ["development"].includes(process.env.NODE_ENV) ||
+    (process.env.NODE_ENV === "production" && !process.env.VERCEL)
+) {
     transports.push(
         new DailyRotateFile({
-            filename: path.join(config.logging.filePath, 'error-%DATE%.log'),
-            datePattern: 'YYYY-MM-DD',
-            level: 'error',
-            maxSize: '20m',
-            maxFiles: '14d',
-            format: logFormat
+            filename: path.join(config.logging.filePath, "error-%DATE%.log"),
+            datePattern: "YYYY-MM-DD",
+            level: "error",
+            maxSize: "20m",
+            maxFiles: "14d",
+            format: logFormat,
         }),
         new DailyRotateFile({
-            filename: path.join(config.logging.filePath, 'combined-%DATE%.log'),
-            datePattern: 'YYYY-MM-DD',
-            maxSize: '20m',
-            maxFiles: '14d',
-            format: logFormat
-        })
+            filename: path.join(config.logging.filePath, "combined-%DATE%.log"),
+            datePattern: "YYYY-MM-DD",
+            maxSize: "20m",
+            maxFiles: "14d",
+            format: logFormat,
+        }),
     );
 }
 
@@ -79,16 +79,15 @@ const logger = winston.createLogger({
     level: config.logging.level,
     format: logFormat,
     transports: transports,
-    exitOnError: false
+    exitOnError: false,
 });
-
 
 // 7. Add a stream property for Morgan integration:
 //    logger.stream = { write: (message) => logger.http(message.trim()) }
 logger.stream = {
     write: (message) => {
         logger.http(message.trim());
-    }
+    },
 };
 
 // 8. Add helper methods for structured logging:
@@ -108,13 +107,12 @@ logger.logDb = (query, params = [], duration = 0) => {
     logger.info(logMessage);
 };
 logger.logAuth = (action, userId = null, success = true, ip = null) => {
-    const status = success ? 'SUCCESS' : 'FAILURE';
+    const status = success ? "SUCCESS" : "FAILURE";
     let logMessage = `Auth Action: ${action} | Status: ${status}`;
     if (userId) logMessage += ` | UserID: ${userId}`;
     if (ip) logMessage += ` | IP: ${ip}`;
     logger.info(logMessage);
 };
-
 
 // 9. Export the logger
 module.exports = logger;
