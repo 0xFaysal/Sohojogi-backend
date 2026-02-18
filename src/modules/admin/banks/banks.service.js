@@ -107,7 +107,7 @@ class AdminBankService {
 
         // Generate temporary password
         const tempPassword = generateRandomString(12);
-        const passwordHash = await PasswordService.hash(tempPassword);
+        const passwordHash = await PasswordService.hashPassword(tempPassword);
 
         return await db.tx(async (t) => {
             // Create bank
@@ -153,14 +153,15 @@ class AdminBankService {
                 `
         INSERT INTO admin_audit_logs (
           admin_id, action_type, target_type, target_id,
-          new_value, description
-        ) VALUES ($1, 'CREATE', 'BANK', $2, $3, $4)
+          new_value, description, ip_address
+        ) VALUES ($1, 'CREATE', 'BANK', $2, $3, $4, $5)
       `,
                 [
                     adminId,
                     bank.id,
                     JSON.stringify({bank_name: bankName}),
                     `Created platform bank: ${bankName}`,
+                    bankData.ipAddress || "0.0.0.0",
                 ],
             );
 
@@ -398,8 +399,8 @@ class AdminBankService {
                 `
         INSERT INTO admin_audit_logs (
           admin_id, action_type, target_type, target_id,
-          old_value, new_value, description
-        ) VALUES ($1, 'UPDATE', 'BANK', $2, $3, $4, $5)
+          old_value, new_value, description, ip_address
+        ) VALUES ($1, 'UPDATE', 'BANK', $2, $3, $4, $5, $6)
       `,
                 [
                     adminId,
@@ -413,6 +414,7 @@ class AdminBankService {
                     ),
                     JSON.stringify(updateData),
                     `Updated bank details: ${updatedBank.bank_name}`,
+                    updateData.ipAddress || "0.0.0.0",
                 ],
             );
 
@@ -679,8 +681,8 @@ class AdminBankService {
                 `
         INSERT INTO admin_audit_logs (
           admin_id, action_type, target_type, target_id,
-          old_value, new_value, description
-        ) VALUES ($1, 'SUSPEND', 'BANK', $2, $3, $4, $5)
+          old_value, new_value, description, ip_address
+        ) VALUES ($1, 'SUSPEND', 'BANK', $2, $3, $4, $5, $6)
       `,
                 [
                     adminId,
@@ -688,6 +690,7 @@ class AdminBankService {
                     JSON.stringify({status: oldStatus}),
                     JSON.stringify({status: "SUSPENDED", reason}),
                     `Suspended bank: ${bank.bank_name}. Reason: ${reason || "Not specified"}`,
+                    suspendData.ipAddress || "0.0.0.0",
                 ],
             );
 
@@ -755,8 +758,8 @@ class AdminBankService {
                 `
         INSERT INTO admin_audit_logs (
           admin_id, action_type, target_type, target_id,
-          old_value, new_value, description
-        ) VALUES ($1, 'ACTIVATE', 'BANK', $2, $3, $4, $5)
+          old_value, new_value, description, ip_address
+        ) VALUES ($1, 'ACTIVATE', 'BANK', $2, $3, $4, $5, $6)
       `,
                 [
                     adminId,
@@ -764,6 +767,7 @@ class AdminBankService {
                     JSON.stringify({status: oldStatus}),
                     JSON.stringify({status: "ACTIVE"}),
                     `Activated bank: ${bank.bank_name}`,
+                    activateData.ipAddress || "0.0.0.0",
                 ],
             );
 
@@ -849,14 +853,15 @@ class AdminBankService {
                 `
         INSERT INTO admin_audit_logs (
           admin_id, action_type, target_type, target_id,
-          old_value, description
-        ) VALUES ($1, 'DELETE', 'BANK', $2, $3, $4)
+          old_value, description, ip_address
+        ) VALUES ($1, 'DELETE', 'BANK', $2, $3, $4, $5)
       `,
                 [
                     adminId,
                     bankId,
                     JSON.stringify({bank_name: bank.bank_name}),
                     `Deleted bank: ${bank.bank_name}. Reason: ${reason || "Not specified"}`,
+                    deleteData.ipAddress || "0.0.0.0",
                 ],
             );
 
@@ -1000,13 +1005,14 @@ class AdminBankService {
         await db.none(
             `
       INSERT INTO admin_audit_logs (
-        admin_id, action_type, target_type, target_id, description
-      ) VALUES ($1, 'FORCE_LOGOUT', 'BANK', $2, $3)
+        admin_id, action_type, target_type, target_id, description, ip_address
+      ) VALUES ($1, 'FORCE_LOGOUT', 'BANK', $2, $3, $4)
     `,
             [
                 adminId,
                 bankId,
                 `Force logged out bank from ${result.rowCount} session(s)`,
+                "0.0.0.0",
             ],
         );
 

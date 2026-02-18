@@ -133,7 +133,7 @@ class BankService {
             entityType: "BANK",
             entityId: bank.id,
             sentTo: bank.business_email,
-            purpose: "LOGIN_2FA",
+            purpose: "LOGIN",
             channel: "EMAIL",
             name: bank.bank_name,
         });
@@ -422,7 +422,7 @@ class BankService {
         }
 
         const bank = await db.oneOrNone(
-            "SELECT id, bank_name, status FROM banks WHERE id = $1 AND status = 'ACTIVE'",
+            "SELECT id, bank_name, bank_email as business_email, status FROM banks WHERE id = $1 AND status = 'ACTIVE'",
             [decoded.bank_id],
         );
 
@@ -439,6 +439,12 @@ class BankService {
             access_token: accessToken,
             token_type: "Bearer",
             expires_in: 900, // 15 minutes
+            bank: {
+                id: bank.id,
+                bank_name: bank.bank_name,
+                business_email: bank.business_email,
+                role: "bank",
+            },
         };
     }
 

@@ -2,9 +2,9 @@
  * Admin Bank Management Routes (Simplified)
  * ==========================================
  * Routes for admin management of the platform bank
- * 
+ *
  * NOTE: Single bank system. No branches, contacts, documents.
- * 
+ *
  * Features:
  * - A-BNK-001: View Bank [H]
  * - A-BNK-002: Create Bank Account [H] (only one allowed)
@@ -16,32 +16,36 @@
  * - A-BNK-010: Activate Bank [M]
  * - A-BNK-011: Delete Bank [H]
  * - A-BNK-012: View Bank Activity [M]
- * 
+ *
  * Role Access:
  * - Super Admin: Full access
  * - Admin: View + Edit
  * - Moderator: View only
  */
 
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const banksController = require('./banks.controller');
-const validate = require('../../../middlewares/validate');
-const { authenticateAdmin, requireRole, requireSuperAdmin } = require('../../../middlewares/adminAuth');
+const banksController = require("./banks.controller");
+const validate = require("../../../middlewares/validate");
 const {
-  getBanksSchema,
-  createBankSchema,
-  getBankDetailsSchema,
-  updateBankSchema,
-  getBankLoanPortfolioSchema,
-  getBankCommissionSchema,
-  suspendBankSchema,
-  activateBankSchema,
-  deleteBankSchema,
-  getBankActivitySchema,
-  forceLogoutBankSchema,
-  getBankStatsSchema
-} = require('./banks.validation');
+    authenticateAdmin,
+    requireRole,
+    requireSuperAdmin,
+} = require("../../../middlewares/adminAuth");
+const {
+    getBanksSchema,
+    createBankSchema,
+    getBankDetailsSchema,
+    updateBankSchema,
+    getBankLoanPortfolioSchema,
+    getBankCommissionSchema,
+    suspendBankSchema,
+    activateBankSchema,
+    deleteBankSchema,
+    getBankActivitySchema,
+    forceLogoutBankSchema,
+    getBankStatsSchema,
+} = require("./banks.validation");
 
 // All routes require admin authentication
 router.use(authenticateAdmin);
@@ -56,10 +60,10 @@ router.use(authenticateAdmin);
  * @access  Super Admin, Admin, Moderator
  */
 router.get(
-  '/stats',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getBankStatsSchema),
-  banksController.getBankStats
+    "/stats",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getBankStatsSchema.query, "query"),
+    banksController.getBankStats,
 );
 
 // ============================
@@ -72,10 +76,10 @@ router.get(
  * @access  Super Admin, Admin, Moderator
  */
 router.get(
-  '/',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getBanksSchema),
-  banksController.getBank
+    "/",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getBanksSchema.query, "query"),
+    banksController.getBank,
 );
 
 /**
@@ -84,10 +88,10 @@ router.get(
  * @access  Super Admin only
  */
 router.post(
-  '/',
-  requireSuperAdmin,
-  validate(createBankSchema),
-  banksController.createBank
+    "/",
+    requireSuperAdmin,
+    validate(createBankSchema.body, "body"),
+    banksController.createBank,
 );
 
 // ============================
@@ -100,10 +104,10 @@ router.post(
  * @access  Super Admin, Admin, Moderator
  */
 router.get(
-  '/:bankId',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getBankDetailsSchema),
-  banksController.getBankDetails
+    "/:bankId",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getBankDetailsSchema.params, "params"),
+    banksController.getBankDetails,
 );
 
 /**
@@ -112,10 +116,11 @@ router.get(
  * @access  Super Admin, Admin
  */
 router.put(
-  '/:bankId',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(updateBankSchema),
-  banksController.updateBank
+    "/:bankId",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(updateBankSchema.params, "params"),
+    validate(updateBankSchema.body, "body"),
+    banksController.updateBank,
 );
 
 /**
@@ -124,10 +129,11 @@ router.put(
  * @access  Super Admin only
  */
 router.delete(
-  '/:bankId',
-  requireSuperAdmin,
-  validate(deleteBankSchema),
-  banksController.deleteBank
+    "/:bankId",
+    requireSuperAdmin,
+    validate(deleteBankSchema.params, "params"),
+    validate(deleteBankSchema.body, "body"),
+    banksController.deleteBank,
 );
 
 // ============================
@@ -140,10 +146,11 @@ router.delete(
  * @access  Super Admin, Admin, Moderator
  */
 router.get(
-  '/:bankId/loans',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getBankLoanPortfolioSchema),
-  banksController.getBankLoanPortfolio
+    "/:bankId/loans",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getBankLoanPortfolioSchema.params, "params"),
+    validate(getBankLoanPortfolioSchema.query, "query"),
+    banksController.getBankLoanPortfolio,
 );
 
 // ============================
@@ -156,10 +163,11 @@ router.get(
  * @access  Super Admin, Admin
  */
 router.get(
-  '/:bankId/commission',
-  requireRole('SUPER_ADMIN', 'ADMIN'),
-  validate(getBankCommissionSchema),
-  banksController.getBankCommission
+    "/:bankId/commission",
+    requireRole("SUPER_ADMIN", "ADMIN"),
+    validate(getBankCommissionSchema.params, "params"),
+    validate(getBankCommissionSchema.query, "query"),
+    banksController.getBankCommission,
 );
 
 // ============================
@@ -172,10 +180,11 @@ router.get(
  * @access  Super Admin only
  */
 router.post(
-  '/:bankId/suspend',
-  requireSuperAdmin,
-  validate(suspendBankSchema),
-  banksController.suspendBank
+    "/:bankId/suspend",
+    requireSuperAdmin,
+    validate(suspendBankSchema.params, "params"),
+    validate(suspendBankSchema.body, "body"),
+    banksController.suspendBank,
 );
 
 /**
@@ -184,10 +193,11 @@ router.post(
  * @access  Super Admin only
  */
 router.post(
-  '/:bankId/activate',
-  requireSuperAdmin,
-  validate(activateBankSchema),
-  banksController.activateBank
+    "/:bankId/activate",
+    requireSuperAdmin,
+    validate(activateBankSchema.params, "params"),
+    validate(activateBankSchema.body, "body"),
+    banksController.activateBank,
 );
 
 // ============================
@@ -200,10 +210,11 @@ router.post(
  * @access  Super Admin, Admin, Moderator
  */
 router.get(
-  '/:bankId/activity',
-  requireRole('SUPER_ADMIN', 'ADMIN', 'MODERATOR'),
-  validate(getBankActivitySchema),
-  banksController.getBankActivity
+    "/:bankId/activity",
+    requireRole("SUPER_ADMIN", "ADMIN", "MODERATOR"),
+    validate(getBankActivitySchema.params, "params"),
+    validate(getBankActivitySchema.query, "query"),
+    banksController.getBankActivity,
 );
 
 /**
@@ -212,10 +223,10 @@ router.get(
  * @access  Super Admin only
  */
 router.post(
-  '/:bankId/force-logout',
-  requireSuperAdmin,
-  validate(forceLogoutBankSchema),
-  banksController.forceLogoutBank
+    "/:bankId/force-logout",
+    requireSuperAdmin,
+    validate(forceLogoutBankSchema.params, "params"),
+    banksController.forceLogoutBank,
 );
 
 module.exports = router;
