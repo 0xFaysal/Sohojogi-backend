@@ -20,6 +20,7 @@ class SocketService {
     this.io = null;
     this.connectedUsers = new Map(); // userId -> socketId mapping
     this.connectedShops = new Map(); // shopId -> socketId mapping
+    this.connectedBanks = new Map(); // bankId -> socketId mapping
     this.connectedAdmins = new Map(); // adminId -> socketId mapping
   }
 
@@ -134,6 +135,7 @@ class SocketService {
     switch (entityType) {
       case 'USER': return this.connectedUsers;
       case 'SHOP': return this.connectedShops;
+      case 'BANK': return this.connectedBanks;
       case 'ADMIN': return this.connectedAdmins;
       default: return null;
     }
@@ -167,6 +169,18 @@ class SocketService {
       timestamp: new Date().toISOString()
     });
     logger.debug(`📤 Sent ${event} to shop_${shopId}`);
+  }
+
+  /**
+   * Send notification to a specific bank
+   */
+  sendToBank(bankId, event, data) {
+    const room = `bank_${bankId}`;
+    this.io?.to(room).emit(event, {
+      ...data,
+      timestamp: new Date().toISOString()
+    });
+    logger.debug(`📤 Sent ${event} to bank_${bankId}`);
   }
 
   /**
@@ -236,6 +250,9 @@ class SocketService {
         break;
       case 'SHOP':
         this.sendToShop(recipientId, eventName, data);
+        break;
+      case 'BANK':
+        this.sendToBank(recipientId, eventName, data);
         break;
       case 'ADMIN':
         this.sendToAdmin(recipientId, eventName, data);
@@ -320,6 +337,13 @@ class SocketService {
   }
 
   /**
+   * Check if bank is online
+   */
+  isBankOnline(bankId) {
+    return this.connectedBanks.has(bankId);
+  }
+
+  /**
    * Get online users count
    */
   getOnlineUsersCount() {
@@ -340,8 +364,9 @@ class SocketService {
     return {
       users: this.connectedUsers.size,
       shops: this.connectedShops.size,
+      banks: this.connectedBanks.size,
       admins: this.connectedAdmins.size,
-      total: this.connectedUsers.size + this.connectedShops.size + this.connectedAdmins.size
+      total: this.connectedUsers.size + this.connectedShops.size + this.connectedBanks.size + this.connectedAdmins.size
     };
   }
 }

@@ -356,6 +356,15 @@ class ChatService {
         }
       });
 
+      // Also send a notification event (for badge/sound)
+      const senderInfo = await this._getParticipantInfo(senderType, senderId);
+      socketService.emitNotification(recipientType, recipientId, {
+        notification_type: 'NEW_MESSAGE',
+        title: `New message from ${senderInfo.name}`,
+        message: content.length > 100 ? content.substring(0, 100) + '...' : content,
+        data: { conversation_id: conversationId, sender_type: senderType, sender_id: senderId }
+      });
+
       return {
         id: message.id,
         conversation_id: conversationId,
@@ -807,6 +816,8 @@ class ChatService {
     switch (type) {
       case 'USER': return socketService.isUserOnline(id);
       case 'SHOP': return socketService.isShopOnline(id);
+      case 'BANK': return socketService.isBankOnline(id);
+      case 'ADMIN': return socketService.connectedAdmins.has(id);
       default: return false;
     }
   }
@@ -823,7 +834,7 @@ class ChatService {
         socketService.sendToShop(id, event, data);
         break;
       case 'BANK':
-        socketService.sendToRoom(`bank_${id}`, event, data);
+        socketService.sendToBank(id, event, data);
         break;
       case 'ADMIN':
         socketService.sendToAdmin(id, event, data);
