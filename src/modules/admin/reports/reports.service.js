@@ -36,7 +36,7 @@ class AdminReportsService {
         (SELECT COALESCE(SUM(total_amount), 0) FROM dues) as total_due_amount,
         (SELECT COALESCE(SUM(original_amount - current_balance), 0) FROM dues) as total_paid_amount,
         (SELECT COUNT(*) FROM disputes) as total_disputes,
-        (SELECT COUNT(*) FROM disputes WHERE status = 'OPEN' OR status = 'IN_PROGRESS') as open_disputes
+        (SELECT COUNT(*) FROM disputes WHERE status = 'OPEN' OR status = 'UNDER_REVIEW') as open_disputes
     `);
 
         // Period comparisons (last 30 days vs previous 30 days)
@@ -57,10 +57,12 @@ class AdminReportsService {
 
         // Tier distribution
         const tierDistribution = await db.manyOrNone(`
-      SELECT tier_type, COUNT(*) as count
-      FROM shops
-      WHERE status = 'ACTIVE'
-      GROUP BY tier_type
+      SELECT sp.plan_code as tier_type, COUNT(*) as count
+      FROM shops s
+      JOIN shop_subscriptions ss ON s.id = ss.shop_id AND ss.status = 'ACTIVE'
+      JOIN subscription_plans sp ON ss.plan_id = sp.id
+      WHERE s.status = 'ACTIVE'
+      GROUP BY sp.plan_code
       ORDER BY count DESC
     `);
 
@@ -199,14 +201,16 @@ class AdminReportsService {
       SELECT 
         s.id,
         s.shop_name,
-        s.tier_type,
+        COALESCE(sp.plan_code, 'FREE') as tier_type,
         COUNT(p.id) as transaction_count,
         SUM(p.amount) as total_revenue
       FROM payments p
       JOIN dues d ON p.due_id = d.id
       JOIN shops s ON d.shop_id = s.id
+      LEFT JOIN shop_subscriptions ss ON s.id = ss.shop_id AND ss.status = 'ACTIVE'
+      LEFT JOIN subscription_plans sp ON ss.plan_id = sp.id
       WHERE p.created_at >= $1 AND p.created_at <= $2
-      GROUP BY s.id, s.shop_name, s.tier_type
+      GROUP BY s.id, s.shop_name, sp.plan_code
       ORDER BY total_revenue DESC
       LIMIT 10
     `,
@@ -305,17 +309,17 @@ class AdminReportsService {
         const usersByCreditScore = await db.manyOrNone(`
       SELECT 
         CASE 
-          WHEN credit_score >= 750 THEN 'Excellent (750+)'
-          WHEN credit_score >= 650 THEN 'Good (650-749)'
-          WHEN credit_score >= 550 THEN 'Fair (550-649)'
-          WHEN credit_score >= 450 THEN 'Poor (450-549)'
+          WHEN cs.current_score >= 750 THEN 'Excellent (750+)'
+          WHEN cs.current_score >= 650 THEN 'Good (650-749)'
+          WHEN cs.current_score >= 550 THEN 'Fair (550-649)'
+          WHEN cs.current_score >= 450 THEN 'Poor (450-549)'
           ELSE 'Very Poor (<450)'
         END as range,
         COUNT(*) as count
-      FROM users
-      WHERE credit_score IS NOT NULL
+      FROM users u
+      JOIN credit_scores cs ON u.id = cs.user_id
       GROUP BY range
-      ORDER BY MIN(credit_score) DESC
+      ORDER BY MIN(cs.current_score) DESC
     `);
 
         // Retention metrics
@@ -323,18 +327,19 @@ class AdminReportsService {
       SELECT
         (SELECT COUNT(*) FROM users WHERE created_at >= NOW() - INTERVAL '7 days') as new_7d,
         (SELECT COUNT(*) FROM users WHERE created_at >= NOW() - INTERVAL '30 days') as new_30d,
-        (SELECT COUNT(DISTINCT user_id) FROM user_sessions WHERE last_active >= NOW() - INTERVAL '7 days') as active_7d,
-        (SELECT COUNT(DISTINCT user_id) FROM user_sessions WHERE last_active >= NOW() - INTERVAL '30 days') as active_30d
+        (SELECT COUNT(DISTINCT user_id) FROM user_sessions WHERE last_activity >= NOW() - INTERVAL '7 days') as active_7d,
+        (SELECT COUNT(DISTINCT user_id) FROM user_sessions WHERE last_activity >= NOW() - INTERVAL '30 days') as active_30d
     `);
 
         // Summary
         const summary = await db.one(`
       SELECT 
         COUNT(*) as total_users,
-        COUNT(*) FILTER (WHERE status = 'ACTIVE') as active_users,
-        AVG(credit_score) as avg_credit_score
-      FROM users
-      WHERE status != 'DELETED'
+        COUNT(*) FILTER (WHERE u.status = 'ACTIVE') as active_users,
+        AVG(cs.current_score) as avg_credit_score
+      FROM users u
+      LEFT JOIN credit_scores cs ON u.id = cs.user_id
+      WHERE u.deleted_at IS NULL
     `);
 
         return {
@@ -409,10 +414,12 @@ class AdminReportsService {
 
         // Shops by tier
         const shopsByTier = await db.manyOrNone(`
-      SELECT tier_type, COUNT(*) as count
-      FROM shops
-      WHERE status = 'ACTIVE'
-      GROUP BY tier_type
+      SELECT COALESCE(sp.plan_code, 'FREE') as tier_type, COUNT(*) as count
+      FROM shops s
+      LEFT JOIN shop_subscriptions ss ON s.id = ss.shop_id AND ss.status = 'ACTIVE'
+      LEFT JOIN subscription_plans sp ON ss.plan_id = sp.id
+      WHERE s.status = 'ACTIVE'
+      GROUP BY sp.plan_code
       ORDER BY count DESC
     `);
 
@@ -429,13 +436,15 @@ class AdminReportsService {
       SELECT 
         s.id,
         s.shop_name,
-        s.tier_type,
+        COALESCE(sp.plan_code, 'FREE') as tier_type,
         COUNT(d.id) as total_dues,
         COALESCE(SUM(d.total_amount), 0) as total_amount
       FROM shops s
       LEFT JOIN dues d ON s.id = d.shop_id
+      LEFT JOIN shop_subscriptions ss ON s.id = ss.shop_id AND ss.status = 'ACTIVE'
+      LEFT JOIN subscription_plans sp ON ss.plan_id = sp.id
       WHERE s.status = 'ACTIVE'
-      GROUP BY s.id, s.shop_name, s.tier_type
+      GROUP BY s.id, s.shop_name, sp.plan_code
       ORDER BY total_amount DESC
       LIMIT 10
     `);
@@ -444,10 +453,12 @@ class AdminReportsService {
         const summary = await db.one(`
       SELECT 
         COUNT(*) as total_shops,
-        COUNT(*) FILTER (WHERE status = 'ACTIVE') as active_shops,
-        COUNT(*) FILTER (WHERE tier_type = 'PRO' OR tier_type = 'ENTERPRISE') as paid_shops
-      FROM shops
-      WHERE status != 'DELETED'
+        COUNT(*) FILTER (WHERE s.status = 'ACTIVE') as active_shops,
+        COUNT(DISTINCT CASE WHEN sp.plan_code IN ('PRO', 'ENTERPRISE') THEN s.id END) as paid_shops
+      FROM shops s
+      LEFT JOIN shop_subscriptions ss ON s.id = ss.shop_id AND ss.status = 'ACTIVE'
+      LEFT JOIN subscription_plans sp ON ss.plan_id = sp.id
+      WHERE s.status NOT IN ('CLOSED')
     `);
 
         return {
@@ -537,9 +548,9 @@ class AdminReportsService {
             `
       SELECT 
         COUNT(*) as total_payments,
-        COUNT(*) FILTER (WHERE status = 'SUCCESS') as successful,
+        COUNT(*) FILTER (WHERE status = 'COMPLETED') as successful,
         COUNT(*) FILTER (WHERE status = 'FAILED') as failed,
-        COALESCE(SUM(amount) FILTER (WHERE status = 'SUCCESS'), 0) as total_paid
+        COALESCE(SUM(amount) FILTER (WHERE status = 'COMPLETED'), 0) as total_paid
       FROM payments
       WHERE created_at >= $1 AND created_at <= $2
     `,
@@ -553,7 +564,7 @@ class AdminReportsService {
         AVG(EXTRACT(EPOCH FROM (p.created_at - d.created_at)) / 86400) as avg_days
       FROM payments p
       JOIN dues d ON p.due_id = d.id
-      WHERE p.status = 'SUCCESS'
+      WHERE p.status = 'COMPLETED'
         AND p.created_at >= $1 AND p.created_at <= $2
     `,
             [dateFrom, dateTo],
@@ -707,7 +718,7 @@ class AdminReportsService {
       SELECT 
         COUNT(*) as total,
         COUNT(*) FILTER (WHERE status = 'RESOLVED') as resolved,
-        COUNT(*) FILTER (WHERE status = 'OPEN' OR status = 'IN_PROGRESS') as open
+        COUNT(*) FILTER (WHERE status = 'OPEN' OR status = 'UNDER_REVIEW') as open
       FROM disputes
       WHERE created_at >= $1 AND created_at <= $2
     `,
@@ -756,23 +767,22 @@ class AdminReportsService {
         const distribution = await db.manyOrNone(`
       SELECT 
         CASE 
-          WHEN credit_score >= 750 THEN 'Excellent'
-          WHEN credit_score >= 650 THEN 'Good'
-          WHEN credit_score >= 550 THEN 'Fair'
-          WHEN credit_score >= 450 THEN 'Poor'
+          WHEN cs.current_score >= 750 THEN 'Excellent'
+          WHEN cs.current_score >= 650 THEN 'Good'
+          WHEN cs.current_score >= 550 THEN 'Fair'
+          WHEN cs.current_score >= 450 THEN 'Poor'
           ELSE 'Very Poor'
         END as range,
         CASE 
-          WHEN credit_score >= 750 THEN 5
-          WHEN credit_score >= 650 THEN 4
-          WHEN credit_score >= 550 THEN 3
-          WHEN credit_score >= 450 THEN 2
+          WHEN cs.current_score >= 750 THEN 5
+          WHEN cs.current_score >= 650 THEN 4
+          WHEN cs.current_score >= 550 THEN 3
+          WHEN cs.current_score >= 450 THEN 2
           ELSE 1
         END as sort_order,
         COUNT(*) as count,
-        AVG(credit_score) as avg_score
-      FROM users
-      WHERE credit_score IS NOT NULL
+        AVG(cs.current_score) as avg_score
+      FROM credit_scores cs
       GROUP BY range, sort_order
       ORDER BY sort_order DESC
     `);
@@ -780,32 +790,30 @@ class AdminReportsService {
         // Score trends (last 6 months)
         const trends = await db.manyOrNone(`
       SELECT 
-        date_trunc('month', created_at)::date as month,
-        AVG(credit_score) as avg_score
-      FROM users
-      WHERE created_at >= NOW() - INTERVAL '6 months'
-        AND credit_score IS NOT NULL
-      GROUP BY date_trunc('month', created_at)
+        date_trunc('month', cs.created_at)::date as month,
+        AVG(cs.current_score) as avg_score
+      FROM credit_scores cs
+      WHERE cs.created_at >= NOW() - INTERVAL '6 months'
+      GROUP BY date_trunc('month', cs.created_at)
       ORDER BY month
     `);
 
         // Score changes by activity
         const activityImpact = await db.one(`
       SELECT 
-        (SELECT AVG(credit_score) FROM users WHERE (SELECT COUNT(*) FROM dues WHERE user_id = users.id AND status = 'PAID') > 10) as high_activity_avg,
-        (SELECT AVG(credit_score) FROM users WHERE (SELECT COUNT(*) FROM dues WHERE user_id = users.id AND status = 'PAID') BETWEEN 1 AND 10) as medium_activity_avg,
-        (SELECT AVG(credit_score) FROM users WHERE (SELECT COUNT(*) FROM dues WHERE user_id = users.id AND status = 'PAID') = 0) as low_activity_avg
+        (SELECT AVG(cs.current_score) FROM credit_scores cs WHERE (SELECT COUNT(*) FROM dues WHERE user_id = cs.user_id AND status = 'PAID') > 10) as high_activity_avg,
+        (SELECT AVG(cs.current_score) FROM credit_scores cs WHERE (SELECT COUNT(*) FROM dues WHERE user_id = cs.user_id AND status = 'PAID') BETWEEN 1 AND 10) as medium_activity_avg,
+        (SELECT AVG(cs.current_score) FROM credit_scores cs WHERE (SELECT COUNT(*) FROM dues WHERE user_id = cs.user_id AND status = 'PAID') = 0) as low_activity_avg
     `);
 
         // Summary
         const summary = await db.one(`
       SELECT 
         COUNT(*) as total_users,
-        AVG(credit_score) as avg_score,
-        MIN(credit_score) as min_score,
-        MAX(credit_score) as max_score
-      FROM users
-      WHERE credit_score IS NOT NULL
+        AVG(cs.current_score) as avg_score,
+        MIN(cs.current_score) as min_score,
+        MAX(cs.current_score) as max_score
+      FROM credit_scores cs
     `);
 
         return {

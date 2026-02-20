@@ -759,7 +759,7 @@ class AdminBankService {
         INSERT INTO admin_audit_logs (
           admin_id, action_type, target_type, target_id,
           old_value, new_value, description, ip_address
-        ) VALUES ($1, 'ACTIVATE', 'BANK', $2, $3, $4, $5, $6)
+        ) VALUES ($1, 'APPROVE', 'BANK', $2, $3, $4, $5, $6)
       `,
                 [
                     adminId,
@@ -1006,7 +1006,7 @@ class AdminBankService {
             `
       INSERT INTO admin_audit_logs (
         admin_id, action_type, target_type, target_id, description, ip_address
-      ) VALUES ($1, 'FORCE_LOGOUT', 'BANK', $2, $3, $4)
+      ) VALUES ($1, 'UPDATE', 'BANK', $2, $3, $4)
     `,
             [
                 adminId,

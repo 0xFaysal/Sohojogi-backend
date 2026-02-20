@@ -114,7 +114,7 @@ class AdminDisputeService {
         const disputes = await db.manyOrNone(
             `
       SELECT 
-        d.dispute_id,
+        d.id,
         d.dispute_code,
         d.dispute_type,
         d.related_entity_type,
@@ -124,7 +124,6 @@ class AdminDisputeService {
         d.status,
         d.priority,
         d.assigned_to,
-        d.escalated_at,
         d.created_at,
         d.updated_at,
         u.id as filed_by_user_id,
@@ -134,9 +133,8 @@ class AdminDisputeService {
         s.id as against_shop_id,
         s.shop_name as against_shop_name,
         s.shop_phone as against_shop_phone,
-        a.first_name as assigned_admin_first_name,
-        a.last_name as assigned_admin_last_name,
-        (SELECT COUNT(*) FROM dispute_messages WHERE dispute_id = d.dispute_id) as message_count
+        a.full_name as assigned_admin_name,
+        (SELECT COUNT(*) FROM dispute_messages WHERE dispute_id = d.id) as message_count
       FROM disputes d
       LEFT JOIN users u ON d.filed_by_type = 'USER' AND d.filed_by_id = u.id
       LEFT JOIN shops s ON d.against_type = 'SHOP' AND d.against_id = s.id
@@ -164,7 +162,7 @@ class AdminDisputeService {
 
         return {
             disputes: disputes.map((dispute) => ({
-                id: dispute.dispute_id,
+                id: dispute.id,
                 code: dispute.dispute_code,
                 type: dispute.dispute_type,
                 relatedEntity: {
@@ -190,12 +188,11 @@ class AdminDisputeService {
                 assignedTo: dispute.assigned_to
                     ? {
                           id: dispute.assigned_to,
-                          name: `${dispute.assigned_admin_first_name} ${dispute.assigned_admin_last_name}`,
+                          name: dispute.assigned_admin_name,
                       }
                     : null,
                 messageCount: parseInt(dispute.message_count),
-                isEscalated: !!dispute.escalated_at,
-                escalatedAt: dispute.escalated_at,
+                isEscalated: dispute.status === "ESCALATED",
                 createdAt: dispute.created_at,
                 updatedAt: dispute.updated_at,
             })),
@@ -224,17 +221,15 @@ class AdminDisputeService {
         s.shop_email as against_shop_email,
         s.shop_phone as against_shop_phone,
         s.shop_logo as against_shop_logo,
-        a.first_name as assigned_admin_first_name,
-        a.last_name as assigned_admin_last_name,
+        a.full_name as assigned_admin_name,
         a.email as assigned_admin_email,
-        resolver.first_name as resolver_first_name,
-        resolver.last_name as resolver_last_name
+        resolver.full_name as resolver_name
       FROM disputes d
       LEFT JOIN users u ON d.filed_by_type = 'USER' AND d.filed_by_id = u.id
       LEFT JOIN shops s ON d.against_type = 'SHOP' AND d.against_id = s.id
       LEFT JOIN admins a ON d.assigned_to = a.id
       LEFT JOIN admins resolver ON d.resolved_by = resolver.id
-      WHERE d.dispute_id = $1
+      WHERE d.id = $1
     `,
             [disputeId],
         );
@@ -247,7 +242,7 @@ class AdminDisputeService {
         const messages = await db.manyOrNone(
             `
       SELECT 
-        dm.message_id,
+        dm.id as message_id,
         dm.sender_type,
         dm.sender_id,
         dm.message,
@@ -257,7 +252,7 @@ class AdminDisputeService {
         CASE 
           WHEN dm.sender_type = 'USER' THEN u.first_name || ' ' || u.last_name
           WHEN dm.sender_type = 'SHOP' THEN s.shop_name
-          WHEN dm.sender_type = 'ADMIN' THEN a.first_name || ' ' || a.last_name
+          WHEN dm.sender_type = 'ADMIN' THEN a.full_name
         END as sender_name
       FROM dispute_messages dm
       LEFT JOIN users u ON dm.sender_type = 'USER' AND dm.sender_id = u.id
@@ -278,7 +273,7 @@ class AdminDisputeService {
           d.id,
           d.due_code,
           d.total_amount,
-          d.current_amount,
+          d.current_balance,
           d.status,
           d.due_date,
           d.created_at
@@ -294,11 +289,11 @@ class AdminDisputeService {
             `
       SELECT 
         at.action,
-        at.metadata,
+        at.new_values as metadata,
         at.created_at,
-        COALESCE(a.first_name || ' ' || a.last_name, 'System') as performed_by
+        COALESCE(a.full_name, 'System') as performed_by
       FROM audit_trails at
-      LEFT JOIN admins a ON at.admin_id = a.id
+      LEFT JOIN admins a ON at.actor_type = 'ADMIN' AND at.actor_id = a.id
       WHERE at.entity_type = 'DISPUTE' AND at.entity_id = $1
       ORDER BY at.created_at DESC
       LIMIT 20
@@ -307,7 +302,7 @@ class AdminDisputeService {
         );
 
         return {
-            id: dispute.dispute_id,
+            id: dispute.id,
             code: dispute.dispute_code,
             type: dispute.dispute_type,
             description: dispute.description,
@@ -336,14 +331,14 @@ class AdminDisputeService {
             assignedTo: dispute.assigned_to
                 ? {
                       id: dispute.assigned_to,
-                      name: `${dispute.assigned_admin_first_name} ${dispute.assigned_admin_last_name}`,
+                      name: dispute.assigned_admin_name,
                       email: dispute.assigned_admin_email,
                   }
                 : null,
             resolvedBy: dispute.resolved_by
                 ? {
                       id: dispute.resolved_by,
-                      name: `${dispute.resolver_first_name} ${dispute.resolver_last_name}`,
+                      name: dispute.resolver_name,
                   }
                 : null,
             relatedEntity: relatedEntity
@@ -368,7 +363,7 @@ class AdminDisputeService {
                 performedBy: event.performed_by,
                 timestamp: event.created_at,
             })),
-            isEscalated: !!dispute.escalated_at,
+            isEscalated: dispute.status === "ESCALATED",
             escalatedAt: dispute.escalated_at,
             resolvedAt: dispute.resolved_at,
             createdAt: dispute.created_at,
@@ -385,7 +380,7 @@ class AdminDisputeService {
      */
     async assignDispute(disputeId, assignToAdminId, adminId) {
         const dispute = await db.oneOrNone(
-            "SELECT dispute_id, dispute_code, status, assigned_to FROM disputes WHERE dispute_id = $1",
+            "SELECT id, dispute_code, status, assigned_to FROM disputes WHERE id = $1",
             [disputeId],
         );
 
@@ -401,7 +396,7 @@ class AdminDisputeService {
 
         // Verify target admin exists
         const targetAdmin = await db.oneOrNone(
-            "SELECT id, first_name, last_name FROM admins WHERE id = $1 AND is_active = true",
+            "SELECT id, full_name FROM admins WHERE id = $1 AND status = 'ACTIVE'",
             [assignToAdminId],
         );
 
@@ -414,7 +409,7 @@ class AdminDisputeService {
                 `
         UPDATE disputes 
         SET assigned_to = $1, updated_at = NOW()
-        WHERE dispute_id = $2
+        WHERE id = $2
       `,
                 [assignToAdminId, disputeId],
             );
@@ -422,15 +417,15 @@ class AdminDisputeService {
             // Log audit trail
             await t.none(
                 `
-        INSERT INTO audit_trails (admin_id, action, entity_type, entity_id, metadata)
-        VALUES ($1, 'DISPUTE_ASSIGNED', 'DISPUTE', $2, $3)
+        INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values)
+        VALUES ('ADMIN', $1, 'DISPUTE_ASSIGNED', 'DISPUTE', $2, $3)
       `,
                 [
                     adminId,
                     disputeId,
                     JSON.stringify({
                         assignedTo: assignToAdminId,
-                        assignedToName: `${targetAdmin.first_name} ${targetAdmin.last_name}`,
+                        assignedToName: targetAdmin.full_name,
                         previousAssignee: dispute.assigned_to,
                     }),
                 ],
@@ -446,7 +441,7 @@ class AdminDisputeService {
             disputeCode: dispute.dispute_code,
             assignedTo: {
                 id: targetAdmin.id,
-                name: `${targetAdmin.first_name} ${targetAdmin.last_name}`,
+                name: targetAdmin.full_name,
             },
         };
     }
@@ -454,13 +449,13 @@ class AdminDisputeService {
     /**
      * A-DSP-004: Update dispute priority
      * @param {string} disputeId - Dispute UUID
-     * @param {string} priority - New priority (LOW, MEDIUM, HIGH, CRITICAL)
+     * @param {string} priority - New priority (LOW, MEDIUM, HIGH, URGENT)
      * @param {string} adminId - Admin performing the action
      * @returns {object} Result
      */
     async updatePriority(disputeId, priority, adminId) {
         const dispute = await db.oneOrNone(
-            "SELECT dispute_id, dispute_code, status, priority FROM disputes WHERE dispute_id = $1",
+            "SELECT id, dispute_code, status, priority FROM disputes WHERE id = $1",
             [disputeId],
         );
 
@@ -481,7 +476,7 @@ class AdminDisputeService {
                 `
         UPDATE disputes 
         SET priority = $1, updated_at = NOW()
-        WHERE dispute_id = $2
+        WHERE id = $2
       `,
                 [priority, disputeId],
             );
@@ -489,8 +484,8 @@ class AdminDisputeService {
             // Log audit trail
             await t.none(
                 `
-        INSERT INTO audit_trails (admin_id, action, entity_type, entity_id, metadata)
-        VALUES ($1, 'DISPUTE_PRIORITY_UPDATED', 'DISPUTE', $2, $3)
+        INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values)
+        VALUES ('ADMIN', $1, 'DISPUTE_PRIORITY_UPDATED', 'DISPUTE', $2, $3)
       `,
                 [
                     adminId,
@@ -524,7 +519,7 @@ class AdminDisputeService {
      */
     async addInternalNote(disputeId, message, adminId) {
         const dispute = await db.oneOrNone(
-            "SELECT dispute_id FROM disputes WHERE dispute_id = $1",
+            "SELECT id FROM disputes WHERE id = $1",
             [disputeId],
         );
 
@@ -537,7 +532,7 @@ class AdminDisputeService {
       INSERT INTO dispute_messages (
         dispute_id, sender_type, sender_id, message, is_internal
       ) VALUES ($1, 'ADMIN', $2, $3, true)
-      RETURNING message_id, message, is_internal, created_at
+      RETURNING id as message_id, message, is_internal, created_at
     `,
             [disputeId, adminId, message],
         );
@@ -564,7 +559,7 @@ class AdminDisputeService {
      */
     async addMessage(disputeId, message, attachments, adminId) {
         const dispute = await db.oneOrNone(
-            "SELECT dispute_id, filed_by_type, filed_by_id, against_type, against_id FROM disputes WHERE dispute_id = $1",
+            "SELECT id, filed_by_type, filed_by_id, against_type, against_id FROM disputes WHERE id = $1",
             [disputeId],
         );
 
@@ -577,7 +572,7 @@ class AdminDisputeService {
       INSERT INTO dispute_messages (
         dispute_id, sender_type, sender_id, message, attachments, is_internal
       ) VALUES ($1, 'ADMIN', $2, $3, $4, false)
-      RETURNING message_id, message, attachments, is_internal, created_at
+      RETURNING id as message_id, message, attachments, is_internal, created_at
     `,
             [
                 disputeId,
@@ -588,10 +583,9 @@ class AdminDisputeService {
         );
 
         // Update dispute timestamp
-        await db.none(
-            "UPDATE disputes SET updated_at = NOW() WHERE dispute_id = $1",
-            [disputeId],
-        );
+        await db.none("UPDATE disputes SET updated_at = NOW() WHERE id = $1", [
+            disputeId,
+        ]);
 
         logger.info(`Message added to dispute ${disputeId} by ${adminId}`);
 
@@ -607,7 +601,7 @@ class AdminDisputeService {
     /**
      * A-DSP-007: Resolve dispute
      * @param {string} disputeId - Dispute UUID
-     * @param {string} resolution - Resolution type (FAVOR_USER, FAVOR_SHOP, COMPROMISE, DISMISSED)
+     * @param {string} resolution - Resolution type (FAVOR_USER, FAVOR_SHOP, PARTIAL, NO_ACTION, REFUND)
      * @param {string} notes - Resolution notes
      * @param {object} adjustments - Optional financial adjustments
      * @param {string} adminId - Admin performing the action
@@ -617,11 +611,11 @@ class AdminDisputeService {
         const dispute = await db.oneOrNone(
             `
       SELECT 
-        d.dispute_id, d.dispute_code, d.status, d.related_entity_type, 
+        d.id, d.dispute_code, d.status, d.related_entity_type, 
         d.related_entity_id, d.filed_by_type, d.filed_by_id, d.against_type, d.against_id,
         d.amount_disputed
       FROM disputes d
-      WHERE d.dispute_id = $1
+      WHERE d.id = $1
     `,
             [disputeId],
         );
@@ -645,14 +639,14 @@ class AdminDisputeService {
             resolved_by = $3,
             resolved_at = NOW(),
             updated_at = NOW()
-        WHERE dispute_id = $4
+        WHERE id = $4
       `,
                 [resolution, notes, adminId, disputeId],
             );
 
             // Apply adjustments based on resolution
             if (dispute.related_entity_type === "DUE") {
-                let newDueStatus = "PENDING";
+                let newDueStatus = "PENDING_APPROVAL";
 
                 switch (resolution) {
                     case "FAVOR_USER":
@@ -661,10 +655,10 @@ class AdminDisputeService {
                             newDueStatus = "CANCELLED";
                         } else if (adjustments?.adjustAmount) {
                             await t.none(
-                                "UPDATE dues SET total_amount = $1, current_amount = $1, status = $2, updated_at = NOW() WHERE id = $3",
+                                "UPDATE dues SET total_amount = $1, current_balance = $1, status = $2, updated_at = NOW() WHERE id = $3",
                                 [
                                     adjustments.adjustAmount,
-                                    "PENDING",
+                                    "PENDING_APPROVAL",
                                     dispute.related_entity_id,
                                 ],
                             );
@@ -673,25 +667,25 @@ class AdminDisputeService {
 
                     case "FAVOR_SHOP":
                         // Restore due to original status
-                        newDueStatus = "PENDING";
+                        newDueStatus = "ACTIVE";
                         break;
 
-                    case "COMPROMISE":
+                    case "PARTIAL":
                         // Adjust the due amount
                         if (adjustments?.adjustAmount) {
                             await t.none(
-                                "UPDATE dues SET total_amount = $1, current_amount = $1, status = $2, updated_at = NOW() WHERE id = $3",
+                                "UPDATE dues SET total_amount = $1, current_balance = $1, status = $2, updated_at = NOW() WHERE id = $3",
                                 [
                                     adjustments.adjustAmount,
-                                    "PENDING",
+                                    "ACTIVE",
                                     dispute.related_entity_id,
                                 ],
                             );
                         }
                         break;
 
-                    case "DISMISSED":
-                        newDueStatus = "PENDING";
+                    case "NO_ACTION":
+                        newDueStatus = "ACTIVE";
                         break;
                 }
 
@@ -720,8 +714,8 @@ class AdminDisputeService {
             if (dispute.filed_by_type === "USER") {
                 await t.none(
                     `
-          INSERT INTO notifications (user_id, type, title, message, priority)
-          VALUES ($1, 'DISPUTE_RESOLVED', 'Dispute Resolved', $2, 'HIGH')
+          INSERT INTO notifications (recipient_type, recipient_id, notification_type, title, message, channel)
+          VALUES ('USER', $1, 'DISPUTE_RESOLVED', 'Dispute Resolved', $2, 'IN_APP')
         `,
                     [
                         dispute.filed_by_id,
@@ -733,8 +727,8 @@ class AdminDisputeService {
             // Log audit trail
             await t.none(
                 `
-        INSERT INTO audit_trails (admin_id, action, entity_type, entity_id, metadata)
-        VALUES ($1, 'DISPUTE_RESOLVED', 'DISPUTE', $2, $3)
+        INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values)
+        VALUES ('ADMIN', $1, 'DISPUTE_RESOLVED', 'DISPUTE', $2, $3)
       `,
                 [
                     adminId,
@@ -769,7 +763,7 @@ class AdminDisputeService {
      */
     async escalateDispute(disputeId, reason, adminId) {
         const dispute = await db.oneOrNone(
-            "SELECT dispute_id, dispute_code, status, priority, escalated_at FROM disputes WHERE dispute_id = $1",
+            "SELECT id, dispute_code, status, priority FROM disputes WHERE id = $1",
             [disputeId],
         );
 
@@ -783,7 +777,7 @@ class AdminDisputeService {
             );
         }
 
-        if (dispute.escalated_at) {
+        if (dispute.status === "ESCALATED") {
             throw ApiError.badRequest("Dispute is already escalated");
         }
 
@@ -793,13 +787,11 @@ class AdminDisputeService {
                 `
         UPDATE disputes 
         SET status = 'ESCALATED',
-            priority = 'CRITICAL',
-            escalated_at = NOW(),
-            escalation_reason = $1,
+            priority = 'URGENT',
             updated_at = NOW()
-        WHERE dispute_id = $2
+        WHERE id = $1
       `,
-                [reason, disputeId],
+                [disputeId],
             );
 
             // Add escalation message
@@ -815,8 +807,8 @@ class AdminDisputeService {
             // Log audit trail
             await t.none(
                 `
-        INSERT INTO audit_trails (admin_id, action, entity_type, entity_id, metadata)
-        VALUES ($1, 'DISPUTE_ESCALATED', 'DISPUTE', $2, $3)
+        INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values)
+        VALUES ('ADMIN', $1, 'DISPUTE_ESCALATED', 'DISPUTE', $2, $3)
       `,
                 [
                     adminId,
@@ -836,7 +828,7 @@ class AdminDisputeService {
             disputeId,
             disputeCode: dispute.dispute_code,
             status: "ESCALATED",
-            priority: "CRITICAL",
+            priority: "URGENT",
             escalatedAt: new Date(),
         };
     }
@@ -851,10 +843,11 @@ class AdminDisputeService {
         COUNT(*) as total_disputes,
         COUNT(*) FILTER (WHERE status = 'OPEN') as open_disputes,
         COUNT(*) FILTER (WHERE status = 'IN_PROGRESS') as in_progress,
+        COUNT(*) FILTER (WHERE status = 'UNDER_REVIEW') as under_review,
         COUNT(*) FILTER (WHERE status = 'ESCALATED') as escalated,
         COUNT(*) FILTER (WHERE status = 'RESOLVED') as resolved,
         COUNT(*) FILTER (WHERE status = 'CLOSED') as closed,
-        COUNT(*) FILTER (WHERE priority = 'CRITICAL') as critical_priority,
+        COUNT(*) FILTER (WHERE priority = 'URGENT') as urgent_priority,
         COUNT(*) FILTER (WHERE priority = 'HIGH') as high_priority,
         COUNT(*) FILTER (WHERE priority = 'MEDIUM') as medium_priority,
         COUNT(*) FILTER (WHERE priority = 'LOW') as low_priority,
@@ -886,12 +879,12 @@ class AdminDisputeService {
         const topAssignees = await db.manyOrNone(`
       SELECT 
         a.id,
-        a.first_name || ' ' || a.last_name as name,
-        COUNT(d.dispute_id) as total_assigned,
+        a.full_name as name,
+        COUNT(d.id) as total_assigned,
         COUNT(*) FILTER (WHERE d.status = 'RESOLVED') as resolved
       FROM admins a
       JOIN disputes d ON d.assigned_to = a.id
-      GROUP BY a.id, a.first_name, a.last_name
+      GROUP BY a.id, a.full_name
       ORDER BY total_assigned DESC
       LIMIT 5
     `);
@@ -907,7 +900,7 @@ class AdminDisputeService {
                 unassigned: parseInt(stats.unassigned),
             },
             priority: {
-                critical: parseInt(stats.critical_priority),
+                urgent: parseInt(stats.urgent_priority),
                 high: parseInt(stats.high_priority),
                 medium: parseInt(stats.medium_priority),
                 low: parseInt(stats.low_priority),
@@ -946,12 +939,12 @@ class AdminDisputeService {
         const admins = await db.manyOrNone(`
       SELECT 
         a.id,
-        a.first_name || ' ' || a.last_name as name,
+        a.full_name as name,
         a.role,
         (SELECT COUNT(*) FROM disputes WHERE assigned_to = a.id AND status NOT IN ('RESOLVED', 'CLOSED')) as active_disputes
       FROM admins a
-      WHERE a.is_active = true
-      ORDER BY active_disputes ASC, a.first_name ASC
+      WHERE a.status = 'ACTIVE'
+      ORDER BY active_disputes ASC, a.full_name ASC
     `);
 
         return admins.map((admin) => ({

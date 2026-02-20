@@ -84,15 +84,18 @@ app.use(express.urlencoded({extended: true, limit: "10mb"})); // URL-encoded par
 app.use(cookieParser()); // Cookie parser for refresh tokens
 app.use(sanitizeInput); // Sanitize all inputs
 
-// Static files for uploads (allow cross-origin access for frontend)
-app.use(
-    "/uploads",
-    (req, res, next) => {
-        res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-        next();
-    },
-    express.static(path.join(__dirname, "../uploads")),
-);
+// Static files for uploads — only needed for legacy local files (not used on Vercel)
+// On Vercel, all new uploads go to Cloudinary and are served via Cloudinary URLs
+if (!config.app.isProduction) {
+    app.use(
+        "/uploads",
+        (req, res, next) => {
+            res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+            next();
+        },
+        express.static(path.join(__dirname, "../uploads")),
+    );
+}
 
 //=====================
 // Health Check Endpoint

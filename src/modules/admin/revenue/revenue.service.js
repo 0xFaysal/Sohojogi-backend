@@ -826,43 +826,44 @@ class AdminRevenueService {
         const taxAmount = (amount * taxRate) / 100;
         const totalAmount = amount + taxAmount;
 
-        // Create invoice (store in payments table with type INVOICE)
+        // Create invoice (store in subscription_payments table)
+        // Get subscription details for required fields
+        const subscription = subscriptionId
+            ? await db.oneOrNone(
+                  "SELECT id, plan_id, billing_cycle, start_date, end_date FROM shop_subscriptions WHERE id = $1 AND shop_id = $2",
+                  [subscriptionId, shopId],
+              )
+            : await db.oneOrNone(
+                  "SELECT id, plan_id, billing_cycle, start_date, end_date FROM shop_subscriptions WHERE shop_id = $1 AND status = 'ACTIVE' ORDER BY created_at DESC LIMIT 1",
+                  [shopId],
+              );
+
+        if (!subscription) {
+            throw new ApiError(
+                400,
+                "No active subscription found for this shop",
+            );
+        }
+
         const invoiceResult = await db.query(
             `
-      INSERT INTO payments (
-        id, user_id, amount, payment_method, transaction_id, status,
-        payment_type, metadata, created_at
-      ) VALUES (
-        gen_random_uuid(),
-        (SELECT owner_id FROM shops WHERE id = $1),
-        $2,
-        'INVOICE',
-        $3,
-        'PENDING',
-        'SUBSCRIPTION',
-        $4,
-        NOW()
-      )
+      INSERT INTO subscription_payments (
+        subscription_id, shop_id, plan_id, amount, payment_method,
+        transaction_id, status, billing_cycle, period_start, period_end,
+        invoice_number
+      ) VALUES ($1, $2, $3, $4, 'BANK_TRANSFER', $5, 'PENDING', $6, $7, $8, $9)
       RETURNING *
     `,
             [
+                subscription.id,
                 shopId,
+                subscription.plan_id,
                 totalAmount,
                 invoiceNumber,
-                JSON.stringify({
-                    invoiceNumber,
-                    shopId,
-                    subscriptionId,
-                    subtotal: amount,
-                    taxRate,
-                    taxAmount,
-                    totalAmount,
-                    dueDate,
-                    notes,
-                    lineItems,
-                    issuedBy: adminId,
-                    issuedAt: new Date().toISOString(),
-                }),
+                subscription.billing_cycle,
+                subscription.start_date,
+                subscription.end_date,
+                invoiceNumber,
             ],
         );
 
@@ -872,8 +873,8 @@ class AdminRevenueService {
         await this.createAuditLog(
             adminId,
             "INVOICE_ISSUED",
-            "PAYMENT",
-            invoice.id,
+            "TRANSACTION",
+            null,
             null,
             {
                 invoiceNumber,
@@ -1029,7 +1030,9 @@ class AdminRevenueService {
         RETURNING *
       `,
                 [
-                    paymentType,
+                    paymentType === "COMMISSION"
+                        ? "LOAN_COMMISSION"
+                        : paymentType,
                     entityType,
                     entityId,
                     paymentType === "SUBSCRIPTION"
@@ -1175,7 +1178,7 @@ class AdminRevenueService {
         WHERE id = $3
       `,
                 [
-                    isFullRefund ? "REFUNDED" : "PARTIALLY_REFUNDED",
+                    isFullRefund ? "REFUNDED" : "REFUNDED",
                     JSON.stringify({
                         refundRef,
                         refundAmount: amount,
@@ -1194,7 +1197,7 @@ class AdminRevenueService {
         INSERT INTO platform_revenue (
           revenue_type, source_type, source_id, reference_type, reference_id,
           gross_amount, tax_amount, net_amount, transaction_date, description
-        ) VALUES ('REFUND', $1, $2, 'payments', $3, $4, 0, $4, CURRENT_DATE, $5)
+        ) VALUES ('OTHER', $1, $2, 'payments', $3, $4, 0, $4, CURRENT_DATE, $5)
       `,
                 [
                     entityType,
@@ -1223,7 +1226,7 @@ class AdminRevenueService {
             await this.createAuditLog(
                 adminId,
                 "REFUND_ISSUED",
-                "PAYMENT",
+                "TRANSACTION",
                 paymentId,
                 payment,
                 {
@@ -1743,20 +1746,37 @@ class AdminRevenueService {
         newValue,
     ) {
         try {
+            // Map composite action names to valid action_type CHECK values
+            const actionMap = {
+                INVOICE_ISSUED: "CREATE",
+                MANUAL_PAYMENT_RECORDED: "CREATE",
+                REFUND_ISSUED: "UPDATE",
+            };
+            const safeAction =
+                actionMap[actionType] ||
+                (actionType.length <= 15 ? actionType : "UPDATE");
+
+            // Map target types to valid CHECK values
+            const targetMap = {
+                PAYMENT: "TRANSACTION",
+            };
+            const safeTarget = targetMap[targetType] || targetType;
+
             await db.query(
                 `
         INSERT INTO admin_audit_logs (
           admin_id, action_type, target_type, target_id,
-          old_value, new_value, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, NOW())
+          old_value, new_value, description, ip_address
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, '0.0.0.0'::inet)
       `,
                 [
                     adminId,
-                    actionType,
-                    targetType,
+                    safeAction,
+                    safeTarget,
                     targetId,
                     oldValue ? JSON.stringify(oldValue) : null,
                     newValue ? JSON.stringify(newValue) : null,
+                    actionType, // Store original action as description
                 ],
             );
         } catch (error) {

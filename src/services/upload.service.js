@@ -1,15 +1,35 @@
 /**
- * Upload Service - File Upload Handler
+ * Upload Service - Cloudinary-based File Upload Handler
  * Handles file uploads for documents, images, etc.
+ * Uses multer memoryStorage + Cloudinary for Vercel serverless compatibility.
  */
 
 const multer = require("multer");
 const path = require("path");
-const fs = require("fs").promises;
 const crypto = require("crypto");
+const cloudinary = require("cloudinary").v2;
+const {Readable} = require("stream");
 const {db} = require("../config/database");
+const config = require("../config");
 const ApiError = require("../utils/ApiError");
 const logger = require("../utils/logger");
+
+// ─── Cloudinary Configuration ────────────────────────────────────────────────
+if (
+    !config.cloudinary.cloudName ||
+    !config.cloudinary.apiKey ||
+    !config.cloudinary.apiSecret
+) {
+    logger.warn(
+        "Cloudinary credentials missing! Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET env vars.",
+    );
+}
+
+cloudinary.config({
+    cloud_name: config.cloudinary.cloudName,
+    api_key: config.cloudinary.apiKey,
+    api_secret: config.cloudinary.apiSecret,
+});
 
 // Allowed file types
 const ALLOWED_IMAGE_TYPES = [
@@ -24,81 +44,167 @@ const ALLOWED_DOC_TYPES = ["application/pdf", ...ALLOWED_IMAGE_TYPES];
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_DOC_SIZE = 10 * 1024 * 1024; // 10MB
 
-// Upload directories
-const UPLOAD_BASE_DIR = path.join(process.cwd(), "uploads");
+// Kept for backward-compat imports (no longer used for disk writes)
+const UPLOAD_BASE_DIR = "uploads";
 const UPLOAD_DIRS = {
-    nid: path.join(UPLOAD_BASE_DIR, "nid"),
-    profile: path.join(UPLOAD_BASE_DIR, "profile"),
-    documents: path.join(UPLOAD_BASE_DIR, "documents"),
-    temp: path.join(UPLOAD_BASE_DIR, "temp"),
-    shop: path.join(UPLOAD_BASE_DIR, "shop"),
-    bank: path.join(UPLOAD_BASE_DIR, "bank"),
+    nid: "uploads/nid",
+    profile: "uploads/profile",
+    documents: "uploads/documents",
+    temp: "uploads/temp",
+    shop: "uploads/shop",
+    bank: "uploads/bank",
+};
+
+// ─── Memory storage (files stay in RAM buffer) ──────────────────────────────
+const storage = multer.memoryStorage();
+
+/**
+ * Determine the Cloudinary folder based on multer field name
+ */
+const getCloudinaryFolder = (fieldname) => {
+    if (fieldname === "nid_front" || fieldname === "nid_back")
+        return "sohojogi/nid";
+    if (fieldname === "profile_photo") return "sohojogi/profile";
+    if (fieldname === "cover_photo") return "sohojogi/covers";
+    if (
+        fieldname.includes("document") ||
+        fieldname === "trade_license_doc" ||
+        fieldname === "tin_certificate_doc" ||
+        fieldname === "owner_nid_doc"
+    )
+        return "sohojogi/documents";
+    if (fieldname === "shop_logo") return "sohojogi/shop";
+    if (fieldname.includes("bank_")) return "sohojogi/bank";
+    return "sohojogi/temp";
 };
 
 /**
- * Ensure upload directories exist
+ * Upload a buffer to Cloudinary and return the result
+ * @param {Buffer} buffer - The file buffer from multer memoryStorage
+ * @param {string} folder - Cloudinary folder path
+ * @param {string} publicId - Optional public ID for the file
+ * @param {string} resourceType - 'image' | 'raw' | 'auto'
+ * @returns {Promise<object>} Cloudinary upload result
  */
-const ensureUploadDirs = async () => {
-    for (const dir of Object.values(UPLOAD_DIRS)) {
-        try {
-            await fs.access(dir);
-        } catch {
-            await fs.mkdir(dir, {recursive: true});
-            logger.info(`Created upload directory: ${dir}`);
+const uploadToCloudinary = (
+    buffer,
+    folder,
+    publicId = null,
+    resourceType = "auto",
+) => {
+    return new Promise((resolve, reject) => {
+        const opts = {
+            folder,
+            resource_type: resourceType,
+            ...(publicId && {public_id: publicId}),
+        };
+        const uploadStream = cloudinary.uploader.upload_stream(
+            opts,
+            (error, result) => {
+                if (error) return reject(error);
+                resolve(result);
+            },
+        );
+        const readable = Readable.from(buffer);
+        readable.pipe(uploadStream);
+    });
+};
+
+/**
+ * Delete a file from Cloudinary
+ */
+const deleteFromCloudinary = async (publicIdOrUrl) => {
+    try {
+        // If it's a full URL, extract public_id
+        let publicId = publicIdOrUrl;
+        if (publicIdOrUrl && publicIdOrUrl.startsWith("http")) {
+            // Extract public_id from URL:  .../upload/v123/sohojogi/nid/filename
+            const match = publicIdOrUrl.match(
+                /\/upload\/(?:v\d+\/)?(.+?)(?:\.\w+)?$/,
+            );
+            if (match) publicId = match[1];
         }
+        if (publicId) {
+            await cloudinary.uploader.destroy(publicId);
+            logger.info(`Deleted from Cloudinary: ${publicId}`);
+        }
+    } catch (error) {
+        logger.warn(
+            `Failed to delete from Cloudinary: ${publicIdOrUrl}`,
+            error,
+        );
     }
 };
 
-// Initialize directories
-ensureUploadDirs();
-
 /**
- * Generate unique filename
+ * Generate unique public ID
  */
-const generateFilename = (originalName, prefix = "file") => {
-    const ext = path.extname(originalName).toLowerCase();
+const generatePublicId = (originalName, prefix = "file") => {
     const hash = crypto.randomBytes(16).toString("hex");
     const timestamp = Date.now();
-    return `${prefix}_${timestamp}_${hash}${ext}`;
+    return `${prefix}_${timestamp}_${hash}`;
 };
 
 /**
- * Multer storage configuration
+ * Middleware helper: after multer parses the file into memory,
+ * upload each file to Cloudinary and attach the URL back to the file object.
+ * This runs AFTER the multer middleware, BEFORE the controller.
  */
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        // Determine destination based on field name
-        let destDir = UPLOAD_DIRS.temp;
-
-        if (file.fieldname === "nid_front" || file.fieldname === "nid_back") {
-            destDir = UPLOAD_DIRS.nid;
-        } else if (file.fieldname === "profile_photo") {
-            destDir = UPLOAD_DIRS.profile;
-        } else if (file.fieldname.includes("document")) {
-            destDir = UPLOAD_DIRS.documents;
-        } else if (
-            file.fieldname === "trade_license_doc" ||
-            file.fieldname === "tin_certificate_doc" ||
-            file.fieldname === "owner_nid_doc" ||
-            file.fieldname === "shop_logo"
-        ) {
-            destDir = UPLOAD_DIRS.shop;
-        } else if (file.fieldname.includes("bank_")) {
-            destDir = UPLOAD_DIRS.bank;
+const cloudinaryUploadMiddleware = async (req, res, next) => {
+    try {
+        // Handle single file
+        if (req.file) {
+            const folder = getCloudinaryFolder(req.file.fieldname);
+            const publicId = generatePublicId(
+                req.file.originalname,
+                req.file.fieldname.replace(/_/g, "-"),
+            );
+            const result = await uploadToCloudinary(
+                req.file.buffer,
+                folder,
+                publicId,
+            );
+            // Attach Cloudinary info to the file object
+            req.file.path = result.secure_url;
+            req.file.cloudinaryUrl = result.secure_url;
+            req.file.cloudinaryPublicId = result.public_id;
+            req.file.filename = result.public_id;
         }
 
-        cb(null, destDir);
-    },
-    filename: (req, file, cb) => {
-        const prefix = file.fieldname.replace(/_/g, "-");
-        const filename = generateFilename(file.originalname, prefix);
-        cb(null, filename);
-    },
-});
+        // Handle multiple files (fields or array)
+        if (req.files) {
+            // req.files can be an object (fields) or array
+            const fileEntries = Array.isArray(req.files)
+                ? req.files
+                : Object.values(req.files).flat();
 
-/**
- * File filter for images
- */
+            for (const file of fileEntries) {
+                const folder = getCloudinaryFolder(file.fieldname);
+                const publicId = generatePublicId(
+                    file.originalname,
+                    file.fieldname.replace(/_/g, "-"),
+                );
+                const result = await uploadToCloudinary(
+                    file.buffer,
+                    folder,
+                    publicId,
+                );
+                file.path = result.secure_url;
+                file.cloudinaryUrl = result.secure_url;
+                file.cloudinaryPublicId = result.public_id;
+                file.filename = result.public_id;
+            }
+        }
+
+        next();
+    } catch (error) {
+        logger.error("Cloudinary upload error:", error);
+        next(new ApiError(500, "File upload failed. Please try again."));
+    }
+};
+
+// ─── File Filters ────────────────────────────────────────────────────────────
+
 const imageFilter = (req, file, cb) => {
     if (ALLOWED_IMAGE_TYPES.includes(file.mimetype)) {
         cb(null, true);
@@ -113,9 +219,6 @@ const imageFilter = (req, file, cb) => {
     }
 };
 
-/**
- * File filter for documents (images + PDF)
- */
 const documentFilter = (req, file, cb) => {
     if (ALLOWED_DOC_TYPES.includes(file.mimetype)) {
         cb(null, true);
@@ -130,105 +233,100 @@ const documentFilter = (req, file, cb) => {
     }
 };
 
+// ─── Multer Middleware Creators (memory storage) ─────────────────────────────
+
 /**
- * Create multer upload middleware for NID documents
+ * Helper: wraps multer middleware + cloudinary upload into one middleware array
  */
-const nidUpload = multer({
+const withCloudinary = (multerMiddleware) => [
+    multerMiddleware,
+    cloudinaryUploadMiddleware,
+];
+
+/**
+ * NID documents upload (2 files: nid_front, nid_back)
+ */
+const nidUploadMiddleware = multer({
     storage,
     fileFilter: imageFilter,
-    limits: {
-        fileSize: MAX_IMAGE_SIZE,
-        files: 2, // nid_front and nid_back
-    },
+    limits: {fileSize: MAX_IMAGE_SIZE, files: 2},
 }).fields([
     {name: "nid_front", maxCount: 1},
     {name: "nid_back", maxCount: 1},
 ]);
+const nidUpload = withCloudinary(nidUploadMiddleware);
 
 /**
- * Create multer upload middleware for profile photo
+ * Profile photo upload (single file)
  */
-const profileUpload = multer({
+const profileUploadMiddleware = multer({
     storage,
     fileFilter: imageFilter,
-    limits: {
-        fileSize: MAX_IMAGE_SIZE,
-        files: 1,
-    },
+    limits: {fileSize: MAX_IMAGE_SIZE, files: 1},
 }).single("profile_photo");
+const profileUpload = withCloudinary(profileUploadMiddleware);
 
 /**
- * Create multer upload middleware for cover photo
+ * Cover photo upload (single file)
  */
-const coverPhotoUpload = multer({
+const coverPhotoUploadMiddleware = multer({
     storage,
     fileFilter: imageFilter,
-    limits: {
-        fileSize: MAX_IMAGE_SIZE,
-        files: 1,
-    },
+    limits: {fileSize: MAX_IMAGE_SIZE, files: 1},
 }).single("cover_photo");
+const coverPhotoUpload = withCloudinary(coverPhotoUploadMiddleware);
 
 /**
- * Create multer upload middleware for general documents
+ * General document upload (up to 5 files)
  */
-const documentUpload = multer({
+const documentUploadMiddleware = multer({
     storage,
     fileFilter: documentFilter,
-    limits: {
-        fileSize: MAX_DOC_SIZE,
-        files: 5,
-    },
+    limits: {fileSize: MAX_DOC_SIZE, files: 5},
 }).array("documents", 5);
+const documentUpload = withCloudinary(documentUploadMiddleware);
 
 /**
- * Create multer upload middleware for shop documents
- * - trade_license_doc (required)
- * - tin_certificate_doc (required)
- * - owner_nid_doc (optional, if owner NID needs re-verification)
- * - shop_logo (optional)
+ * Shop document upload (trade_license_doc, tin_certificate_doc, owner_nid_doc, shop_logo)
  */
-const shopUpload = multer({
+const shopUploadMiddleware = multer({
     storage,
     fileFilter: documentFilter,
-    limits: {
-        fileSize: MAX_DOC_SIZE,
-        files: 4,
-    },
+    limits: {fileSize: MAX_DOC_SIZE, files: 4},
 }).fields([
     {name: "trade_license_doc", maxCount: 1},
     {name: "tin_certificate_doc", maxCount: 1},
     {name: "owner_nid_doc", maxCount: 1},
     {name: "shop_logo", maxCount: 1},
 ]);
+const shopUpload = withCloudinary(shopUploadMiddleware);
 
 /**
- * Create multer upload middleware for bank logo
+ * Bank logo upload
  */
-const bankUpload = multer({
+const bankUploadMiddleware = multer({
     storage,
     fileFilter: documentFilter,
-    limits: {
-        fileSize: MAX_DOC_SIZE,
-        files: 1,
-    },
+    limits: {fileSize: MAX_DOC_SIZE, files: 1},
 }).fields([{name: "bank_logo", maxCount: 1}]);
+const bankUpload = withCloudinary(bankUploadMiddleware);
+
+// ─── UploadService Class ─────────────────────────────────────────────────────
 
 class UploadService {
     /**
      * Save user document record to database
+     * file.path is now a Cloudinary URL
      */
     static async saveUserDocument(userId, documentType, file) {
-        const relativePath = path
-            .relative(UPLOAD_BASE_DIR, file.path)
-            .replace(/\\/g, "/");
+        const filePath = file.cloudinaryUrl || file.path;
 
         const document = await db.one(
             `INSERT INTO user_documents (
                 user_id, document_type, file_path, file_size, mime_type
             ) VALUES ($1, $2, $3, $4, $5)
             RETURNING id, user_id, document_type, file_path, verification_status, created_at`,
-            [userId, documentType, relativePath, file.size, file.mimetype],
+            [userId, documentType, filePath, file.size, file.mimetype],
         );
 
         logger.info(`Document saved: ${document.id} for user ${userId}`);
@@ -285,7 +383,7 @@ class UploadService {
     }
 
     /**
-     * Delete a document
+     * Delete a document (from Cloudinary + DB)
      */
     static async deleteDocument(documentId) {
         const document = await db.oneOrNone(
@@ -297,13 +395,8 @@ class UploadService {
             throw ApiError.notFound("Document not found");
         }
 
-        // Delete file from filesystem
-        const fullPath = path.join(UPLOAD_BASE_DIR, document.file_path);
-        try {
-            await fs.unlink(fullPath);
-        } catch (error) {
-            logger.warn(`Failed to delete file: ${fullPath}`, error);
-        }
+        // Delete from Cloudinary
+        await deleteFromCloudinary(document.file_path);
 
         // Delete database record
         await db.none("DELETE FROM user_documents WHERE id = $1", [documentId]);
@@ -313,10 +406,14 @@ class UploadService {
     }
 
     /**
-     * Get file URL for serving
+     * Get file URL for serving.
+     * If it's already a Cloudinary URL (https://...), return as-is.
+     * Otherwise fall back to the old /uploads/ pattern for legacy data.
      */
     static getFileUrl(filePath) {
-        // In production, this would return a CDN or secure URL
+        if (!filePath) return null;
+        if (filePath.startsWith("http")) return filePath;
+        // Legacy local path support
         return `/uploads/${filePath}`;
     }
 
@@ -353,4 +450,8 @@ module.exports = {
     bankUpload,
     UPLOAD_DIRS,
     UPLOAD_BASE_DIR,
+    uploadToCloudinary,
+    deleteFromCloudinary,
+    cloudinaryUploadMiddleware,
+    cloudinary,
 };

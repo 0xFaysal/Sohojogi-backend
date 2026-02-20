@@ -11,15 +11,11 @@
  * - Login history & device management
  */
 
-const path = require("path");
 const ProfileService = require("./profile.service");
 const {asyncHandler} = require("../../../utils/asyncHandler");
 const ApiResponse = require("../../../utils/ApiResponse");
 const profileValidation = require("./profile.validation");
-const {
-    UploadService,
-    UPLOAD_BASE_DIR,
-} = require("../../../services/upload.service");
+const {UploadService} = require("../../../services/upload.service");
 
 /**
  * Get current user's full profile
@@ -292,25 +288,20 @@ const updateProfilePhoto = asyncHandler(async (req, res) => {
         return res.status(400).json(new ApiResponse(400, "No photo uploaded"));
     }
 
-    // Get relative path from upload service
-    const relativePath = path
-        .relative(UPLOAD_BASE_DIR, req.file.path)
-        .replace(/\\/g, "/");
+    // file.path is now a Cloudinary URL (set by cloudinaryUploadMiddleware)
+    const photoUrl = req.file.cloudinaryUrl || req.file.path;
 
-    const result = await ProfileService.updateProfilePhoto(
-        userId,
-        relativePath,
-    );
+    const result = await ProfileService.updateProfilePhoto(userId, photoUrl);
 
     res.json(
         ApiResponse.success(
             {
-                profile_photo: UploadService.getFileUrl(relativePath),
+                profile_photo: photoUrl,
             },
             result.message,
         ),
     );
-});
+};);
 
 /**
  * Update cover photo
@@ -323,22 +314,20 @@ const updateCoverPhoto = asyncHandler(async (req, res) => {
         return res.status(400).json(new ApiResponse(400, "No photo uploaded"));
     }
 
-    // Get relative path from upload service
-    const relativePath = path
-        .relative(UPLOAD_BASE_DIR, req.file.path)
-        .replace(/\\/g, "/");
+    // file.path is now a Cloudinary URL (set by cloudinaryUploadMiddleware)
+    const coverUrl = req.file.cloudinaryUrl || req.file.path;
 
-    const result = await ProfileService.updateCoverPhoto(userId, relativePath);
+    const result = await ProfileService.updateCoverPhoto(userId, coverUrl);
 
     res.json(
         ApiResponse.success(
             {
-                cover_photo: UploadService.getFileUrl(relativePath),
+                cover_photo: coverUrl,
             },
             result.message,
         ),
     );
-});
+};);
 
 /**
  * Remove profile photo

@@ -150,7 +150,7 @@ class AdminAuditService {
         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '24 hours') as logs_24h,
         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days') as logs_7d,
         COUNT(DISTINCT admin_id) as unique_admins,
-        COUNT(*) FILTER (WHERE action_type IN ('DELETE', 'SUSPEND', 'BAN')) as critical_actions
+        COUNT(*) FILTER (WHERE action_type IN ('DELETE', 'SUSPEND')) as critical_actions
       FROM admin_audit_logs
       WHERE created_at >= NOW() - INTERVAL '30 days'
     `;
@@ -799,7 +799,7 @@ class AdminAuditService {
         await db.query(
             `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
-      VALUES ($1, 'RESOLVE', 'SECURITY_ALERT', $2, $3, $4, $5)
+      VALUES ($1, 'RESOLVE', 'SETTING', $2, $3, $4, $5)
     `,
             [
                 adminId,
@@ -1013,7 +1013,7 @@ class AdminAuditService {
         await db.query(
             `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
-      VALUES ($1, 'CREATE', 'BLACKLIST', $2, $3, $4, $5)
+      VALUES ($1, 'CREATE', 'USER', $2, $3, $4, $5)
     `,
             [
                 adminId,
@@ -1072,7 +1072,7 @@ class AdminAuditService {
         await db.query(
             `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, old_value, description, ip_address)
-      VALUES ($1, 'DELETE', 'BLACKLIST', $2, $3, $4, $5)
+      VALUES ($1, 'DELETE', 'USER', $2, $3, $4, $5)
     `,
             [
                 adminId,
@@ -1371,10 +1371,11 @@ class AdminAuditService {
         await db.query(
             `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, old_value, description, ip_address)
-      VALUES ($1, 'DELETE', 'SESSION', $2, $3, $4, $5)
+      VALUES ($1, 'DELETE', $2, $3, $4, $5, $6)
     `,
             [
                 adminId,
+                entityType.toUpperCase(),
                 sessionId,
                 JSON.stringify({entityType, ip_address: session.ip_address}),
                 `Killed ${entityType} session: ${sessionId}`,
@@ -1444,10 +1445,11 @@ class AdminAuditService {
         await db.query(
             `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
-      VALUES ($1, 'DELETE', 'SESSION', $2, $3, $4, $5)
+      VALUES ($1, 'DELETE', $2, $3, $4, $5, $6)
     `,
             [
                 adminId,
+                entityType.toUpperCase(),
                 entityId,
                 JSON.stringify({entityType, sessionsKilled: sessionCount}),
                 `Killed all ${sessionCount} ${entityType} sessions for entity ${entityId}`,

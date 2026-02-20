@@ -1987,11 +1987,18 @@ class AdminAppService {
      */
     async _createAuditLog(adminId, action, details) {
         try {
+            // Map composite action names to valid action_type CHECK values
+            const baseAction = action.startsWith("CREATE")
+                ? "CREATE"
+                : action.startsWith("DELETE")
+                  ? "DELETE"
+                  : "UPDATE"; // UPDATE, TOGGLE, REORDER all map to UPDATE
+
             await db.none(
                 `INSERT INTO admin_audit_logs (
-          admin_id, action, entity_type, details, ip_address, created_at
-        ) VALUES ($1, $2, 'APP_CONTENT', $3, NULL, NOW())`,
-                [adminId, action, JSON.stringify(details)],
+          admin_id, action_type, target_type, new_value, description, ip_address
+        ) VALUES ($1, $2, 'SETTING', $3, $4, '0.0.0.0'::inet)`,
+                [adminId, baseAction, JSON.stringify(details), action],
             );
         } catch (error) {
             logger.warn("Failed to create audit log:", error.message);

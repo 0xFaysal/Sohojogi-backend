@@ -42,6 +42,12 @@ const config = {
         filePath: process.env.LOG_FILE_PATH || "./log",
     },
 
+    cloudinary: {
+        cloudName: process.env.CLOUDINARY_CLOUD_NAME,
+        apiKey: process.env.CLOUDINARY_API_KEY,
+        apiSecret: process.env.CLOUDINARY_API_SECRET,
+    },
+
     sslcommerz: {
         storeId: process.env.SSLCZ_STORE_ID || "",
         storePassword: process.env.SSLCZ_STORE_PASSWORD || "",

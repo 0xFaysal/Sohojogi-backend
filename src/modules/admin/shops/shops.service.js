@@ -254,10 +254,26 @@ class AdminShopService {
             [shopId],
         );
 
-        // Normalise file paths (same logic as user_documents)
+        // Normalise file paths (handle both Cloudinary URLs and legacy local paths)
         const normalizedDocuments = (documents || []).map((doc) => {
             let filePath = doc.file_path;
             if (filePath) {
+                // If it's already a Cloudinary URL, use as-is
+                if (filePath.startsWith("http")) {
+                    return {
+                        id: doc.id,
+                        documentType: doc.document_type,
+                        fileUrl: filePath,
+                        fileSize: doc.file_size,
+                        mimeType: doc.mime_type,
+                        verificationStatus: doc.verification_status,
+                        verifiedBy: doc.verified_by,
+                        verifiedAt: doc.verified_at,
+                        rejectionReason: doc.rejection_reason,
+                        createdAt: doc.created_at,
+                    };
+                }
+                // Legacy local path normalization
                 const fp = filePath.replace(/\\/g, "/");
                 const uploadsIdx = fp.indexOf("uploads/");
                 if (uploadsIdx !== -1) {
@@ -341,7 +357,7 @@ class AdminShopService {
 
         // Normalise owner photo
         let ownerPhoto = shop.owner_photo;
-        if (ownerPhoto) {
+        if (ownerPhoto && !ownerPhoto.startsWith("http")) {
             const fp = ownerPhoto.replace(/\\/g, "/");
             const ui = fp.indexOf("uploads/");
             ownerPhoto =
@@ -354,7 +370,7 @@ class AdminShopService {
 
         // Normalise shop logo
         let shopLogo = shop.shop_logo;
-        if (shopLogo) {
+        if (shopLogo && !shopLogo.startsWith("http")) {
             const fp = shopLogo.replace(/\\/g, "/");
             const ui = fp.indexOf("uploads/");
             shopLogo =

@@ -445,7 +445,11 @@ class AdminUserService {
         const normalizedDocuments = (documents || []).map((doc) => {
             let filePath = doc.file_path;
             if (filePath) {
-                // If absolute path, extract relative part after "uploads/"
+                // If it's already a Cloudinary URL, use as-is
+                if (filePath.startsWith("http")) {
+                    return {...doc, file_url: filePath};
+                }
+                // Legacy local path normalization
                 const uploadsIdx = filePath
                     .replace(/\\/g, "/")
                     .indexOf("uploads/");
@@ -453,10 +457,7 @@ class AdminUserService {
                     filePath = filePath
                         .replace(/\\/g, "/")
                         .substring(uploadsIdx);
-                    // filePath is now like "uploads/nid/file.png"
-                    // remove leading "uploads/" since getFileUrl adds "/uploads/"
                 }
-                // Ensure it starts with /uploads/
                 if (!filePath.startsWith("/uploads/")) {
                     filePath = filePath.startsWith("uploads/")
                         ? `/${filePath}`
@@ -604,7 +605,7 @@ class AdminUserService {
         // Initialize credit score
         await db.none(
             `
-      INSERT INTO credit_scores (user_id, score, tier, max_credit_limit)
+      INSERT INTO credit_scores (user_id, current_score, score_tier, credit_limit)
       VALUES ($1, 300, 'POOR', 5000)
     `,
             [user.id],
@@ -824,7 +825,7 @@ class AdminUserService {
         // Invalidate all sessions
         await db.none(
             `
-      UPDATE user_sessions SET is_active = false, ended_at = NOW()
+      UPDATE user_sessions SET is_active = false
       WHERE user_id = $1 AND is_active = true
     `,
             [userId],
@@ -877,7 +878,7 @@ class AdminUserService {
 
         const result = await db.result(
             `
-      UPDATE user_sessions SET is_active = false, ended_at = NOW()
+      UPDATE user_sessions SET is_active = false
       WHERE user_id = $1 AND is_active = true
     `,
             [userId],
@@ -956,7 +957,7 @@ class AdminUserService {
             // Terminate all sessions
             await t.none(
                 `
-        UPDATE user_sessions SET is_active = false, ended_at = NOW()
+        UPDATE user_sessions SET is_active = false
         WHERE user_id = $1
       `,
                 [userId],
@@ -1034,8 +1035,8 @@ class AdminUserService {
             // Create notification
             await t.none(
                 `
-        INSERT INTO notifications (user_id, type, title, message, data)
-        VALUES ($1, 'NID_VERIFICATION', $2, $3, $4)
+        INSERT INTO notifications (recipient_type, recipient_id, notification_type, title, message, data, channel)
+        VALUES ('USER', $1, 'NID_VERIFICATION', $2, $3, $4, 'IN_APP')
       `,
                 [
                     userId,
@@ -1052,7 +1053,7 @@ class AdminUserService {
                 await t.none(
                     `
           UPDATE credit_scores SET 
-            score = LEAST(score + 50, 850),
+            current_score = LEAST(current_score + 50, 850),
             updated_at = NOW()
           WHERE user_id = $1
         `,
@@ -1139,7 +1140,7 @@ class AdminUserService {
             // Terminate all sessions
             await t.none(
                 `
-        UPDATE user_sessions SET is_active = false, ended_at = NOW()
+        UPDATE user_sessions SET is_active = false
         WHERE user_id = $1 AND is_active = true
       `,
                 [userId],
@@ -1148,8 +1149,8 @@ class AdminUserService {
             // Create notification
             await t.none(
                 `
-        INSERT INTO notifications (user_id, type, title, message, data)
-        VALUES ($1, 'ACCOUNT_SUSPENDED', 'Account Suspended', $2, $3)
+        INSERT INTO notifications (recipient_type, recipient_id, notification_type, title, message, data, channel)
+        VALUES ('USER', $1, 'ACCOUNT_SUSPENDED', 'Account Suspended', $2, $3, 'IN_APP')
       `,
                 [
                     userId,
@@ -1227,8 +1228,8 @@ class AdminUserService {
             // Create notification
             await t.none(
                 `
-        INSERT INTO notifications (user_id, type, title, message)
-        VALUES ($1, 'ACCOUNT_REACTIVATED', 'Account Reactivated', 'Your account has been reactivated. You can now login and use the app.')
+        INSERT INTO notifications (recipient_type, recipient_id, notification_type, title, message, channel)
+        VALUES ('USER', $1, 'ACCOUNT_REACTIVATED', 'Account Reactivated', 'Your account has been reactivated. You can now login and use the app.', 'IN_APP')
       `,
                 [userId],
             );
@@ -1271,16 +1272,16 @@ class AdminUserService {
 
         let typeFilter = "";
         if (type) {
-            typeFilter = `AND event_type = '${type}'`;
+            typeFilter = `AND action = '${type}'`;
         }
 
         // Get unified activity from audit_trails
         const activities = await db.manyOrNone(
             `
       SELECT 
-        id, event_type, description, metadata, ip_address, created_at
+        id, action, reason, new_values as metadata, ip_address, created_at
       FROM audit_trails
-      WHERE entity_type = 'user' AND entity_id = $1 ${typeFilter}
+      WHERE entity_type = 'USER' AND entity_id = $1 ${typeFilter}
       ORDER BY created_at DESC
       LIMIT $2 OFFSET $3
     `,
@@ -1291,7 +1292,7 @@ class AdminUserService {
             `
       SELECT COUNT(*) as total
       FROM audit_trails
-      WHERE entity_type = 'user' AND entity_id = $1 ${typeFilter}
+      WHERE entity_type = 'USER' AND entity_id = $1 ${typeFilter}
     `,
             [userId],
         );
@@ -1322,7 +1323,7 @@ class AdminUserService {
         (SELECT COUNT(*) FROM users WHERE created_at >= NOW() - INTERVAL '7 days' AND deleted_at IS NULL) as new_users_week,
         (SELECT COUNT(*) FROM users WHERE created_at >= NOW() - INTERVAL '30 days' AND deleted_at IS NULL) as new_users_month,
         (SELECT COUNT(*) FROM users WHERE last_login >= NOW() - INTERVAL '24 hours') as active_today,
-        (SELECT AVG(score) FROM credit_scores) as avg_credit_score
+        (SELECT AVG(current_score) FROM credit_scores) as avg_credit_score
     `);
 
         // User growth over last 12 months

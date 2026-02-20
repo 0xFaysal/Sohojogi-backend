@@ -359,7 +359,7 @@ class ShopService {
                  VALUES ($1, 'TRADE_LICENSE', $2, $3, $4)`,
                 [
                     newShop.id,
-                    tradeLicenseFile.path.replace(/\\/g, "/"),
+                    tradeLicenseFile.cloudinaryUrl || tradeLicenseFile.path,
                     tradeLicenseFile.size,
                     tradeLicenseFile.mimetype,
                 ],
@@ -370,7 +370,7 @@ class ShopService {
                  VALUES ($1, 'TIN_CERTIFICATE', $2, $3, $4)`,
                 [
                     newShop.id,
-                    tinCertFile.path.replace(/\\/g, "/"),
+                    tinCertFile.cloudinaryUrl || tinCertFile.path,
                     tinCertFile.size,
                     tinCertFile.mimetype,
                 ],

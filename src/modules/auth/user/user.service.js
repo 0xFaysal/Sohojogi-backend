@@ -234,11 +234,7 @@ class UserService {
         }
 
         // ========== FILE VALIDATION ==========
-        const {
-            UploadService,
-            UPLOAD_BASE_DIR,
-        } = require("../../../services/upload.service");
-        const path = require("path");
+        const {UploadService} = require("../../../services/upload.service");
         const nidFiles = UploadService.validateNidUpload(files);
 
         // ========== ADDRESS VALIDATION ==========
@@ -322,13 +318,11 @@ class UserService {
                 [presentAddr.id, permanentAddr.id, newUser.id],
             );
 
-            // 5. Save NID documents (store relative path for URL access)
-            const nidFrontPath = path
-                .relative(UPLOAD_BASE_DIR, nidFiles.nid_front.path)
-                .replace(/\\/g, "/");
-            const nidBackPath = path
-                .relative(UPLOAD_BASE_DIR, nidFiles.nid_back.path)
-                .replace(/\\/g, "/");
+            // 5. Save NID documents (Cloudinary URLs)
+            const nidFrontPath =
+                nidFiles.nid_front.cloudinaryUrl || nidFiles.nid_front.path;
+            const nidBackPath =
+                nidFiles.nid_back.cloudinaryUrl || nidFiles.nid_back.path;
 
             await t.none(
                 `INSERT INTO user_documents (user_id, document_type, file_path, file_size, mime_type)

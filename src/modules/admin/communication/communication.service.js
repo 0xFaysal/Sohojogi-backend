@@ -595,7 +595,7 @@ class AdminCommunicationService {
           c.participant2_type,
           c.participant2_id,
           CASE 
-            WHEN m.sender_type = 'USER' THEN u.full_name
+            WHEN m.sender_type = 'USER' THEN u.first_name || ' ' || u.last_name
             WHEN m.sender_type = 'SHOP' THEN s.shop_name
             WHEN m.sender_type = 'BANK' THEN b.bank_name
             WHEN m.sender_type = 'ADMIN' THEN a.full_name
@@ -731,13 +731,13 @@ class AdminCommunicationService {
           m.message_content as last_message,
           m.message_type as last_message_type,
           CASE 
-            WHEN c.participant1_type = 'USER' THEN u1.full_name
+            WHEN c.participant1_type = 'USER' THEN u1.first_name || ' ' || u1.last_name
             WHEN c.participant1_type = 'SHOP' THEN s1.shop_name
             WHEN c.participant1_type = 'BANK' THEN b1.bank_name
             WHEN c.participant1_type = 'ADMIN' THEN a1.full_name
           END as participant1_name,
           CASE 
-            WHEN c.participant2_type = 'USER' THEN u2.full_name
+            WHEN c.participant2_type = 'USER' THEN u2.first_name || ' ' || u2.last_name
             WHEN c.participant2_type = 'SHOP' THEN s2.shop_name
             WHEN c.participant2_type = 'BANK' THEN b2.bank_name
             WHEN c.participant2_type = 'ADMIN' THEN a2.full_name
@@ -1386,7 +1386,7 @@ class AdminCommunicationService {
 
                 // Get all banks
                 const banks = await db.manyOrNone(
-                    `SELECT id FROM banks WHERE is_active = true`,
+                    `SELECT id FROM banks WHERE status = 'ACTIVE'`,
                 );
                 banks.forEach((b) => recipients.push({type: "BANK", id: b.id}));
                 break;
@@ -1411,7 +1411,7 @@ class AdminCommunicationService {
 
             case TARGET_AUDIENCES.BANKS:
                 const allBanks = await db.manyOrNone(
-                    `SELECT id FROM banks WHERE is_active = true`,
+                    `SELECT id FROM banks WHERE status = 'ACTIVE'`,
                 );
                 allBanks.forEach((b) =>
                     recipients.push({type: "BANK", id: b.id}),
@@ -1442,7 +1442,7 @@ class AdminCommunicationService {
                 const activeUsers = await db.manyOrNone(
                     `SELECT id FROM users 
            WHERE status = 'ACTIVE' 
-           AND last_login_at >= NOW() - INTERVAL '30 days'`,
+           AND last_login >= NOW() - INTERVAL '30 days'`,
                 );
                 activeUsers.forEach((u) =>
                     recipients.push({type: "USER", id: u.id}),
@@ -1453,7 +1453,7 @@ class AdminCommunicationService {
                 const inactiveUsers = await db.manyOrNone(
                     `SELECT id FROM users 
            WHERE status = 'ACTIVE' 
-           AND (last_login_at IS NULL OR last_login_at < NOW() - INTERVAL '30 days')`,
+           AND (last_login IS NULL OR last_login < NOW() - INTERVAL '30 days')`,
                 );
                 inactiveUsers.forEach((u) =>
                     recipients.push({type: "USER", id: u.id}),
@@ -1542,7 +1542,7 @@ class AdminCommunicationService {
                 break;
 
             case "BANK":
-                query = `SELECT id FROM banks WHERE is_active = true`;
+                query = `SELECT id FROM banks WHERE status = 'ACTIVE'`;
                 const banks = await db.manyOrNone(query);
                 banks.forEach((b) => recipients.push({type: "BANK", id: b.id}));
                 break;
@@ -1576,10 +1576,10 @@ class AdminCommunicationService {
 
                 case "SHOP":
                     const shop = await db.oneOrNone(
-                        `SELECT contact_email FROM shops WHERE id = $1 AND contact_email IS NOT NULL`,
+                        `SELECT shop_email FROM shops WHERE id = $1 AND shop_email IS NOT NULL`,
                         [recipient.id],
                     );
-                    if (shop) email = shop.contact_email;
+                    if (shop) email = shop.shop_email;
                     break;
 
                 case "BANK":
@@ -1621,10 +1621,10 @@ class AdminCommunicationService {
 
                 case "SHOP":
                     const shop = await db.oneOrNone(
-                        `SELECT contact_phone FROM shops WHERE id = $1 AND contact_phone IS NOT NULL`,
+                        `SELECT shop_phone FROM shops WHERE id = $1 AND shop_phone IS NOT NULL`,
                         [recipient.id],
                     );
-                    if (shop) phone = shop.contact_phone;
+                    if (shop) phone = shop.shop_phone;
                     break;
 
                 case "BANK":
@@ -1809,12 +1809,30 @@ class AdminCommunicationService {
      * Create audit log
      */
     async _createAuditLog(adminId, action, details) {
+        // Map free-form actions to valid action_type CHECK values
+        const ACTION_MAP = {
+            BROADCAST_NOTIFICATION: "CREATE",
+            TARGETED_NOTIFICATION: "CREATE",
+            MASS_EMAIL: "CREATE",
+            SMS_BLAST: "CREATE",
+            CREATE_ANNOUNCEMENT: "CREATE",
+            UPDATE_ANNOUNCEMENT: "UPDATE",
+            DELETE_ANNOUNCEMENT: "DELETE",
+        };
+        const mappedAction = ACTION_MAP[action] || "CREATE";
+
         try {
             await db.none(
                 `INSERT INTO admin_audit_logs (
-          admin_id, action, entity_type, details, ip_address, created_at
-        ) VALUES ($1, $2, 'COMMUNICATION', $3, NULL, NOW())`,
-                [adminId, action, JSON.stringify(details)],
+          admin_id, action_type, target_type, target_id, description, new_value, ip_address, created_at
+        ) VALUES ($1, $2, 'ADMIN', $3, $4, $5, '0.0.0.0'::inet, NOW())`,
+                [
+                    adminId,
+                    mappedAction,
+                    adminId,
+                    action,
+                    JSON.stringify(details),
+                ],
             );
         } catch (error) {
             logger.warn("Failed to create audit log:", error.message);
