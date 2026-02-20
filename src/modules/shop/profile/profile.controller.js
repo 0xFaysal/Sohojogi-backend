@@ -45,18 +45,22 @@ const updateProfile = asyncHandler(async (req, res) => {
 const updateLogo = asyncHandler(async (req, res) => {
     const shopId = req.shop.id;
 
-    if (!req.file) {
+    // Accept direct Cloudinary URL from JSON body OR file from multer
+    const logoPath =
+        req.body?.shop_logo_url ||
+        (req.file && (req.file.cloudinaryUrl || req.file.path));
+
+    if (!logoPath) {
         return res.status(400).json({
             success: false,
             message: "Logo file is required",
         });
     }
 
-    const logoPath = req.file.cloudinaryUrl || req.file.path;
     const result = await profileService.updateLogo(shopId, logoPath);
 
     return successResponse(res, result, "Logo updated successfully");
-});
+};);
 
 /**
  * Remove shop logo

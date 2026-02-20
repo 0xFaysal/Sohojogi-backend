@@ -6,6 +6,7 @@
 const ShopService = require("./shop.service");
 const {asyncHandler} = require("../../../utils/asyncHandler");
 const ApiResponse = require("../../../utils/ApiResponse");
+const ApiError = require("../../../utils/ApiError");
 
 const shopController = {
     /**
@@ -28,7 +29,46 @@ const shopController = {
      * @access  Public (but requires authenticated user ID as owner)
      */
     register: asyncHandler(async (req, res) => {
-        const result = await ShopService.register(req.body, req.files);
+        const body = req.body;
+
+        // Parse shop_address if it comes as a JSON string (from FormData)
+        if (typeof body.shop_address === "string") {
+            try {
+                body.shop_address = JSON.parse(body.shop_address);
+            } catch (e) {
+                throw new ApiError(400, "Invalid shop_address format");
+            }
+        }
+
+        // Support direct Cloudinary URLs (sent as JSON) or multer files (sent as FormData)
+        let files = req.files;
+        if (
+            (!files ||
+                (!files.trade_license_doc && !files.tin_certificate_doc)) &&
+            body.trade_license_doc_url &&
+            body.tin_certificate_doc_url
+        ) {
+            files = {
+                trade_license_doc: [
+                    {
+                        cloudinaryUrl: body.trade_license_doc_url,
+                        path: body.trade_license_doc_url,
+                        size: 0,
+                        mimetype: "application/pdf",
+                    },
+                ],
+                tin_certificate_doc: [
+                    {
+                        cloudinaryUrl: body.tin_certificate_doc_url,
+                        path: body.tin_certificate_doc_url,
+                        size: 0,
+                        mimetype: "application/pdf",
+                    },
+                ],
+            };
+        }
+
+        const result = await ShopService.register(body, files);
         return new ApiResponse(
             201,
             "Shop registered successfully",

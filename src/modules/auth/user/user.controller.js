@@ -47,10 +47,37 @@ const register = asyncHandler(async (req, res) => {
         body.terms_accepted = body.terms_accepted === "true";
     }
 
-    const result = await UserService.register(body, req.files);
+    // Support direct Cloudinary URLs (sent as JSON) or multer files (sent as FormData)
+    let files = req.files;
+    if (
+        (!files || (!files.nid_front && !files.nid_back)) &&
+        body.nid_front_url &&
+        body.nid_back_url
+    ) {
+        files = {
+            nid_front: [
+                {
+                    cloudinaryUrl: body.nid_front_url,
+                    path: body.nid_front_url,
+                    size: 0,
+                    mimetype: "image/jpeg",
+                },
+            ],
+            nid_back: [
+                {
+                    cloudinaryUrl: body.nid_back_url,
+                    path: body.nid_back_url,
+                    size: 0,
+                    mimetype: "image/jpeg",
+                },
+            ],
+        };
+    }
+
+    const result = await UserService.register(body, files);
 
     return new ApiResponse(201, result.message, result).send(res);
-});
+};);
 
 /**
  * @route   POST /api/v1/user/verify-otp

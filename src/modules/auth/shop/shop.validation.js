@@ -160,9 +160,11 @@ const shopValidation = {
                 "any.required": "Trade license number is required",
             }),
 
-        // Note: File uploads handled by multer:
-        // - tin_certificate_doc (required)
-        // - trade_license_doc (required)
+        // Note: File uploads handled by multer OR sent as direct Cloudinary URLs:
+        // - tin_certificate_doc / tin_certificate_doc_url
+        // - trade_license_doc / trade_license_doc_url
+        tin_certificate_doc_url: Joi.string().uri().optional(),
+        trade_license_doc_url: Joi.string().uri().optional(),
 
         terms_accepted: Joi.alternatives()
             .try(Joi.boolean().valid(true), Joi.string().valid("true", "1"))

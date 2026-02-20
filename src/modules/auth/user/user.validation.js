@@ -179,7 +179,10 @@ const userValidation = {
             "string.pattern.base": "NID number must be 10 or 17 digits",
             "any.required": "NID number is required",
         }),
-        // Note: nid_front and nid_back files are handled by multer middleware
+        // Note: nid_front and nid_back files are handled by multer middleware,
+        // OR sent as direct Cloudinary URLs:
+        nid_front_url: Joi.string().uri().optional(),
+        nid_back_url: Joi.string().uri().optional(),
 
         // ========== OPTIONAL FIELDS ==========
         referral_code: Joi.string().max(20).optional(),

@@ -284,12 +284,14 @@ const updatePreferences = asyncHandler(async (req, res) => {
 const updateProfilePhoto = asyncHandler(async (req, res) => {
     const userId = req.user.id;
 
-    if (!req.file) {
+    // Accept direct Cloudinary URL from JSON body OR file from multer
+    const photoUrl =
+        req.body?.profile_photo_url ||
+        (req.file && (req.file.cloudinaryUrl || req.file.path));
+
+    if (!photoUrl) {
         return res.status(400).json(new ApiResponse(400, "No photo uploaded"));
     }
-
-    // file.path is now a Cloudinary URL (set by cloudinaryUploadMiddleware)
-    const photoUrl = req.file.cloudinaryUrl || req.file.path;
 
     const result = await ProfileService.updateProfilePhoto(userId, photoUrl);
 
@@ -301,7 +303,7 @@ const updateProfilePhoto = asyncHandler(async (req, res) => {
             result.message,
         ),
     );
-});
+};);
 
 /**
  * Update cover photo
@@ -310,12 +312,14 @@ const updateProfilePhoto = asyncHandler(async (req, res) => {
 const updateCoverPhoto = asyncHandler(async (req, res) => {
     const userId = req.user.id;
 
-    if (!req.file) {
+    // Accept direct Cloudinary URL from JSON body OR file from multer
+    const coverUrl =
+        req.body?.cover_photo_url ||
+        (req.file && (req.file.cloudinaryUrl || req.file.path));
+
+    if (!coverUrl) {
         return res.status(400).json(new ApiResponse(400, "No photo uploaded"));
     }
-
-    // file.path is now a Cloudinary URL (set by cloudinaryUploadMiddleware)
-    const coverUrl = req.file.cloudinaryUrl || req.file.path;
 
     const result = await ProfileService.updateCoverPhoto(userId, coverUrl);
 
@@ -327,7 +331,7 @@ const updateCoverPhoto = asyncHandler(async (req, res) => {
             result.message,
         ),
     );
-});
+};);
 
 /**
  * Remove profile photo
