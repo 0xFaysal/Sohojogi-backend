@@ -2,10 +2,10 @@
  * SSLCommerz Payment Gateway Service
  * ====================================
  * Handles SSLCommerz payment initiation, validation, and IPN verification.
- * 
+ *
  * Environment Variables Required:
  *   SSLCZ_STORE_ID        - SSLCommerz Store ID
- *   SSLCZ_STORE_PASSWORD   - SSLCommerz Store Password  
+ *   SSLCZ_STORE_PASSWORD   - SSLCommerz Store Password
  *   SSLCZ_IS_LIVE          - 'true' for production, anything else for sandbox
  *   SSLCZ_SUCCESS_URL      - Callback URL on success
  *   SSLCZ_FAIL_URL         - Callback URL on failure
@@ -13,9 +13,9 @@
  *   SSLCZ_IPN_URL          - IPN (Instant Payment Notification) URL
  */
 
-const SSLCommerzPayment = require('sslcommerz-lts');
-const config = require('../config');
-const logger = require('../utils/logger');
+const SSLCommerzPayment = require("sslcommerz-lts");
+const config = require("../config");
+const logger = require("../utils/logger");
 
 class SSLCommerzService {
     constructor() {
@@ -30,9 +30,15 @@ class SSLCommerzService {
      */
     _getSSL() {
         if (!this.storeId || !this.storePassword) {
-            throw new Error('SSLCommerz credentials not configured. Set SSLCZ_STORE_ID and SSLCZ_STORE_PASSWORD.');
+            throw new Error(
+                "SSLCommerz credentials not configured. Set SSLCZ_STORE_ID and SSLCZ_STORE_PASSWORD.",
+            );
         }
-        return new SSLCommerzPayment(this.storeId, this.storePassword, this.isLive);
+        return new SSLCommerzPayment(
+            this.storeId,
+            this.storePassword,
+            this.isLive,
+        );
     }
 
     /**
@@ -62,42 +68,46 @@ class SSLCommerzService {
 
         const data = {
             total_amount: amount,
-            currency: 'BDT',
+            currency: "BDT",
             tran_id: transactionId,
             success_url: config.sslcommerz.successUrl,
             fail_url: config.sslcommerz.failUrl,
             cancel_url: config.sslcommerz.cancelUrl,
             ipn_url: config.sslcommerz.ipnUrl,
-            shipping_method: 'NO',
+            shipping_method: "NO",
             product_name: productName || `Due Payment - ${dueCode}`,
-            product_category: shopName || 'Due Payment',
-            product_profile: 'general',
-            cus_name: customerName || 'Customer',
-            cus_email: customerEmail || 'customer@sohojogi.com',
-            cus_add1: 'Dhaka',
-            cus_city: 'Dhaka',
-            cus_state: 'Dhaka',
-            cus_postcode: '1000',
-            cus_country: 'Bangladesh',
-            cus_phone: customerPhone || '01700000000',
-            ship_name: 'N/A',
-            ship_add1: 'N/A',
-            ship_city: 'N/A',
-            ship_state: 'N/A',
+            product_category: shopName || "Due Payment",
+            product_profile: "general",
+            cus_name: customerName || "Customer",
+            cus_email: customerEmail || "customer@sohojogi.com",
+            cus_add1: "Dhaka",
+            cus_city: "Dhaka",
+            cus_state: "Dhaka",
+            cus_postcode: "1000",
+            cus_country: "Bangladesh",
+            cus_phone: customerPhone || "01700000000",
+            ship_name: "N/A",
+            ship_add1: "N/A",
+            ship_city: "N/A",
+            ship_state: "N/A",
             ship_postcode: 1000,
-            ship_country: 'Bangladesh',
+            ship_country: "Bangladesh",
             // Value fields for reference
             value_a: dueCode,
             value_b: transactionId,
         };
 
-        logger.info(`SSLCommerz: Initiating payment - TXN: ${transactionId}, Amount: ${amount} BDT`);
+        logger.info(
+            `SSLCommerz: Initiating payment - TXN: ${transactionId}, Amount: ${amount} BDT`,
+        );
 
         try {
             const apiResponse = await sslcz.init(data);
 
             if (apiResponse?.GatewayPageURL) {
-                logger.info(`SSLCommerz: Session created - TXN: ${transactionId}, SessionKey: ${apiResponse.sessionkey}`);
+                logger.info(
+                    `SSLCommerz: Session created - TXN: ${transactionId}, SessionKey: ${apiResponse.sessionkey}`,
+                );
                 return {
                     success: true,
                     sessionKey: apiResponse.sessionkey,
@@ -107,14 +117,19 @@ class SSLCommerzService {
                     status: apiResponse.status,
                 };
             } else {
-                logger.error('SSLCommerz: Failed to get gateway URL', apiResponse);
+                logger.error(
+                    "SSLCommerz: Failed to get gateway URL",
+                    apiResponse,
+                );
                 return {
                     success: false,
-                    error: apiResponse?.failedreason || 'Failed to initiate payment session',
+                    error:
+                        apiResponse?.failedreason ||
+                        "Failed to initiate payment session",
                 };
             }
         } catch (error) {
-            logger.error('SSLCommerz: Init error', error);
+            logger.error("SSLCommerz: Init error", error);
             throw error;
         }
     }
@@ -129,15 +144,20 @@ class SSLCommerzService {
         const sslcz = this._getSSL();
 
         try {
-            const response = await sslcz.validate({ val_id: validationId });
-            
-            logger.info(`SSLCommerz: Validation response for val_id: ${validationId}`, {
-                status: response?.status,
-                tran_id: response?.tran_id,
-            });
+            const response = await sslcz.validate({val_id: validationId});
+
+            logger.info(
+                `SSLCommerz: Validation response for val_id: ${validationId}`,
+                {
+                    status: response?.status,
+                    tran_id: response?.tran_id,
+                },
+            );
 
             return {
-                isValid: response?.status === 'VALID' || response?.status === 'VALIDATED',
+                isValid:
+                    response?.status === "VALID" ||
+                    response?.status === "VALIDATED",
                 status: response?.status,
                 tranId: response?.tran_id,
                 amount: parseFloat(response?.amount || 0),
@@ -154,7 +174,7 @@ class SSLCommerzService {
                 raw: response,
             };
         } catch (error) {
-            logger.error('SSLCommerz: Validation error', error);
+            logger.error("SSLCommerz: Validation error", error);
             throw error;
         }
     }
@@ -176,17 +196,19 @@ class SSLCommerzService {
                 refund_remarks: reason,
             });
 
-            logger.info(`SSLCommerz: Refund initiated - bank_tran_id: ${bankTranId}, amount: ${refundAmount}`);
+            logger.info(
+                `SSLCommerz: Refund initiated - bank_tran_id: ${bankTranId}, amount: ${refundAmount}`,
+            );
 
             return {
-                success: response?.status === 'success',
+                success: response?.status === "success",
                 refundRefId: response?.refund_ref_id,
                 status: response?.status,
                 errorReason: response?.errorReason,
                 raw: response,
             };
         } catch (error) {
-            logger.error('SSLCommerz: Refund error', error);
+            logger.error("SSLCommerz: Refund error", error);
             throw error;
         }
     }

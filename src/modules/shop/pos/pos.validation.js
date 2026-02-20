@@ -80,7 +80,16 @@ const completeSale = {
             .items(
                 Joi.object({
                     method: Joi.string()
-                        .valid("CASH", "BKASH", "NAGAD", "ROCKET", "CARD", "SSL_COMMERZ", "DUE", "SPLIT")
+                        .valid(
+                            "CASH",
+                            "BKASH",
+                            "NAGAD",
+                            "ROCKET",
+                            "CARD",
+                            "SSL_COMMERZ",
+                            "DUE",
+                            "SPLIT",
+                        )
                         .required(),
                     amount: Joi.number().min(0).required(),
                     transaction_id: Joi.string().max(100).allow(null, ""),

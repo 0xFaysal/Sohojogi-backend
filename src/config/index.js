@@ -1,4 +1,4 @@
-require('dotenv').config();
+require("dotenv").config();
 
 const config = {
     app: {
@@ -7,8 +7,8 @@ const config = {
         port: parseInt(process.env.PORT, 10) || 5000,
         apiVersion: process.env.API_VERSION || "v1",
         corsOrigin: process.env.CORS_ORIGIN
-            ? process.env.CORS_ORIGIN.split(',')
-            : ['*'],
+            ? process.env.CORS_ORIGIN.split(",")
+            : ["*"],
         url: process.env.APP_URL,
         frontendUrl: process.env.FRONTEND_URL,
         isProduction: process.env.NODE_ENV === "production",
@@ -43,15 +43,23 @@ const config = {
     },
 
     sslcommerz: {
-        storeId: process.env.SSLCZ_STORE_ID || '',
-        storePassword: process.env.SSLCZ_STORE_PASSWORD || '',
-        isLive: process.env.SSLCZ_IS_LIVE === 'true',
+        storeId: process.env.SSLCZ_STORE_ID || "",
+        storePassword: process.env.SSLCZ_STORE_PASSWORD || "",
+        isLive: process.env.SSLCZ_IS_LIVE === "true",
         // Callback URLs (override with env vars in production)
-        successUrl: process.env.SSLCZ_SUCCESS_URL || `${process.env.APP_URL || 'http://localhost:5000'}/api/v1/payments/ssl/success`,
-        failUrl: process.env.SSLCZ_FAIL_URL || `${process.env.APP_URL || 'http://localhost:5000'}/api/v1/payments/ssl/fail`,
-        cancelUrl: process.env.SSLCZ_CANCEL_URL || `${process.env.APP_URL || 'http://localhost:5000'}/api/v1/payments/ssl/cancel`,
-        ipnUrl: process.env.SSLCZ_IPN_URL || `${process.env.APP_URL || 'http://localhost:5000'}/api/v1/payments/ssl/ipn`,
-        frontendRedirect: process.env.FRONTEND_URL || 'http://localhost:3000',
+        successUrl:
+            process.env.SSLCZ_SUCCESS_URL ||
+            `${process.env.APP_URL || "http://localhost:5000"}/api/v1/payments/ssl/success`,
+        failUrl:
+            process.env.SSLCZ_FAIL_URL ||
+            `${process.env.APP_URL || "http://localhost:5000"}/api/v1/payments/ssl/fail`,
+        cancelUrl:
+            process.env.SSLCZ_CANCEL_URL ||
+            `${process.env.APP_URL || "http://localhost:5000"}/api/v1/payments/ssl/cancel`,
+        ipnUrl:
+            process.env.SSLCZ_IPN_URL ||
+            `${process.env.APP_URL || "http://localhost:5000"}/api/v1/payments/ssl/ipn`,
+        frontendRedirect: process.env.FRONTEND_URL || "http://localhost:3000",
     },
 };
 

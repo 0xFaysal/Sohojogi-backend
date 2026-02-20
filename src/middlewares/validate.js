@@ -18,7 +18,8 @@ const validate = (schema, property = "body") => {
             const allErrors = [];
 
             for (const [prop, propSchema] of Object.entries(schema)) {
-                if (!propSchema || typeof propSchema.validate !== "function") continue;
+                if (!propSchema || typeof propSchema.validate !== "function")
+                    continue;
                 const dataToValidate = req[prop];
                 const {error, value} = propSchema.validate(dataToValidate, {
                     abortEarly: false,

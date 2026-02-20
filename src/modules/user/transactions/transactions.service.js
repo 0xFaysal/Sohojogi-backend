@@ -244,7 +244,7 @@ class TransactionsService {
             // Also fetch cash-only POS purchases (no due created) for this user
             // Only when no status filter is applied or status is 'PAID'
             let purchases = [];
-            if (!status || status === 'PAID') {
+            if (!status || status === "PAID") {
                 const purchasesQuery = `
         SELECT
           ps.id,
@@ -280,16 +280,21 @@ class TransactionsService {
             }
 
             // Tag dues as 'DUE' type and merge
-            const taggedTransactions = transactions.map(t => ({ ...t, transaction_type: t.transaction_type || 'DUE' }));
+            const taggedTransactions = transactions.map((t) => ({
+                ...t,
+                transaction_type: t.transaction_type || "DUE",
+            }));
             const allTransactions = [...taggedTransactions, ...purchases];
 
             // Sort combined by created_at descending
-            allTransactions.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+            allTransactions.sort(
+                (a, b) => new Date(b.created_at) - new Date(a.created_at),
+            );
 
             // Apply pagination to combined results
             const paginatedTransactions = allTransactions.slice(
-                parseInt(offset), 
-                parseInt(offset) + parseInt(limit)
+                parseInt(offset),
+                parseInt(offset) + parseInt(limit),
             );
 
             return {
@@ -508,12 +513,21 @@ class TransactionsService {
 
             // Push real-time notification to shop
             try {
-                socketService.sendToEntity('SHOP', due.shop_id, 'notification', {
-                    type: 'DUE', title: 'Due Approved', message: approveMsg,
-                    data: { due_id: dueId, due_code: result.due_code },
-                    created_at: new Date().toISOString()
-                });
-            } catch (e) { logger.warn('Socket emit failed:', e.message); }
+                socketService.sendToEntity(
+                    "SHOP",
+                    due.shop_id,
+                    "notification",
+                    {
+                        type: "DUE",
+                        title: "Due Approved",
+                        message: approveMsg,
+                        data: {due_id: dueId, due_code: result.due_code},
+                        created_at: new Date().toISOString(),
+                    },
+                );
+            } catch (e) {
+                logger.warn("Socket emit failed:", e.message);
+            }
 
             return result;
         } catch (error) {
@@ -578,12 +592,25 @@ class TransactionsService {
 
             // Push real-time notification to shop
             try {
-                socketService.sendToEntity('SHOP', due.shop_id, 'notification', {
-                    type: 'DUE', title: 'Due Rejected', message: rejectMsg,
-                    data: { due_id: dueId, due_code: result.due_code, reason: rejectionReason },
-                    created_at: new Date().toISOString()
-                });
-            } catch (e) { logger.warn('Socket emit failed:', e.message); }
+                socketService.sendToEntity(
+                    "SHOP",
+                    due.shop_id,
+                    "notification",
+                    {
+                        type: "DUE",
+                        title: "Due Rejected",
+                        message: rejectMsg,
+                        data: {
+                            due_id: dueId,
+                            due_code: result.due_code,
+                            reason: rejectionReason,
+                        },
+                        created_at: new Date().toISOString(),
+                    },
+                );
+            } catch (e) {
+                logger.warn("Socket emit failed:", e.message);
+            }
 
             return result;
         } catch (error) {
@@ -1024,17 +1051,22 @@ class TransactionsService {
             const currentBalance = parseFloat(due.current_balance);
 
             if (paymentAmount <= 0) {
-                throw ApiError.badRequest("Payment amount must be greater than 0");
+                throw ApiError.badRequest(
+                    "Payment amount must be greater than 0",
+                );
             }
 
             if (paymentAmount > currentBalance) {
-                throw ApiError.badRequest("Payment amount exceeds remaining balance");
+                throw ApiError.badRequest(
+                    "Payment amount exceeds remaining balance",
+                );
             }
 
             // Generate unique transaction ID for SSLCommerz
             const transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
             const paymentCode = `PAY${Date.now()}${Math.random().toString(36).substr(2, 4).toUpperCase()}`;
-            const paymentType = paymentAmount >= currentBalance ? "FULL" : "PARTIAL";
+            const paymentType =
+                paymentAmount >= currentBalance ? "FULL" : "PARTIAL";
 
             // Create PENDING payment record
             const payment = await db.one(
@@ -1043,12 +1075,20 @@ class TransactionsService {
                     payment_method, payment_type, transaction_id, status, marked_by
                  ) VALUES ($1, $2, $3, $4, $5, 'SSL_COMMERZ', $6, $7, 'PENDING', 'USER')
                  RETURNING id as payment_id, payment_code, amount, status, transaction_id`,
-                [paymentCode, dueId, userId, due.shop_id, paymentAmount, paymentType, transactionId],
+                [
+                    paymentCode,
+                    dueId,
+                    userId,
+                    due.shop_id,
+                    paymentAmount,
+                    paymentType,
+                    transactionId,
+                ],
             );
 
             // Initiate SSLCommerz session
-            let sslResult = { success: false, redirectGatewayURL: null };
-            
+            let sslResult = {success: false, redirectGatewayURL: null};
+
             if (sslcommerzService.isConfigured()) {
                 try {
                     sslResult = await sslcommerzService.initiatePayment({
@@ -1061,10 +1101,15 @@ class TransactionsService {
                         dueCode: due.due_code,
                     });
                 } catch (err) {
-                    logger.error("SSLCommerz initiation failed for user payment:", err);
+                    logger.error(
+                        "SSLCommerz initiation failed for user payment:",
+                        err,
+                    );
                 }
             } else {
-                logger.warn("SSLCommerz not configured — cannot process online payment");
+                logger.warn(
+                    "SSLCommerz not configured — cannot process online payment",
+                );
             }
 
             // Log the transaction

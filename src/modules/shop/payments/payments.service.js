@@ -19,7 +19,7 @@
  * - U-TXN-021: Payment Receipt
  */
 
-const { pool: db } = require("../../../config/database");
+const {pool: db} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 const sslcommerzService = require("../../../services/sslcommerz.service");
 const logger = require("../../../utils/logger");
@@ -129,8 +129,12 @@ class ShopPaymentsService {
         );
 
         // Initiate SSLCommerz payment session
-        let sslResult = { success: false, sessionKey: null, redirectGatewayURL: null };
-        
+        let sslResult = {
+            success: false,
+            sessionKey: null,
+            redirectGatewayURL: null,
+        };
+
         if (sslcommerzService.isConfigured()) {
             try {
                 sslResult = await sslcommerzService.initiatePayment({
@@ -143,11 +147,13 @@ class ShopPaymentsService {
                     dueCode: due.due_code,
                 });
             } catch (err) {
-                logger.error('SSLCommerz initiation failed:', err);
+                logger.error("SSLCommerz initiation failed:", err);
                 // Payment record already created as PENDING — caller can retry
             }
         } else {
-            logger.warn('SSLCommerz not configured — returning payment record without gateway redirect');
+            logger.warn(
+                "SSLCommerz not configured — returning payment record without gateway redirect",
+            );
         }
 
         return {
@@ -276,15 +282,28 @@ class ShopPaymentsService {
 
                 // Push real-time notifications
                 try {
-                    socketService.sendToEntity('USER', payment.user_id, 'notification', {
-                        type: 'PAYMENT', title: 'Payment Successful', message: paySuccessMsg,
-                        data: { payment_id, amount: paymentAmount }, created_at: new Date().toISOString()
+                    socketService.sendToEntity(
+                        "USER",
+                        payment.user_id,
+                        "notification",
+                        {
+                            type: "PAYMENT",
+                            title: "Payment Successful",
+                            message: paySuccessMsg,
+                            data: {payment_id, amount: paymentAmount},
+                            created_at: new Date().toISOString(),
+                        },
+                    );
+                    socketService.sendToEntity("SHOP", shopId, "notification", {
+                        type: "PAYMENT",
+                        title: "Payment Received",
+                        message: shopPayMsg,
+                        data: {payment_id, amount: paymentAmount},
+                        created_at: new Date().toISOString(),
                     });
-                    socketService.sendToEntity('SHOP', shopId, 'notification', {
-                        type: 'PAYMENT', title: 'Payment Received', message: shopPayMsg,
-                        data: { payment_id, amount: paymentAmount }, created_at: new Date().toISOString()
-                    });
-                } catch (e) { logger.warn('Socket emit failed:', e.message); }
+                } catch (e) {
+                    logger.warn("Socket emit failed:", e.message);
+                }
 
                 return {
                     success: true,
@@ -322,11 +341,21 @@ class ShopPaymentsService {
 
                 // Push real-time notification
                 try {
-                    socketService.sendToEntity('USER', payment.user_id, 'notification', {
-                        type: 'PAYMENT', title: 'Payment Failed', message: failMsg,
-                        data: { payment_id }, created_at: new Date().toISOString()
-                    });
-                } catch (e) { logger.warn('Socket emit failed:', e.message); }
+                    socketService.sendToEntity(
+                        "USER",
+                        payment.user_id,
+                        "notification",
+                        {
+                            type: "PAYMENT",
+                            title: "Payment Failed",
+                            message: failMsg,
+                            data: {payment_id},
+                            created_at: new Date().toISOString(),
+                        },
+                    );
+                } catch (e) {
+                    logger.warn("Socket emit failed:", e.message);
+                }
 
                 return {
                     success: false,
@@ -833,12 +862,16 @@ class ShopPaymentsService {
 
             // Push real-time notification
             try {
-                socketService.sendToEntity('SHOP', shopId, 'notification', {
-                    type: 'PAYMENT', title: 'Settlement Requested', message: settleMsg,
-                    data: { settlement_id: settlementId, amount: netAmount },
-                    created_at: new Date().toISOString()
+                socketService.sendToEntity("SHOP", shopId, "notification", {
+                    type: "PAYMENT",
+                    title: "Settlement Requested",
+                    message: settleMsg,
+                    data: {settlement_id: settlementId, amount: netAmount},
+                    created_at: new Date().toISOString(),
                 });
-            } catch (e) { logger.warn('Socket emit failed:', e.message); }
+            } catch (e) {
+                logger.warn("Socket emit failed:", e.message);
+            }
 
             return {
                 settlement_id: settlementId,
@@ -1312,17 +1345,34 @@ class ShopPaymentsService {
 
             // Push real-time notifications
             try {
-                socketService.broadcastToAdmins('notification', {
-                    type: 'PAYMENT', title: 'Refund Request', message: adminRefundMsg,
-                    data: { refund_id: refundResult.rows[0].id, amount: refundAmount },
-                    created_at: new Date().toISOString()
+                socketService.broadcastToAdmins("notification", {
+                    type: "PAYMENT",
+                    title: "Refund Request",
+                    message: adminRefundMsg,
+                    data: {
+                        refund_id: refundResult.rows[0].id,
+                        amount: refundAmount,
+                    },
+                    created_at: new Date().toISOString(),
                 });
-                socketService.sendToEntity('USER', payment.user_id, 'notification', {
-                    type: 'PAYMENT', title: 'Refund Requested', message: userRefundMsg,
-                    data: { refund_id: refundResult.rows[0].id, amount: refundAmount },
-                    created_at: new Date().toISOString()
-                });
-            } catch (e) { logger.warn('Socket emit failed:', e.message); }
+                socketService.sendToEntity(
+                    "USER",
+                    payment.user_id,
+                    "notification",
+                    {
+                        type: "PAYMENT",
+                        title: "Refund Requested",
+                        message: userRefundMsg,
+                        data: {
+                            refund_id: refundResult.rows[0].id,
+                            amount: refundAmount,
+                        },
+                        created_at: new Date().toISOString(),
+                    },
+                );
+            } catch (e) {
+                logger.warn("Socket emit failed:", e.message);
+            }
 
             return {
                 refund_id: refundResult.rows[0].id,

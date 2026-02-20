@@ -749,21 +749,25 @@ class ShopPOSService {
             }
 
             // Get shop name for notifications
-            let shopName = 'Shop';
+            let shopName = "Shop";
             if (customer_id) {
                 const shopInfo = await client.query(
-                    'SELECT shop_name FROM shops WHERE id = $1', [shopId]
+                    "SELECT shop_name FROM shops WHERE id = $1",
+                    [shopId],
                 );
-                shopName = shopInfo.rows[0]?.shop_name || 'Shop';
+                shopName = shopInfo.rows[0]?.shop_name || "Shop";
             }
 
             // Build product list string for notifications
-            const itemsList = processedItems.map(i => 
-                `${i.product_name}${i.quantity > 1 ? ` x${i.quantity}` : ''}`
-            ).join(', ');
+            const itemsList = processedItems
+                .map(
+                    (i) =>
+                        `${i.product_name}${i.quantity > 1 ? ` x${i.quantity}` : ""}`,
+                )
+                .join(", ");
 
             // Build items data for socket payload
-            const itemsData = processedItems.map(i => ({
+            const itemsData = processedItems.map((i) => ({
                 product_name: i.product_name,
                 quantity: i.quantity,
                 unit_price: i.unit_price,
@@ -779,7 +783,7 @@ class ShopPOSService {
                 dueDate.setDate(dueDate.getDate() + 30);
 
                 // For SSL: auto-approve (ACTIVE), for DUE: pending approval
-                const dueStatus = isSSLPayment ? 'ACTIVE' : 'PENDING_APPROVAL';
+                const dueStatus = isSSLPayment ? "ACTIVE" : "PENDING_APPROVAL";
                 const userApproved = isSSLPayment;
 
                 // Build description
@@ -817,12 +821,15 @@ class ShopPOSService {
                 // Insert due_items — scale proportionally if partial payment
                 const dueRatio = totalDueOrSSL / totalAmount;
                 for (const item of processedItems) {
-                    const itemDuePrice = dueRatio < 1
-                        ? Math.round(item.total_price * dueRatio * 100) / 100
-                        : item.total_price;
-                    const itemDueUnitPrice = dueRatio < 1
-                        ? Math.round(item.unit_price * dueRatio * 100) / 100
-                        : item.unit_price;
+                    const itemDuePrice =
+                        dueRatio < 1
+                            ? Math.round(item.total_price * dueRatio * 100) /
+                              100
+                            : item.total_price;
+                    const itemDueUnitPrice =
+                        dueRatio < 1
+                            ? Math.round(item.unit_price * dueRatio * 100) / 100
+                            : item.unit_price;
                     await client.query(
                         `INSERT INTO due_items (due_id, product_id, item_name, quantity, unit_price, total_price)
              VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -852,17 +859,17 @@ class ShopPOSService {
                 // Build notification message based on type
                 let notifTitle, notifMsg, notifType;
                 if (isSSLPayment) {
-                    notifTitle = 'Payment Request';
+                    notifTitle = "Payment Request";
                     notifMsg = `${shopName} requests payment of ৳${totalDueOrSSL} for: ${itemsList}. Pay now via SSLCommerz.`;
-                    notifType = 'PAYMENT';
+                    notifType = "PAYMENT";
                 } else if (cashPaid > 0) {
-                    notifTitle = 'New Due - Partial Payment';
+                    notifTitle = "New Due - Partial Payment";
                     notifMsg = `${shopName} added a due. Items: ${itemsList}. You paid ৳${cashPaid} cash, ৳${dueAmount} is due. Please review and approve.`;
-                    notifType = 'DUE';
+                    notifType = "DUE";
                 } else {
-                    notifTitle = 'New Due Request';
+                    notifTitle = "New Due Request";
                     notifMsg = `${shopName} added a due of ৳${dueAmount}. Items: ${itemsList}. Please review and approve.`;
-                    notifType = 'DUE';
+                    notifType = "DUE";
                 }
 
                 // Insert notification
@@ -876,30 +883,41 @@ class ShopPOSService {
 
                 // Push real-time notification via socket
                 try {
-                    socketService.sendToEntity('USER', customer_id, 'notification', {
-                        type: notifType,
-                        title: notifTitle,
-                        message: notifMsg,
-                        data: {
-                            due_id: dueId,
-                            due_code: dueCode,
-                            sale_code: saleCode,
-                            amount: totalDueOrSSL,
-                            cash_paid: cashPaid,
-                            total_amount: totalAmount,
-                            shop_name: shopName,
-                            shop_id: shopId,
-                            payment_type: isSSLPayment ? 'SSL_COMMERZ' : (cashPaid > 0 ? 'PARTIAL_DUE' : 'FULL_DUE'),
-                            items: itemsData,
+                    socketService.sendToEntity(
+                        "USER",
+                        customer_id,
+                        "notification",
+                        {
+                            type: notifType,
+                            title: notifTitle,
+                            message: notifMsg,
+                            data: {
+                                due_id: dueId,
+                                due_code: dueCode,
+                                sale_code: saleCode,
+                                amount: totalDueOrSSL,
+                                cash_paid: cashPaid,
+                                total_amount: totalAmount,
+                                shop_name: shopName,
+                                shop_id: shopId,
+                                payment_type: isSSLPayment
+                                    ? "SSL_COMMERZ"
+                                    : cashPaid > 0
+                                      ? "PARTIAL_DUE"
+                                      : "FULL_DUE",
+                                items: itemsData,
+                            },
+                            created_at: new Date().toISOString(),
                         },
-                        created_at: new Date().toISOString()
-                    });
-                } catch (e) { logger.warn('Socket emit failed:', e.message); }
+                    );
+                } catch (e) {
+                    logger.warn("Socket emit failed:", e.message);
+                }
             }
 
             // For CASH-only sale with registered customer: send purchase notification
             if (totalDueOrSSL === 0 && customer_id) {
-                const cashNotifTitle = 'Purchase Complete';
+                const cashNotifTitle = "Purchase Complete";
                 const cashNotifMsg = `You purchased from ${shopName}. Items: ${itemsList}. Total: ৳${totalAmount}. Paid in cash.`;
 
                 await client.query(
@@ -912,27 +930,35 @@ class ShopPOSService {
 
                 // Push real-time notification
                 try {
-                    socketService.sendToEntity('USER', customer_id, 'notification', {
-                        type: 'TRANSACTION',
-                        title: cashNotifTitle,
-                        message: cashNotifMsg,
-                        data: {
-                            sale_id: saleId,
-                            sale_code: saleCode,
-                            amount: totalAmount,
-                            shop_name: shopName,
-                            shop_id: shopId,
-                            payment_type: 'CASH',
-                            items: itemsData,
+                    socketService.sendToEntity(
+                        "USER",
+                        customer_id,
+                        "notification",
+                        {
+                            type: "TRANSACTION",
+                            title: cashNotifTitle,
+                            message: cashNotifMsg,
+                            data: {
+                                sale_id: saleId,
+                                sale_code: saleCode,
+                                amount: totalAmount,
+                                shop_name: shopName,
+                                shop_id: shopId,
+                                payment_type: "CASH",
+                                items: itemsData,
+                            },
+                            created_at: new Date().toISOString(),
                         },
-                        created_at: new Date().toISOString()
-                    });
-                } catch (e) { logger.warn('Socket emit failed:', e.message); }
+                    );
+                } catch (e) {
+                    logger.warn("Socket emit failed:", e.message);
+                }
             }
 
             // Create payment records
             for (const payment of processedPayments) {
-                const paymentRecordStatus = payment.method === 'SSL_COMMERZ' ? 'PENDING' : 'COMPLETED';
+                const paymentRecordStatus =
+                    payment.method === "SSL_COMMERZ" ? "PENDING" : "COMPLETED";
                 await client.query(
                     `INSERT INTO pos_payments (sale_id, payment_method, amount, transaction_id, due_id, status)
            VALUES ($1, $2, $3, $4, $5, $6)`,
@@ -941,7 +967,10 @@ class ShopPOSService {
                         payment.method,
                         payment.amount,
                         payment.transaction_id,
-                        (payment.method === "DUE" || payment.method === "SSL_COMMERZ") ? dueId : null,
+                        payment.method === "DUE" ||
+                        payment.method === "SSL_COMMERZ"
+                            ? dueId
+                            : null,
                         paymentRecordStatus,
                     ],
                 );

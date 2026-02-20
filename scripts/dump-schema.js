@@ -117,8 +117,11 @@ const Q = {
 function colType(col) {
     if (col.data_type === "USER-DEFINED") return col.udt_name;
     if (col.data_type === "character varying")
-        return col.character_maximum_length ? `varchar(${col.character_maximum_length})` : "varchar";
-    if (col.data_type === "character") return `char(${col.character_maximum_length || 1})`;
+        return col.character_maximum_length
+            ? `varchar(${col.character_maximum_length})`
+            : "varchar";
+    if (col.data_type === "character")
+        return `char(${col.character_maximum_length || 1})`;
     if (col.data_type === "numeric") {
         if (col.numeric_precision && col.numeric_scale)
             return `numeric(${col.numeric_precision},${col.numeric_scale})`;
@@ -130,9 +133,7 @@ function colType(col) {
 
 function shortDefault(d) {
     if (!d) return "";
-    return d
-        .replace(/::[\w\s\[\]]+/g, "")
-        .replace(/^'(.*)'$/, "$1");
+    return d.replace(/::[\w\s\[\]]+/g, "").replace(/^'(.*)'$/, "$1");
 }
 
 // ────────────────────────────────────────────────
@@ -145,18 +146,23 @@ async function dumpSchema() {
         const dbName = (await db.one("SELECT current_database() AS name")).name;
 
         // Gather global data
-        const [tables, enums, allIndexes, triggers, rowCounts] = await Promise.all([
-            db.any(Q.tables),
-            db.any(Q.enums),
-            db.any(Q.indexes),
-            db.any(Q.triggers),
-            db.any(Q.rowCounts),
-        ]);
+        const [tables, enums, allIndexes, triggers, rowCounts] =
+            await Promise.all([
+                db.any(Q.tables),
+                db.any(Q.enums),
+                db.any(Q.indexes),
+                db.any(Q.triggers),
+                db.any(Q.rowCounts),
+            ]);
 
-        const rowMap = Object.fromEntries(rowCounts.map((r) => [r.table_name, r.row_count]));
+        const rowMap = Object.fromEntries(
+            rowCounts.map((r) => [r.table_name, r.row_count]),
+        );
         const allForeignKeys = []; // accumulated for ER diagram
 
-        console.log(`📊 Found ${tables.length} tables, ${enums.length} enum types, ${allIndexes.length} indexes`);
+        console.log(
+            `📊 Found ${tables.length} tables, ${enums.length} enum types, ${allIndexes.length} indexes`,
+        );
 
         // ── Start Markdown ──
         let md = "";
@@ -171,7 +177,10 @@ async function dumpSchema() {
         md += `| Enum Types | ${enums.length} |\n`;
         md += `| Indexes | ${allIndexes.length} |\n`;
         md += `| Triggers | ${triggers.length} |\n`;
-        const totalRows = rowCounts.reduce((s, r) => s + Number(r.row_count), 0);
+        const totalRows = rowCounts.reduce(
+            (s, r) => s + Number(r.row_count),
+            0,
+        );
         md += `| Total Rows (approx) | ${totalRows.toLocaleString()} |\n\n`;
 
         // ── Table of contents ──
@@ -209,11 +218,18 @@ async function dumpSchema() {
 
             // Collect FKs for ER diagram
             for (const fk of fks) {
-                allForeignKeys.push({ from: tn, fromCol: fk.column_name, to: fk.ref_table, toCol: fk.ref_column });
+                allForeignKeys.push({
+                    from: tn,
+                    fromCol: fk.column_name,
+                    to: fk.ref_table,
+                    toCol: fk.ref_column,
+                });
             }
 
             const pkSet = new Set(pk.map((p) => p.column_name));
-            const fkMap = Object.fromEntries(fks.map((f) => [f.column_name, f]));
+            const fkMap = Object.fromEntries(
+                fks.map((f) => [f.column_name, f]),
+            );
             const tableIndexes = allIndexes.filter((i) => i.tablename === tn);
 
             md += `### ${tn}\n\n`;
@@ -226,7 +242,9 @@ async function dumpSchema() {
                 const isPK = pkSet.has(col.column_name) ? "🔑 PK" : "";
                 const isFK = fkMap[col.column_name];
                 const keyBadge = isPK || (isFK ? "🔗 FK" : "");
-                const ref = isFK ? `→ \`${isFK.ref_table}.${isFK.ref_column}\`` : "";
+                const ref = isFK
+                    ? `→ \`${isFK.ref_table}.${isFK.ref_column}\``
+                    : "";
                 const nullable = col.is_nullable === "YES" ? "✅" : "❌";
                 const def = shortDefault(col.column_default);
                 md += `| \`${col.column_name}\` | \`${colType(col)}\` | ${nullable} | ${def ? `\`${def}\`` : ""} | ${keyBadge} | ${ref} |\n`;
@@ -238,8 +256,10 @@ async function dumpSchema() {
                 md += `**Foreign Keys:**\n\n`;
                 for (const fk of fks) {
                     md += `- \`${fk.constraint_name}\`: \`${fk.column_name}\` → \`${fk.ref_table}(${fk.ref_column})\``;
-                    if (fk.delete_rule && fk.delete_rule !== "NO ACTION") md += ` ON DELETE ${fk.delete_rule}`;
-                    if (fk.update_rule && fk.update_rule !== "NO ACTION") md += ` ON UPDATE ${fk.update_rule}`;
+                    if (fk.delete_rule && fk.delete_rule !== "NO ACTION")
+                        md += ` ON DELETE ${fk.delete_rule}`;
+                    if (fk.update_rule && fk.update_rule !== "NO ACTION")
+                        md += ` ON UPDATE ${fk.update_rule}`;
                     md += `\n`;
                 }
                 md += `\n`;
@@ -267,7 +287,9 @@ async function dumpSchema() {
             if (tableIndexes.length > 0) {
                 md += `**Indexes:**\n\n`;
                 for (const idx of tableIndexes) {
-                    const isUnique = idx.indexdef.includes("UNIQUE") ? " 🔒 UNIQUE" : "";
+                    const isUnique = idx.indexdef.includes("UNIQUE")
+                        ? " 🔒 UNIQUE"
+                        : "";
                     md += `- \`${idx.indexname}\`${isUnique}: \`${idx.indexdef.split(" USING ").pop()}\`\n`;
                 }
                 md += `\n`;
@@ -282,9 +304,10 @@ async function dumpSchema() {
             md += `| Trigger | Table | Event | Action |\n`;
             md += `|---------|-------|-------|--------|\n`;
             for (const tr of triggers) {
-                const action = tr.action_statement.length > 80
-                    ? tr.action_statement.substring(0, 77) + "..."
-                    : tr.action_statement;
+                const action =
+                    tr.action_statement.length > 80
+                        ? tr.action_statement.substring(0, 77) + "..."
+                        : tr.action_statement;
                 md += `| \`${tr.trigger_name}\` | \`${tr.event_object_table}\` | ${tr.event_manipulation} | \`${action}\` |\n`;
             }
             md += `\n---\n\n`;
@@ -306,8 +329,12 @@ async function dumpSchema() {
         for (const table of tables) {
             const tn = table.table_name;
             const cols = await db.any(Q.columns, [tn]);
-            const pkCols = (await db.any(Q.primaryKey, [`public.${tn}`])).map((p) => p.column_name);
-            const fkCols = allForeignKeys.filter((f) => f.from === tn).map((f) => f.fromCol);
+            const pkCols = (await db.any(Q.primaryKey, [`public.${tn}`])).map(
+                (p) => p.column_name,
+            );
+            const fkCols = allForeignKeys
+                .filter((f) => f.from === tn)
+                .map((f) => f.fromCol);
 
             md += `    ${tn} {\n`;
             for (const col of cols) {
@@ -338,7 +365,9 @@ async function dumpSchema() {
         fs.writeFileSync(outputPath, md, "utf8");
 
         console.log(`\n✅ Schema dumped to: current-schema.md`);
-        console.log(`   📊 ${tables.length} tables · ${enums.length} enums · ${allIndexes.length} indexes · ${triggers.length} triggers`);
+        console.log(
+            `   📊 ${tables.length} tables · ${enums.length} enums · ${allIndexes.length} indexes · ${triggers.length} triggers`,
+        );
         console.log(`   📝 ${(md.length / 1024).toFixed(1)} KB written`);
     } catch (error) {
         console.error("❌ Error:", error.message);
