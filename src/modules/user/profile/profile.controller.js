@@ -301,7 +301,7 @@ const updateProfilePhoto = asyncHandler(async (req, res) => {
             result.message,
         ),
     );
-};);
+});
 
 /**
  * Update cover photo
@@ -327,7 +327,7 @@ const updateCoverPhoto = asyncHandler(async (req, res) => {
             result.message,
         ),
     );
-};);
+});
 
 /**
  * Remove profile photo
