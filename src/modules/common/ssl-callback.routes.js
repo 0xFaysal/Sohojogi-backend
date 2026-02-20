@@ -52,7 +52,7 @@ async function processCallback(req, res, expectedType) {
             logger.warn(
                 `SSLCommerz callback: No pending payment found for tran_id: ${tran_id}`,
             );
-            return res.redirect(`${frontendUrl}/dashboard?payment=not_found`);
+            return res.redirect(`${frontendUrl}/dashboard/user?payment=not_found`);
         }
 
         const payment = paymentResult.rows[0];
@@ -164,13 +164,13 @@ async function processCallback(req, res, expectedType) {
                     );
 
                     return res.redirect(
-                        `${frontendUrl}/dashboard?tab=transactions&payment=success&amount=${paymentAmount}&tran_id=${tran_id}`,
+                        `${frontendUrl}/dashboard/user?tab=transactions&payment=success&amount=${paymentAmount}&tran_id=${tran_id}`,
                     );
                 } catch (err) {
                     await client.query("ROLLBACK");
                     logger.error("SSLCommerz callback DB error:", err);
                     return res.redirect(
-                        `${frontendUrl}/dashboard?payment=error`,
+                        `${frontendUrl}/dashboard/user?payment=error`,
                     );
                 } finally {
                     client.release();
@@ -191,7 +191,7 @@ async function processCallback(req, res, expectedType) {
                     ],
                 );
                 return res.redirect(
-                    `${frontendUrl}/dashboard?payment=validation_failed`,
+                    `${frontendUrl}/dashboard/user?payment=validation_failed`,
                 );
             }
         } else if (expectedType === "fail") {
@@ -223,7 +223,7 @@ async function processCallback(req, res, expectedType) {
 
             logger.info(`SSLCommerz: Payment failed - tran_id: ${tran_id}`);
             return res.redirect(
-                `${frontendUrl}/dashboard?tab=transactions&payment=failed&tran_id=${tran_id}`,
+                `${frontendUrl}/dashboard/user?tab=transactions&payment=failed&tran_id=${tran_id}`,
             );
         } else if (expectedType === "cancel") {
             // Mark payment as cancelled
@@ -238,15 +238,15 @@ async function processCallback(req, res, expectedType) {
 
             logger.info(`SSLCommerz: Payment cancelled - tran_id: ${tran_id}`);
             return res.redirect(
-                `${frontendUrl}/dashboard?tab=transactions&payment=cancelled`,
+                `${frontendUrl}/dashboard/user?tab=transactions&payment=cancelled`,
             );
         }
 
         // Fallback
-        return res.redirect(`${frontendUrl}/dashboard?payment=unknown`);
+        return res.redirect(`${frontendUrl}/dashboard/user?payment=unknown`);
     } catch (error) {
         logger.error("SSLCommerz callback error:", error);
-        return res.redirect(`${frontendUrl}/dashboard?payment=error`);
+        return res.redirect(`${frontendUrl}/dashboard/user?payment=error`);
     }
 }
 

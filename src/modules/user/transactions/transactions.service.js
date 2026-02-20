@@ -1453,9 +1453,20 @@ class TransactionsService {
           COALESCE(SUM(current_balance) FILTER (WHERE status IN ('ACTIVE', 'PARTIALLY_PAID', 'OVERDUE')), 0) as total_outstanding,
           COALESCE(SUM(current_balance) FILTER (WHERE status = 'OVERDUE'), 0) as overdue_amount,
           COALESCE(SUM(late_fee) FILTER (WHERE status IN ('ACTIVE', 'PARTIALLY_PAID', 'OVERDUE')), 0) as total_late_fees,
-          COUNT(DISTINCT shop_id) FILTER (WHERE status IN ('ACTIVE', 'PARTIALLY_PAID', 'OVERDUE')) as active_shop_count
+          COUNT(DISTINCT shop_id) FILTER (WHERE status IN ('ACTIVE', 'PARTIALLY_PAID', 'OVERDUE')) as active_shop_count,
+          COUNT(*) FILTER (WHERE status IN ('ACTIVE', 'PARTIALLY_PAID') AND due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '7 days') as upcoming_count
         FROM dues
         WHERE user_id = $1`,
+                [userId],
+            );
+
+            // Get paid this month (from payments table)
+            const paidThisMonth = await db.one(
+                `SELECT COALESCE(SUM(amount), 0) as paid_this_month
+        FROM payments
+        WHERE user_id = $1 
+          AND status = 'COMPLETED'
+          AND created_at >= DATE_TRUNC('month', CURRENT_DATE)`,
                 [userId],
             );
 
@@ -1523,6 +1534,8 @@ class TransactionsService {
                     overdue_amount: parseFloat(summary.overdue_amount),
                     total_late_fees: parseFloat(summary.total_late_fees),
                     active_shop_count: parseInt(summary.active_shop_count),
+                    upcoming_count: parseInt(summary.upcoming_count),
+                    paid_this_month: parseFloat(paidThisMonth.paid_this_month),
                 },
                 upcoming_dues: upcomingDues,
                 overdue_dues: overdueDues,

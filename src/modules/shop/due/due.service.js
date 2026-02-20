@@ -613,9 +613,9 @@ class ShopDueService {
             await client.query(
                 `UPDATE dues SET
           current_balance = $1,
-          status = $2,
-          paid_at = CASE WHEN $2 = 'PAID' THEN NOW() ELSE paid_at END,
-          is_overdue = CASE WHEN $2 = 'PAID' THEN false ELSE is_overdue END,
+          status = $2::VARCHAR,
+          paid_at = CASE WHEN $2::VARCHAR = 'PAID' THEN NOW() ELSE paid_at END,
+          is_overdue = CASE WHEN $2::VARCHAR = 'PAID' THEN false ELSE is_overdue END,
           updated_at = NOW()
         WHERE id = $3`,
                 [newBalance, newStatus, dueId],
