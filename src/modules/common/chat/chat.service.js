@@ -69,29 +69,18 @@ class ChatService {
                 targetId,
             );
 
-            // Check for existing conversation
-            let conversation = await db.oneOrNone(
-                `SELECT c.*
-         FROM conversations c
-         WHERE c.participant1_type = $1 
-           AND c.participant1_id = $2
-           AND c.participant2_type = $3
-           AND c.participant2_id = $4`,
-                [p1Type, p1Id, p2Type, p2Id],
-            );
-
-            if (!conversation) {
-                // Create new conversation
-                conversation = await db.one(
-                    `INSERT INTO conversations (
+            // Upsert: create if not exists, return existing if it does (race-safe)
+            const conversation = await db.one(
+                `INSERT INTO conversations (
             participant1_type, participant1_id,
             participant2_type, participant2_id,
             created_at, updated_at
           ) VALUES ($1, $2, $3, $4, NOW(), NOW())
+          ON CONFLICT (participant1_type, participant1_id, participant2_type, participant2_id)
+          DO UPDATE SET updated_at = conversations.updated_at
           RETURNING *`,
-                    [p1Type, p1Id, p2Type, p2Id],
-                );
-            }
+                [p1Type, p1Id, p2Type, p2Id],
+            );
 
             // Determine who is the "other" participant from initiator's perspective
             const isInitiatorP1 =

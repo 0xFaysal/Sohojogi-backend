@@ -322,10 +322,9 @@ const userValidation = {
     // ==================================
     // REFRESH TOKEN
     // ==================================
+    // refresh_token is optional in body because it may come from an httpOnly cookie
     refreshToken: Joi.object({
-        refresh_token: Joi.string().required().messages({
-            "any.required": "Refresh token is required",
-        }),
+        refresh_token: Joi.string().optional(),
     }),
 
     // ==================================

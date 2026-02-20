@@ -52,7 +52,9 @@ class ShopDiscoveryService {
             } = filters;
 
             // Build dynamic WHERE clauses
-            const conditions = [`s.status = 'APPROVED'`];
+            const conditions = [
+                `s.status IN ('APPROVED', 'ACTIVE', 'EMAIL_VERIFIED')`,
+            ];
             const params = [];
             let paramIndex = 1;
 
@@ -300,13 +302,13 @@ class ShopDiscoveryService {
         INNER JOIN addresses a ON s.address_id = a.id
         LEFT JOIN customer_stats ON s.id = customer_stats.shop_id
         ${favoriteJoin}
-        WHERE s.id = $1 AND s.status = 'APPROVED'
+        WHERE s.id = $1 AND s.status IN ('APPROVED', 'ACTIVE', 'EMAIL_VERIFIED')
       `;
 
             const shop = await db.oneOrNone(query, params);
 
             if (!shop) {
-                throw ApiError.notFound("Shop not found or not approved");
+                throw ApiError.notFound("Shop not found");
             }
 
             // Fetch working hours
@@ -365,7 +367,7 @@ class ShopDiscoveryService {
         FROM shops s
         LEFT JOIN shop_settings ss ON s.id = ss.shop_id
         LEFT JOIN late_fee_rules lfr ON s.id = lfr.shop_id AND lfr.is_active = true
-        WHERE s.id = $1 AND s.status = 'APPROVED'
+        WHERE s.id = $1 AND s.status IN ('APPROVED', 'ACTIVE', 'EMAIL_VERIFIED')
       `;
 
             const policy = await db.oneOrNone(query, [shopId]);
@@ -420,7 +422,7 @@ class ShopDiscoveryService {
           st.icon,
           COUNT(s.id) as shop_count
         FROM shop_types st
-        LEFT JOIN shops s ON st.id = s.shop_type_id AND s.status = 'APPROVED'
+        LEFT JOIN shops s ON st.id = s.shop_type_id AND s.status IN ('APPROVED', 'ACTIVE', 'EMAIL_VERIFIED')
         WHERE st.is_active = true
         GROUP BY st.id, st.type_name, st.description, st.icon
         ORDER BY st.type_name
@@ -453,7 +455,7 @@ class ShopDiscoveryService {
         try {
             // Verify shop exists and is approved
             const shop = await db.oneOrNone(
-                `SELECT id, shop_name FROM shops WHERE id = $1 AND status = 'APPROVED'`,
+                `SELECT id, shop_name FROM shops WHERE id = $1 AND status IN ('APPROVED', 'ACTIVE')`,
                 [shopId],
             );
 
@@ -552,7 +554,7 @@ class ShopDiscoveryService {
         INNER JOIN shops s ON ss.shop_id = s.id
         INNER JOIN shop_types st ON s.shop_type_id = st.id
         INNER JOIN addresses a ON s.address_id = a.id
-        WHERE ss.user_id = $1 AND s.status = 'APPROVED'
+        WHERE ss.user_id = $1 AND s.status IN ('APPROVED', 'ACTIVE', 'EMAIL_VERIFIED')
         ORDER BY ss.created_at DESC
         LIMIT $2 OFFSET $3
       `;
@@ -561,7 +563,7 @@ class ShopDiscoveryService {
         SELECT COUNT(*) as total
         FROM saved_shops ss
         INNER JOIN shops s ON ss.shop_id = s.id
-        WHERE ss.user_id = $1 AND s.status = 'APPROVED'
+        WHERE ss.user_id = $1 AND s.status IN ('APPROVED', 'ACTIVE', 'EMAIL_VERIFIED')
       `;
 
             const [favorites, countResult] = await Promise.all([
@@ -626,7 +628,7 @@ class ShopDiscoveryService {
 
             // Verify shop exists
             const shop = await db.oneOrNone(
-                `SELECT id FROM shops WHERE id = $1 AND status = 'APPROVED'`,
+                `SELECT id FROM shops WHERE id = $1 AND status IN ('APPROVED', 'ACTIVE')`,
                 [shopId],
             );
 
@@ -643,7 +645,7 @@ class ShopDiscoveryService {
             // If due_id provided, verify it belongs to this user and shop
             if (due_id) {
                 const validDue = await db.oneOrNone(
-                    `SELECT due_id FROM dues WHERE due_id = $1 AND user_id = $2 AND shop_id = $3`,
+                    `SELECT id FROM dues WHERE id = $1 AND user_id = $2 AND shop_id = $3`,
                     [due_id, userId, shopId],
                 );
 
@@ -655,14 +657,14 @@ class ShopDiscoveryService {
             // Check if user already reviewed this shop (allow one review per shop, or one per due)
             const existingReview = due_id
                 ? await db.oneOrNone(
-                      `SELECT review_id FROM reviews 
+                      `SELECT id FROM reviews 
              WHERE reviewer_type = 'USER' AND reviewer_id::uuid = $1 
              AND reviewed_type = 'SHOP' AND reviewed_id::uuid = $2 
              AND due_id = $3`,
                       [userId, shopId, due_id],
                   )
                 : await db.oneOrNone(
-                      `SELECT review_id FROM reviews 
+                      `SELECT id FROM reviews 
              WHERE reviewer_type = 'USER' AND reviewer_id::uuid = $1 
              AND reviewed_type = 'SHOP' AND reviewed_id::uuid = $2 
              AND due_id IS NULL`,
@@ -678,7 +680,7 @@ class ShopDiscoveryService {
           reviewer_type, reviewer_id, reviewed_type, reviewed_id,
           due_id, rating, review_text, is_anonymous, status
         ) VALUES ('USER', $1, 'SHOP', $2, $3, $4, $5, $6, 'PUBLISHED')
-        RETURNING review_id, rating, review_text, is_anonymous, status, created_at`,
+        RETURNING id, rating, review_text, is_anonymous, status, created_at`,
                 [userId, shopId, due_id, rating, review_text, is_anonymous],
             );
 
@@ -734,7 +736,7 @@ class ShopDiscoveryService {
 
             const query = `
         SELECT 
-          r.review_id,
+          r.id as review_id,
           r.rating,
           r.review_text,
           r.is_anonymous,
@@ -806,11 +808,11 @@ class ShopDiscoveryService {
          SET rating = COALESCE($3, rating),
              review_text = COALESCE($4, review_text),
              updated_at = NOW()
-         WHERE review_id = $1 
+         WHERE id = $1 
            AND reviewer_type = 'USER' 
            AND reviewer_id::uuid = $2
            AND status != 'HIDDEN'
-         RETURNING review_id, rating, review_text, updated_at`,
+         RETURNING id, rating, review_text, updated_at`,
                 [reviewId, userId, rating, review_text],
             );
 
@@ -834,7 +836,7 @@ class ShopDiscoveryService {
         try {
             const result = await db.result(
                 `DELETE FROM reviews 
-         WHERE review_id = $1 
+         WHERE id = $1 
            AND reviewer_type = 'USER' 
            AND reviewer_id::uuid = $2`,
                 [reviewId, userId],
@@ -875,7 +877,7 @@ class ShopDiscoveryService {
 
             // Build conditions
             const conditions = [
-                `s.status = 'APPROVED'`,
+                `s.status IN ('APPROVED', 'ACTIVE', 'EMAIL_VERIFIED')`,
                 `a.latitude IS NOT NULL`,
                 `a.longitude IS NOT NULL`,
             ];

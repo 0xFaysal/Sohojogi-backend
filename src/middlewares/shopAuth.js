@@ -47,8 +47,8 @@ const authenticateShop = asyncHandler(async (req, res, next) => {
             throw ApiError.unauthorized("Shop not found");
         }
 
-        if (shop.status !== "ACTIVE") {
-            throw ApiError.forbidden("Shop account is not active");
+        if (shop.status !== "APPROVED" && shop.status !== "ACTIVE") {
+            throw ApiError.forbidden("Shop account is not approved");
         }
 
         // Attach shop to request (use 'id' for consistency with controllers)

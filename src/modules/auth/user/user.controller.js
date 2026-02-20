@@ -110,7 +110,7 @@ const verifyOtp = asyncHandler(async (req, res) => {
         res.cookie("refresh_token", result.refresh_token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
-            sameSite: "strict",
+            sameSite: "lax",
             maxAge: 7 * 24 * 60 * 60 * 1000,
         });
     }
@@ -174,7 +174,7 @@ const login = asyncHandler(async (req, res) => {
         res.cookie("refresh_token", result.refresh_token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === "production",
-            sameSite: "strict",
+            sameSite: "lax",
             maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
         });
         return new ApiResponse(200, "Login successful", result).send(res);
@@ -193,7 +193,7 @@ const login = asyncHandler(async (req, res) => {
  */
 const refreshToken = asyncHandler(async (req, res) => {
     // Get refresh token from body or cookie
-    const token = req.body.refresh_token || req.cookies?.refresh_token;
+    const token = req.body?.refresh_token || req.cookies?.refresh_token;
 
     if (!token) {
         return new ApiResponse(401, "Refresh token required", null).send(res);
@@ -223,8 +223,8 @@ const checkAvailability = asyncHandler(async (req, res) => {
  * @access  Private
  */
 const logout = asyncHandler(async (req, res) => {
-    const refreshToken = req.body.refresh_token || req.cookies?.refresh_token;
-    const logoutAllDevices = req.body.logout_all_devices || false;
+    const refreshToken = req.body?.refresh_token || req.cookies?.refresh_token;
+    const logoutAllDevices = req.body?.logout_all_devices || false;
 
     const result = await UserService.logout(
         req.user.id,

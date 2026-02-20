@@ -616,8 +616,10 @@ class ShopService {
             );
         }
 
-        if (shop.status !== "ACTIVE") {
-            throw ApiError.forbidden("Your shop account is not active");
+        if (shop.status !== "APPROVED" && shop.status !== "ACTIVE") {
+            throw ApiError.forbidden(
+                "Your shop account is not approved yet. Please wait for email verification.",
+            );
         }
 
         if (!shop.is_email_verified) {
@@ -686,13 +688,11 @@ class ShopService {
 
             if (!shop) throw ApiError.notFound("Shop not found");
 
-            // Update status to EMAIL_VERIFIED (or PENDING if you prefer just verifying email)
-            // But usually after email verification, it waits for admin.
-            // So we set email_verified = true, and status stays SUBMITTED or moves to PENDING
+            // Auto-approve shop after email verification so it can log in and appear in discovery
             await db.none(
                 `UPDATE shops 
                  SET email_verified = true, 
-                     status = CASE WHEN status = 'SUBMITTED' THEN 'EMAIL_VERIFIED' ELSE status END
+                     status = CASE WHEN status IN ('SUBMITTED', 'EMAIL_VERIFIED') THEN 'APPROVED' ELSE status END
                  WHERE id = $1`,
                 [identifier],
             );
@@ -700,8 +700,8 @@ class ShopService {
             return {
                 verified: true,
                 message:
-                    "Email verified successfully. Your shop is now awaiting admin approval.",
-                shop_status: "EMAIL_VERIFIED",
+                    "Email verified successfully. Your shop is now active!",
+                shop_status: "APPROVED",
             };
         }
 
@@ -710,12 +710,12 @@ class ShopService {
             // Get shop
             const shop = await db.oneOrNone(
                 `SELECT id, shop_name, shop_email as business_email, status, owner_id
-                FROM shops WHERE id = $1 AND status = 'ACTIVE'`,
+                FROM shops WHERE id = $1 AND status IN ('APPROVED', 'ACTIVE')`,
                 [identifier],
             );
 
             if (!shop) {
-                throw ApiError.notFound("Shop not found or not active");
+                throw ApiError.notFound("Shop not found or not approved");
             }
 
             // Create session — remember_me: 7 days, otherwise 1 day
@@ -1022,12 +1022,12 @@ class ShopService {
 
         const shop = await db.oneOrNone(
             `SELECT id, shop_code, shop_name, shop_email, status
-             FROM shops WHERE id = $1 AND status = 'ACTIVE'`,
+             FROM shops WHERE id = $1 AND status IN ('APPROVED', 'ACTIVE')`,
             [decoded.id],
         );
 
         if (!shop) {
-            throw ApiError.unauthorized("Shop not found or inactive");
+            throw ApiError.unauthorized("Shop not found or not approved");
         }
 
         const accessToken = this.generateAccessToken({
