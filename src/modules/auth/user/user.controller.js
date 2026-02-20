@@ -77,7 +77,7 @@ const register = asyncHandler(async (req, res) => {
     const result = await UserService.register(body, files);
 
     return new ApiResponse(201, result.message, result).send(res);
-};);
+});
 
 /**
  * @route   POST /api/v1/user/verify-otp

@@ -60,7 +60,7 @@ const updateLogo = asyncHandler(async (req, res) => {
     const result = await profileService.updateLogo(shopId, logoPath);
 
     return successResponse(res, result, "Logo updated successfully");
-};);
+});
 
 /**
  * Remove shop logo
