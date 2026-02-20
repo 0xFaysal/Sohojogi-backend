@@ -265,6 +265,12 @@ class TransactionsController {
       const { dueId } = req.params;
       const { amount, payment_method, transaction_id } = req.body;
 
+      // Route SSL_COMMERZ to dedicated handler
+      if (payment_method === 'SSL_COMMERZ') {
+        const result = await transactionsService.initiateSSLPayment(userId, dueId, amount);
+        return successResponse(res, result, 'SSLCommerz payment initiated', 201);
+      }
+
       const result = await transactionsService.processPartialPayment(
         userId, 
         dueId, 

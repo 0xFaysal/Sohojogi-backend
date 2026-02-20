@@ -25,6 +25,8 @@
 
 const { pool: db } = require('../../../config/database');
 const ApiError = require('../../../utils/ApiError');
+const socketService = require('../../../services/socket.service');
+const logger = require('../../../utils/logger');
 
 class ShopDueService {
   /**
@@ -122,7 +124,7 @@ class ShopDueService {
       const tierLimit = await db.query(
         `SELECT ctb.credit_limit 
          FROM credit_scores cs
-         JOIN credit_tier_benefits ctb ON ctb.tier_name = cs.credit_tier
+         JOIN credit_tier_benefits ctb ON ctb.tier_name = cs.score_tier
          WHERE cs.user_id = $1`,
         [user_id]
       );
@@ -184,6 +186,7 @@ class ShopDueService {
       );
 
       // Create notification for user
+      const dueNotifMsg = `${user.first_name}, you have a new due of ৳${amount} from a shop. Please review and approve.`;
       await client.query(
         `INSERT INTO notifications (
           recipient_type, recipient_id, title, message, notification_type, 
@@ -192,10 +195,18 @@ class ShopDueService {
           'USER', $1, 'New Due Request', 
           $2, 'TRANSACTION', 'DUE', $3, 'HIGH'
         )`,
-        [user_id, `${user.first_name}, you have a new due of ৳${amount} from a shop. Please review and approve.`, due.id]
+        [user_id, dueNotifMsg, due.id]
       );
 
       await client.query('COMMIT');
+
+      // Push real-time notification
+      try {
+        socketService.sendToEntity('USER', user_id, 'notification', {
+          type: 'TRANSACTION', title: 'New Due Request', message: dueNotifMsg,
+          data: { due_id: due.id, amount }, created_at: new Date().toISOString()
+        });
+      } catch (e) { logger.warn('Socket emit failed:', e.message); }
 
       // Get complete due with items
       return this.getDueDetails(shopId, due.id);
@@ -563,13 +574,14 @@ class ShopDueService {
       await client.query(
         `UPDATE shop_customers SET
           current_due_balance = current_due_balance - $1,
-          total_paid_amount = COALESCE(total_paid_amount, 0) + $1,
+          total_due_paid = COALESCE(total_due_paid, 0) + $1,
           updated_at = NOW()
         WHERE shop_id = $2 AND user_id = $3`,
         [paymentAmount, shopId, due.user_id]
       );
 
       // Create notification for user
+      const payNotifMsg = `Payment of ৳${paymentAmount} has been recorded for your due. Remaining: ৳${newBalance}`;
       await client.query(
         `INSERT INTO notifications (
           recipient_type, recipient_id, title, message, notification_type,
@@ -578,10 +590,18 @@ class ShopDueService {
           'USER', $1, 'Payment Recorded',
           $2, 'PAYMENT', 'DUE', $3, 'MEDIUM'
         )`,
-        [due.user_id, `Payment of ৳${paymentAmount} has been recorded for your due. Remaining: ৳${newBalance}`, dueId]
+        [due.user_id, payNotifMsg, dueId]
       );
 
       await client.query('COMMIT');
+
+      // Push real-time notification
+      try {
+        socketService.sendToEntity('USER', due.user_id, 'notification', {
+          type: 'PAYMENT', title: 'Payment Recorded', message: payNotifMsg,
+          data: { due_id: dueId, amount: paymentAmount }, created_at: new Date().toISOString()
+        });
+      } catch (e) { logger.warn('Socket emit failed:', e.message); }
 
       return this.getDueDetails(shopId, dueId);
     } catch (error) {
@@ -736,15 +756,24 @@ class ShopDueService {
       );
 
       // Notify user
+      const cancelMsg = `A due of ৳${due.current_balance} has been cancelled. Reason: ${reason}`;
       await client.query(
         `INSERT INTO notifications (
           recipient_type, recipient_id, title, message, notification_type,
           related_type, related_id, priority
         ) VALUES ('USER', $1, 'Due Cancelled', $2, 'TRANSACTION', 'DUE', $3, 'MEDIUM')`,
-        [due.user_id, `A due of ৳${due.current_balance} has been cancelled. Reason: ${reason}`, dueId]
+        [due.user_id, cancelMsg, dueId]
       );
 
       await client.query('COMMIT');
+
+      // Push real-time notification
+      try {
+        socketService.sendToEntity('USER', due.user_id, 'notification', {
+          type: 'TRANSACTION', title: 'Due Cancelled', message: cancelMsg,
+          data: { due_id: dueId }, created_at: new Date().toISOString()
+        });
+      } catch (e) { logger.warn('Socket emit failed:', e.message); }
 
       return this.getDueDetails(shopId, dueId);
     } catch (error) {
@@ -827,15 +856,24 @@ class ShopDueService {
       }
 
       // Notify user
+      const extendMsg = `Your due date has been extended to ${newDueDate.toLocaleDateString()}`;
       await client.query(
         `INSERT INTO notifications (
           recipient_type, recipient_id, title, message, notification_type,
           related_type, related_id, priority
         ) VALUES ('USER', $1, 'Due Date Extended', $2, 'TRANSACTION', 'DUE', $3, 'MEDIUM')`,
-        [due.user_id, `Your due date has been extended to ${newDueDate.toLocaleDateString()}`, dueId]
+        [due.user_id, extendMsg, dueId]
       );
 
       await client.query('COMMIT');
+
+      // Push real-time notification
+      try {
+        socketService.sendToEntity('USER', due.user_id, 'notification', {
+          type: 'TRANSACTION', title: 'Due Date Extended', message: extendMsg,
+          data: { due_id: dueId }, created_at: new Date().toISOString()
+        });
+      } catch (e) { logger.warn('Socket emit failed:', e.message); }
 
       return this.getDueDetails(shopId, dueId);
     } catch (error) {
@@ -888,8 +926,13 @@ class ShopDueService {
       [due.user_id, reminderMessage, dueId]
     );
 
-    // TODO: Send SMS via SMS gateway
-    // TODO: Send push notification
+    // Push real-time notification
+    try {
+      socketService.sendToEntity('USER', due.user_id, 'notification', {
+        type: 'REMINDER', title: 'Payment Reminder', message: reminderMessage,
+        data: { due_id: dueId, amount: due.current_balance }, created_at: new Date().toISOString()
+      });
+    } catch (e) { logger.warn('Socket emit failed:', e.message); }
 
     return {
       success: true,
@@ -1108,7 +1151,7 @@ class ShopDueService {
         await client.query(
           `UPDATE shop_customers SET
             current_due_balance = current_due_balance - $1,
-            total_paid_amount = COALESCE(total_paid_amount, 0) + $1,
+            total_due_paid = COALESCE(total_due_paid, 0) + $1,
             updated_at = NOW()
           WHERE shop_id = $2 AND user_id = $3`,
           [results.total_amount, shopId, user_id]

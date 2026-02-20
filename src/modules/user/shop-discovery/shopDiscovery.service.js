@@ -98,12 +98,12 @@ class ShopDiscoveryService {
                 paramIndex++;
             }
 
-            // Valid sort columns
+            // Valid sort columns (use the inline subquery aliases from the SELECT)
             const validSortColumns = {
                 created_at: "s.created_at",
                 shop_name: "s.shop_name",
-                rating: "COALESCE(shop_stats.avg_rating, 0)",
-                review_count: "COALESCE(shop_stats.review_count, 0)",
+                rating: "avg_rating",
+                review_count: "review_count",
             };
 
             const sortColumn = validSortColumns[sortBy] || "s.created_at";
@@ -118,7 +118,7 @@ class ShopDiscoveryService {
             }
 
             const favoriteSelect = userId
-                ? `, CASE WHEN ss.saved_id IS NOT NULL THEN true ELSE false END as is_favorited`
+                ? `, CASE WHEN ss.id IS NOT NULL THEN true ELSE false END as is_favorited`
                 : "";
 
             // Add pagination params
@@ -137,7 +137,7 @@ class ShopDiscoveryService {
           s.shop_email,
           s.shop_logo,
           s.qr_code,
-          st.type_id as shop_type_id,
+          st.id as shop_type_id,
           st.type_name as shop_type,
           st.icon as shop_type_icon,
           a.detailed_address,
@@ -163,8 +163,8 @@ class ShopDiscoveryService {
           s.created_at
           ${favoriteSelect}
         FROM shops s
-        INNER JOIN shop_types st ON s.shop_type_id = st.type_id
-        INNER JOIN addresses a ON s.address_id = a.address_id
+        INNER JOIN shop_types st ON s.shop_type_id = st.id
+        INNER JOIN addresses a ON s.address_id = a.id
         ${favoriteJoin}
         WHERE ${conditions.join(" AND ")}
         ORDER BY ${sortColumn} ${order}
@@ -175,8 +175,8 @@ class ShopDiscoveryService {
             const countQuery = `
         SELECT COUNT(*) as total
         FROM shops s
-        INNER JOIN shop_types st ON s.shop_type_id = st.type_id
-        INNER JOIN addresses a ON s.address_id = a.address_id
+        INNER JOIN shop_types st ON s.shop_type_id = st.id
+        INNER JOIN addresses a ON s.address_id = a.id
         WHERE ${conditions.join(" AND ")}
       `;
 
@@ -223,7 +223,7 @@ class ShopDiscoveryService {
                 ? `LEFT JOIN saved_shops ss ON s.id = ss.shop_id AND ss.user_id = $2`
                 : "";
             const favoriteSelect = userId
-                ? `, CASE WHEN ss.saved_id IS NOT NULL THEN true ELSE false END as is_favorited,
+                ? `, CASE WHEN ss.id IS NOT NULL THEN true ELSE false END as is_favorited,
            ss.nickname as user_nickname,
            ss.notes as user_notes`
                 : "";
@@ -251,7 +251,7 @@ class ShopDiscoveryService {
           s.tin_number,
           s.trade_license_no,
           s.created_at as member_since,
-          st.type_id as shop_type_id,
+          st.id as shop_type_id,
           st.type_name as shop_type,
           st.description as shop_type_description,
           st.icon as shop_type_icon,
@@ -296,8 +296,8 @@ class ShopDiscoveryService {
           COALESCE(customer_stats.total_transactions, 0)::int as total_transactions
           ${favoriteSelect}
         FROM shops s
-        INNER JOIN shop_types st ON s.shop_type_id = st.type_id
-        INNER JOIN addresses a ON s.address_id = a.address_id
+        INNER JOIN shop_types st ON s.shop_type_id = st.id
+        INNER JOIN addresses a ON s.address_id = a.id
         LEFT JOIN customer_stats ON s.id = customer_stats.shop_id
         ${favoriteJoin}
         WHERE s.id = $1 AND s.status = 'APPROVED'
@@ -414,15 +414,15 @@ class ShopDiscoveryService {
         try {
             const query = `
         SELECT 
-          st.type_id,
+          st.id,
           st.type_name,
           st.description,
           st.icon,
           COUNT(s.id) as shop_count
         FROM shop_types st
-        LEFT JOIN shops s ON st.type_id = s.shop_type_id AND s.status = 'APPROVED'
+        LEFT JOIN shops s ON st.id = s.shop_type_id AND s.status = 'APPROVED'
         WHERE st.is_active = true
-        GROUP BY st.type_id, st.type_name, st.description, st.icon
+        GROUP BY st.id, st.type_name, st.description, st.icon
         ORDER BY st.type_name
       `;
 
@@ -520,7 +520,7 @@ class ShopDiscoveryService {
         try {
             const query = `
         SELECT 
-          ss.saved_id,
+          ss.id as saved_id,
           ss.nickname,
           ss.notes,
           ss.is_favorite,
@@ -550,8 +550,8 @@ class ShopDiscoveryService {
           ), 0) as review_count
         FROM saved_shops ss
         INNER JOIN shops s ON ss.shop_id = s.id
-        INNER JOIN shop_types st ON s.shop_type_id = st.type_id
-        INNER JOIN addresses a ON s.address_id = a.address_id
+        INNER JOIN shop_types st ON s.shop_type_id = st.id
+        INNER JOIN addresses a ON s.address_id = a.id
         WHERE ss.user_id = $1 AND s.status = 'APPROVED'
         ORDER BY ss.created_at DESC
         LIMIT $2 OFFSET $3
@@ -908,7 +908,7 @@ class ShopDiscoveryService {
             }
 
             const favoriteSelect = userId
-                ? `, CASE WHEN ss.saved_id IS NOT NULL THEN true ELSE false END as is_favorited`
+                ? `, CASE WHEN ss.id IS NOT NULL THEN true ELSE false END as is_favorited`
                 : "";
 
             params.push(radiusKm, limit, offset);
@@ -955,8 +955,8 @@ class ShopDiscoveryService {
           ) AS distance_km
           ${favoriteSelect}
         FROM shops s
-        INNER JOIN shop_types st ON s.shop_type_id = st.type_id
-        INNER JOIN addresses a ON s.address_id = a.address_id
+        INNER JOIN shop_types st ON s.shop_type_id = st.id
+        INNER JOIN addresses a ON s.address_id = a.id
         ${favoriteJoin}
         WHERE ${conditions.join(" AND ")}
         AND (

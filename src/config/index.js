@@ -41,6 +41,18 @@ const config = {
         level: process.env.LOG_LEVEL || "info",
         filePath: process.env.LOG_FILE_PATH || "./log",
     },
+
+    sslcommerz: {
+        storeId: process.env.SSLCZ_STORE_ID || '',
+        storePassword: process.env.SSLCZ_STORE_PASSWORD || '',
+        isLive: process.env.SSLCZ_IS_LIVE === 'true',
+        // Callback URLs (override with env vars in production)
+        successUrl: process.env.SSLCZ_SUCCESS_URL || `${process.env.APP_URL || 'http://localhost:5000'}/api/v1/payments/ssl/success`,
+        failUrl: process.env.SSLCZ_FAIL_URL || `${process.env.APP_URL || 'http://localhost:5000'}/api/v1/payments/ssl/fail`,
+        cancelUrl: process.env.SSLCZ_CANCEL_URL || `${process.env.APP_URL || 'http://localhost:5000'}/api/v1/payments/ssl/cancel`,
+        ipnUrl: process.env.SSLCZ_IPN_URL || `${process.env.APP_URL || 'http://localhost:5000'}/api/v1/payments/ssl/ipn`,
+        frontendRedirect: process.env.FRONTEND_URL || 'http://localhost:3000',
+    },
 };
 
 module.exports = config;

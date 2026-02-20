@@ -856,8 +856,9 @@ class SecurityService {
 
             const user = await db.oneOrNone(
                 `SELECT 
-          u.id, u.first_name, u.last_name, u.username, u.profile_photo_url,
-          u.credit_score, u.total_transactions, u.total_credit_amount, u.total_paid_amount,
+          u.id, u.first_name, u.last_name, u.username, u.profile_photo,
+          cs.current_score as credit_score, cs.total_transactions,
+          cs.used_credit as total_credit_amount, cs.available_credit,
           COALESCE((up.security_settings->>'qr_enabled')::boolean, true) as qr_enabled,
           COALESCE((up.security_settings->>'qr_show_name')::boolean, true) as show_name,
           COALESCE((up.security_settings->>'qr_show_phone')::boolean, false) as show_phone,
@@ -866,6 +867,7 @@ class SecurityService {
           u.phone
         FROM users u
         LEFT JOIN user_preferences up ON u.id = up.user_id
+        LEFT JOIN credit_scores cs ON cs.user_id = u.id
         WHERE u.qr_code = $1 AND u.status = 'ACTIVE'`,
                 [codeToVerify],
             );
@@ -900,7 +902,7 @@ class SecurityService {
             }
 
             if (user.show_photo) {
-                response.user.profilePhoto = user.profile_photo_url;
+                response.user.profilePhoto = user.profile_photo;
             }
 
             // Always include credit info for shops
@@ -908,7 +910,7 @@ class SecurityService {
                 creditScore: user.credit_score,
                 totalTransactions: user.total_transactions,
                 totalCredit: parseFloat(user.total_credit_amount || 0),
-                totalPaid: parseFloat(user.total_paid_amount || 0),
+                availableCredit: parseFloat(user.available_credit || 0),
             };
 
             return response;
@@ -952,7 +954,7 @@ class SecurityService {
             const shops = await db.manyOrNone(
                 `SELECT s.id, s.shop_name, s.shop_logo, st.type_name as shop_type, s.phone
         FROM shops s
-        LEFT JOIN shop_types st ON s.shop_type_id = st.type_id
+        LEFT JOIN shop_types st ON s.shop_type_id = st.id
         WHERE s.id = ANY($1::int[])
         LIMIT $2 OFFSET $3`,
                 [blockedShopIds, limit, offset],

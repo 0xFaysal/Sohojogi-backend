@@ -21,6 +21,9 @@
 
 const { pool: db } = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
+const sslcommerzService = require("../../../services/sslcommerz.service");
+const logger = require("../../../utils/logger");
+const socketService = require("../../../services/socket.service");
 
 class ShopPaymentsService {
     /**
@@ -125,8 +128,28 @@ class ShopPaymentsService {
             ],
         );
 
-        // SSL Commerce integration would happen here
-        // For now, return the payment data that would be sent to SSL
+        // Initiate SSLCommerz payment session
+        let sslResult = { success: false, sessionKey: null, redirectGatewayURL: null };
+        
+        if (sslcommerzService.isConfigured()) {
+            try {
+                sslResult = await sslcommerzService.initiatePayment({
+                    transactionId,
+                    amount: paymentAmount,
+                    customerName: `${due.first_name} ${due.last_name}`,
+                    customerEmail: due.email,
+                    customerPhone: due.phone,
+                    shopName: due.shop_name,
+                    dueCode: due.due_code,
+                });
+            } catch (err) {
+                logger.error('SSLCommerz initiation failed:', err);
+                // Payment record already created as PENDING — caller can retry
+            }
+        } else {
+            logger.warn('SSLCommerz not configured — returning payment record without gateway redirect');
+        }
+
         return {
             payment_id: paymentResult.rows[0].id,
             payment_code: paymentCode,
@@ -147,10 +170,9 @@ class ShopPaymentsService {
                 name: due.shop_name,
                 email: due.shop_email,
             },
-            status: "INITIATED",
-            // In production, this would contain SSL redirect URL
-            ssl_session_key: null,
-            redirect_url: null,
+            status: sslResult.success ? "INITIATED" : "PENDING",
+            ssl_session_key: sslResult.sessionKey || null,
+            redirect_url: sslResult.redirectGatewayURL || null,
         };
     }
 
@@ -225,6 +247,7 @@ class ShopPaymentsService {
                 );
 
                 // Create notification for user
+                const paySuccessMsg = `Your payment of ৳${paymentAmount} has been completed successfully. Remaining balance: ৳${newBalance}`;
                 await client.query(
                     `INSERT INTO notifications (
             recipient_type, recipient_id, title, message, notification_type,
@@ -233,14 +256,11 @@ class ShopPaymentsService {
             'USER', $1, 'Payment Successful',
             $2, 'PAYMENT', 'PAYMENT', $3, 'HIGH'
           )`,
-                    [
-                        payment.user_id,
-                        `Your payment of ৳${paymentAmount} has been completed successfully. Remaining balance: ৳${newBalance}`,
-                        payment_id,
-                    ],
+                    [payment.user_id, paySuccessMsg, payment_id],
                 );
 
                 // Create notification for shop
+                const shopPayMsg = `Payment of ৳${paymentAmount} received via SSL for due ${payment.due_id}`;
                 await client.query(
                     `INSERT INTO notifications (
             recipient_type, recipient_id, title, message, notification_type,
@@ -249,14 +269,22 @@ class ShopPaymentsService {
             'SHOP', $1, 'Payment Received',
             $2, 'PAYMENT', 'PAYMENT', $3, 'HIGH'
           )`,
-                    [
-                        shopId,
-                        `Payment of ৳${paymentAmount} received via SSL for due ${payment.due_id}`,
-                        payment_id,
-                    ],
+                    [shopId, shopPayMsg, payment_id],
                 );
 
                 await client.query("COMMIT");
+
+                // Push real-time notifications
+                try {
+                    socketService.sendToEntity('USER', payment.user_id, 'notification', {
+                        type: 'PAYMENT', title: 'Payment Successful', message: paySuccessMsg,
+                        data: { payment_id, amount: paymentAmount }, created_at: new Date().toISOString()
+                    });
+                    socketService.sendToEntity('SHOP', shopId, 'notification', {
+                        type: 'PAYMENT', title: 'Payment Received', message: shopPayMsg,
+                        data: { payment_id, amount: paymentAmount }, created_at: new Date().toISOString()
+                    });
+                } catch (e) { logger.warn('Socket emit failed:', e.message); }
 
                 return {
                     success: true,
@@ -278,6 +306,7 @@ class ShopPaymentsService {
                 );
 
                 // Create failure notification
+                const failMsg = `Your payment of ৳${paymentAmount} failed. Please try again.`;
                 await client.query(
                     `INSERT INTO notifications (
             recipient_type, recipient_id, title, message, notification_type,
@@ -286,14 +315,18 @@ class ShopPaymentsService {
             'USER', $1, 'Payment Failed',
             $2, 'PAYMENT', 'PAYMENT', $3, 'HIGH'
           )`,
-                    [
-                        payment.user_id,
-                        `Your payment of ৳${paymentAmount} failed. Please try again.`,
-                        payment_id,
-                    ],
+                    [payment.user_id, failMsg, payment_id],
                 );
 
                 await client.query("COMMIT");
+
+                // Push real-time notification
+                try {
+                    socketService.sendToEntity('USER', payment.user_id, 'notification', {
+                        type: 'PAYMENT', title: 'Payment Failed', message: failMsg,
+                        data: { payment_id }, created_at: new Date().toISOString()
+                    });
+                } catch (e) { logger.warn('Socket emit failed:', e.message); }
 
                 return {
                     success: false,
@@ -784,6 +817,7 @@ class ShopPaymentsService {
             );
 
             // Create notification
+            const settleMsg = `Settlement of ৳${netAmount} has been requested. Processing will begin shortly.`;
             await client.query(
                 `INSERT INTO notifications (
           recipient_type, recipient_id, title, message, notification_type,
@@ -792,14 +826,19 @@ class ShopPaymentsService {
           'SHOP', $1, 'Settlement Requested',
           $2, 'PAYMENT', 'SETTLEMENT', $3, 'HIGH'
         )`,
-                [
-                    shopId,
-                    `Settlement of ৳${netAmount} has been requested. Processing will begin shortly.`,
-                    settlementId,
-                ],
+                [shopId, settleMsg, settlementId],
             );
 
             await client.query("COMMIT");
+
+            // Push real-time notification
+            try {
+                socketService.sendToEntity('SHOP', shopId, 'notification', {
+                    type: 'PAYMENT', title: 'Settlement Requested', message: settleMsg,
+                    data: { settlement_id: settlementId, amount: netAmount },
+                    created_at: new Date().toISOString()
+                });
+            } catch (e) { logger.warn('Socket emit failed:', e.message); }
 
             return {
                 settlement_id: settlementId,
@@ -1244,6 +1283,7 @@ class ShopPaymentsService {
             );
 
             // Create notification for admin
+            const adminRefundMsg = `Shop ${shopId} requested refund of ৳${refundAmount} for payment ${payment.payment_code}. Reason: ${reason}`;
             await client.query(
                 `INSERT INTO notifications (
           recipient_type, recipient_id, title, message, notification_type,
@@ -1252,13 +1292,11 @@ class ShopPaymentsService {
           'ADMIN', NULL, 'Refund Request',
           $1, 'PAYMENT', 'PAYMENT', $2, 'HIGH'
         )`,
-                [
-                    `Shop ${shopId} requested refund of ৳${refundAmount} for payment ${payment.payment_code}. Reason: ${reason}`,
-                    refundResult.rows[0].id,
-                ],
+                [adminRefundMsg, refundResult.rows[0].id],
             );
 
             // Create notification for user
+            const userRefundMsg = `A refund of ৳${refundAmount} has been requested for your payment. We will notify you once processed.`;
             await client.query(
                 `INSERT INTO notifications (
           recipient_type, recipient_id, title, message, notification_type,
@@ -1267,14 +1305,24 @@ class ShopPaymentsService {
           'USER', $1, 'Refund Requested',
           $2, 'PAYMENT', 'PAYMENT', $3, 'MEDIUM'
         )`,
-                [
-                    payment.user_id,
-                    `A refund of ৳${refundAmount} has been requested for your payment. We will notify you once processed.`,
-                    refundResult.rows[0].id,
-                ],
+                [payment.user_id, userRefundMsg, refundResult.rows[0].id],
             );
 
             await client.query("COMMIT");
+
+            // Push real-time notifications
+            try {
+                socketService.broadcastToAdmins('notification', {
+                    type: 'PAYMENT', title: 'Refund Request', message: adminRefundMsg,
+                    data: { refund_id: refundResult.rows[0].id, amount: refundAmount },
+                    created_at: new Date().toISOString()
+                });
+                socketService.sendToEntity('USER', payment.user_id, 'notification', {
+                    type: 'PAYMENT', title: 'Refund Requested', message: userRefundMsg,
+                    data: { refund_id: refundResult.rows[0].id, amount: refundAmount },
+                    created_at: new Date().toISOString()
+                });
+            } catch (e) { logger.warn('Socket emit failed:', e.message); }
 
             return {
                 refund_id: refundResult.rows[0].id,

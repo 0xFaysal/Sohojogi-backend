@@ -19,6 +19,8 @@
 
 const { pool: db } = require('../../../config/database');
 const ApiError = require('../../../utils/ApiError');
+const socketService = require('../../../services/socket.service');
+const logger = require('../../../utils/logger');
 
 class ShopReviewsService {
   // ========================================
@@ -295,18 +297,23 @@ class ShopReviewsService {
         [shopId]
       );
 
+      const reviewTitle = `${shopInfo.rows[0].shop_name} responded to your review`;
+      const reviewMsg = `The shop responded: "${responseText.substring(0, 100)}${responseText.length > 100 ? '...' : ''}"`;
       await db.query(
         `INSERT INTO notifications (
           recipient_type, recipient_id, notification_type, title, message,
           related_type, related_id, priority, channel
         ) VALUES ('USER', $1, 'REVIEW_RESPONSE', $2, $3, 'REVIEW', $4, 'NORMAL', 'PUSH')`,
-        [
-          review.reviewer_id,
-          `${shopInfo.rows[0].shop_name} responded to your review`,
-          `The shop responded: "${responseText.substring(0, 100)}${responseText.length > 100 ? '...' : ''}"`,
-          reviewId
-        ]
+        [review.reviewer_id, reviewTitle, reviewMsg, reviewId]
       );
+
+      // Push real-time notification
+      try {
+        socketService.sendToEntity('USER', review.reviewer_id, 'notification', {
+          type: 'REVIEW_RESPONSE', title: reviewTitle, message: reviewMsg,
+          data: { review_id: reviewId }, created_at: new Date().toISOString()
+        });
+      } catch (e) { logger.warn('Socket emit failed:', e.message); }
     }
 
     return {

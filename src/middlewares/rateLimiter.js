@@ -36,7 +36,7 @@ const createLimiter = (options) => {
  */
 const generalLimiter = createLimiter({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100,
+    max: config.app.isProduction ? 100 : 1000, // More lenient in development
     message: "Too many requests. Please try again in a few minutes.",
 });
 

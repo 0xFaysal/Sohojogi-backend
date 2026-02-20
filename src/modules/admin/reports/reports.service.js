@@ -34,7 +34,7 @@ class AdminReportsService {
         (SELECT COUNT(*) FROM dues) as total_dues,
         (SELECT COUNT(*) FROM dues WHERE status = 'PAID') as paid_dues,
         (SELECT COALESCE(SUM(total_amount), 0) FROM dues) as total_due_amount,
-        (SELECT COALESCE(SUM(paid_amount), 0) FROM dues) as total_paid_amount,
+        (SELECT COALESCE(SUM(original_amount - current_balance), 0) FROM dues) as total_paid_amount,
         (SELECT COUNT(*) FROM disputes) as total_disputes,
         (SELECT COUNT(*) FROM disputes WHERE status = 'OPEN' OR status = 'IN_PROGRESS') as open_disputes
     `);
@@ -510,7 +510,7 @@ class AdminReportsService {
       SELECT 
         COUNT(*) as total_dues,
         COALESCE(SUM(total_amount), 0) as total_amount,
-        COALESCE(SUM(paid_amount), 0) as paid_amount
+        COALESCE(SUM(original_amount - current_balance), 0) as paid_amount
       FROM dues
       WHERE created_at >= $1 AND created_at <= $2
     `, [dateFrom, dateTo]);

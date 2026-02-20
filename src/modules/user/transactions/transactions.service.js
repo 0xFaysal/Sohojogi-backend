@@ -30,6 +30,8 @@
 const {db} = require("../../../config/database");
 const logger = require("../../../utils/logger");
 const ApiError = require("../../../utils/ApiError");
+const sslcommerzService = require("../../../services/sslcommerz.service");
+const socketService = require("../../../services/socket.service");
 
 class TransactionsService {
     /**
@@ -106,7 +108,7 @@ class TransactionsService {
           (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.due_id = d.id AND p.status = 'COMPLETED') as paid_amount
         FROM dues d
         INNER JOIN shops s ON d.shop_id = s.id
-        INNER JOIN shop_types st ON s.shop_type_id = st.type_id
+        INNER JOIN shop_types st ON s.shop_type_id = st.id
         WHERE ${conditions.join(" AND ")}
         ORDER BY ${sortColumn} ${order}
         LIMIT $${paramIndex++} OFFSET $${paramIndex}
@@ -220,7 +222,7 @@ class TransactionsService {
           (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.due_id = d.id AND p.status = 'COMPLETED') as paid_amount
         FROM dues d
         INNER JOIN shops s ON d.shop_id = s.id
-        INNER JOIN shop_types st ON s.shop_type_id = st.type_id
+        INNER JOIN shop_types st ON s.shop_type_id = st.id
         WHERE ${conditions.join(" AND ")}
         ORDER BY ${sortColumn} ${order}
         LIMIT $${paramIndex++} OFFSET $${paramIndex}
@@ -239,9 +241,60 @@ class TransactionsService {
                 db.one(countQuery, countParams),
             ]);
 
+            // Also fetch cash-only POS purchases (no due created) for this user
+            // Only when no status filter is applied or status is 'PAID'
+            let purchases = [];
+            if (!status || status === 'PAID') {
+                const purchasesQuery = `
+        SELECT
+          ps.id,
+          ps.sale_code as due_code,
+          ps.total_amount as original_amount,
+          0 as current_balance,
+          0 as late_fee,
+          ps.total_amount,
+          'Cash Purchase: ' || ps.sale_code as description,
+          NULL as due_date,
+          'PAID' as status,
+          true as user_approved,
+          false as is_overdue,
+          0 as overdue_days,
+          ps.created_at,
+          ps.created_at as paid_at,
+          s.id as shop_id,
+          s.shop_name,
+          s.shop_logo,
+          st.type_name as shop_type,
+          ps.total_amount as paid_amount,
+          'PURCHASE' as transaction_type
+        FROM pos_sales ps
+        INNER JOIN shops s ON ps.shop_id = s.id
+        INNER JOIN shop_types st ON s.shop_type_id = st.id
+        WHERE ps.user_id = $1
+          AND ps.payment_status = 'PAID'
+          AND ps.sale_status = 'COMPLETED'
+          AND NOT EXISTS (SELECT 1 FROM dues d2 WHERE d2.pos_sale_id = ps.id)
+        ORDER BY ps.created_at DESC
+      `;
+                purchases = await db.manyOrNone(purchasesQuery, [userId]);
+            }
+
+            // Tag dues as 'DUE' type and merge
+            const taggedTransactions = transactions.map(t => ({ ...t, transaction_type: t.transaction_type || 'DUE' }));
+            const allTransactions = [...taggedTransactions, ...purchases];
+
+            // Sort combined by created_at descending
+            allTransactions.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+            // Apply pagination to combined results
+            const paginatedTransactions = allTransactions.slice(
+                parseInt(offset), 
+                parseInt(offset) + parseInt(limit)
+            );
+
             return {
-                transactions,
-                total: parseInt(countResult.total),
+                transactions: paginatedTransactions,
+                total: parseInt(countResult.total) + (purchases?.length || 0),
             };
         } catch (error) {
             logger.error("Error fetching transaction history:", error);
@@ -287,8 +340,8 @@ class TransactionsService {
           a.thana as thana_name
         FROM dues d
         INNER JOIN shops s ON d.shop_id = s.id
-        INNER JOIN shop_types st ON s.shop_type_id = st.type_id
-        INNER JOIN addresses a ON s.address_id = a.address_id
+        INNER JOIN shop_types st ON s.shop_type_id = st.id
+        LEFT JOIN addresses a ON s.address_id = a.id
         WHERE d.id = $1 AND d.user_id = $2
       `;
 
@@ -301,7 +354,7 @@ class TransactionsService {
             // Get due items
             const items = await db.manyOrNone(
                 `SELECT 
-          di.item_id,
+          di.id,
           di.item_name,
           di.quantity,
           di.unit_price,
@@ -309,17 +362,16 @@ class TransactionsService {
           p.product_name,
           p.product_code
         FROM due_items di
-        LEFT JOIN products p ON di.product_id = p.product_id
+        LEFT JOIN products p ON di.product_id = p.id
         WHERE di.due_id = $1
-        ORDER BY di.item_id`,
+        ORDER BY di.id`,
                 [dueId],
             );
 
             // Get payment history for this due
             const payments = await db.manyOrNone(
                 `SELECT 
-          p.payment_id,
-          p.uuid as payment_uuid,
+          p.id as payment_id,
           p.payment_code,
           p.amount,
           p.payment_method,
@@ -338,7 +390,7 @@ class TransactionsService {
             // Check for active disputes
             const activeDispute = await db.oneOrNone(
                 `SELECT 
-          dispute_id,
+          id as dispute_id,
           dispute_code,
           dispute_type,
           status,
@@ -400,6 +452,12 @@ class TransactionsService {
                 );
             }
 
+            // Get the due amount for updating customer stats
+            const dueDetail = await db.oneOrNone(
+                `SELECT original_amount FROM dues WHERE id = $1`,
+                [dueId],
+            );
+
             // Update due status
             const result = await db.one(
                 `UPDATE dues 
@@ -423,8 +481,39 @@ class TransactionsService {
                 "USER",
             );
 
-            // Update shop_customers stats (will be done by trigger or here)
+            // Update shop_customers stats
             await this._updateCustomerStats(due.shop_id, userId);
+
+            // Update shop_customers due balance now that user approved
+            if (dueDetail) {
+                await db.none(
+                    `UPDATE shop_customers SET
+             current_due_balance = current_due_balance + $3,
+             total_due_given = total_due_given + $3,
+             updated_at = NOW()
+           WHERE shop_id = $1 AND user_id = $2`,
+                    [due.shop_id, userId, dueDetail.original_amount],
+                );
+            }
+
+            // Notify shop that user approved
+            const approveMsg = `User approved due ${result.due_code} of ৳${dueDetail?.original_amount || 0}.`;
+            await db.none(
+                `INSERT INTO notifications (
+           recipient_type, recipient_id, title, message, notification_type,
+           related_type, related_id, priority
+         ) VALUES ('SHOP', $1, 'Due Approved', $2, 'DUE', 'DUE', $3, 'MEDIUM')`,
+                [due.shop_id, approveMsg, dueId],
+            );
+
+            // Push real-time notification to shop
+            try {
+                socketService.sendToEntity('SHOP', due.shop_id, 'notification', {
+                    type: 'DUE', title: 'Due Approved', message: approveMsg,
+                    data: { due_id: dueId, due_code: result.due_code },
+                    created_at: new Date().toISOString()
+                });
+            } catch (e) { logger.warn('Socket emit failed:', e.message); }
 
             return result;
         } catch (error) {
@@ -477,6 +566,25 @@ class TransactionsService {
                 "USER",
             );
 
+            // Notify shop that user rejected
+            const rejectMsg = `User rejected due ${result.due_code}. Reason: ${rejectionReason}`;
+            await db.none(
+                `INSERT INTO notifications (
+           recipient_type, recipient_id, title, message, notification_type,
+           related_type, related_id, priority
+         ) VALUES ('SHOP', $1, 'Due Rejected', $2, 'DUE', 'DUE', $3, 'HIGH')`,
+                [due.shop_id, rejectMsg, dueId],
+            );
+
+            // Push real-time notification to shop
+            try {
+                socketService.sendToEntity('SHOP', due.shop_id, 'notification', {
+                    type: 'DUE', title: 'Due Rejected', message: rejectMsg,
+                    data: { due_id: dueId, due_code: result.due_code, reason: rejectionReason },
+                    created_at: new Date().toISOString()
+                });
+            } catch (e) { logger.warn('Socket emit failed:', e.message); }
+
             return result;
         } catch (error) {
             logger.error("Error rejecting transaction:", error);
@@ -501,20 +609,19 @@ class TransactionsService {
 
             const items = await db.manyOrNone(
                 `SELECT 
-          di.item_id,
+          di.id,
           di.item_name,
           di.quantity,
           di.unit_price,
           di.total_price,
           di.created_at,
-          p.product_id,
+          p.id as product_id,
           p.product_name,
-          p.product_code,
-          p.product_image
+          p.product_code
         FROM due_items di
-        LEFT JOIN products p ON di.product_id = p.product_id
+        LEFT JOIN products p ON di.product_id = p.id
         WHERE di.due_id = $1
-        ORDER BY di.item_id`,
+        ORDER BY di.id`,
                 [dueId],
             );
 
@@ -601,8 +708,7 @@ class TransactionsService {
 
             const query = `
         SELECT 
-          p.payment_id,
-          p.uuid as payment_uuid,
+          p.id as payment_id,
           p.payment_code,
           p.amount,
           p.payment_method,
@@ -656,8 +762,7 @@ class TransactionsService {
         try {
             const query = `
         SELECT 
-          p.payment_id,
-          p.uuid as payment_uuid,
+          p.id as payment_id,
           p.payment_code,
           p.amount,
           p.payment_method,
@@ -685,7 +790,7 @@ class TransactionsService {
         FROM payments p
         INNER JOIN dues d ON p.due_id = d.id
         INNER JOIN shops s ON p.shop_id = s.id
-        WHERE p.payment_id = $1 AND p.user_id = $2
+        WHERE p.id = $1 AND p.user_id = $2
       `;
 
             const payment = await db.oneOrNone(query, [paymentId, userId]);
@@ -697,7 +802,7 @@ class TransactionsService {
             // Get receipt if exists
             const receipt = await db.oneOrNone(
                 `SELECT 
-          receipt_id,
+          id as receipt_id,
           receipt_number,
           receipt_data,
           file_path,
@@ -761,7 +866,7 @@ class TransactionsService {
           payment_code, due_id, user_id, shop_id, amount,
           payment_method, payment_type, status, marked_by, notes
         ) VALUES ($1, $2, $3, $4, $5, 'CASH', $6, 'PENDING', 'USER', $7)
-        RETURNING payment_id, uuid, payment_code, amount, payment_type, status, created_at`,
+        RETURNING id as payment_id, payment_code, amount, payment_type, status, created_at`,
                 [
                     paymentCode,
                     dueId,
@@ -838,7 +943,7 @@ class TransactionsService {
             payment_code, due_id, user_id, shop_id, amount,
             payment_method, payment_type, transaction_id, status, marked_by
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'COMPLETED', 'USER')
-          RETURNING payment_id, uuid, payment_code, amount, status`,
+          RETURNING id as payment_id, payment_code, amount, status`,
                     [
                         paymentCode,
                         dueId,
@@ -888,6 +993,109 @@ class TransactionsService {
     }
 
     /**
+     * U-TXN-019: Initiate SSLCommerz Payment
+     * Creates a PENDING payment record and returns SSLCommerz gateway URL
+     */
+    async initiateSSLPayment(userId, dueId, amount) {
+        try {
+            // Verify due
+            const due = await db.oneOrNone(
+                `SELECT d.id, d.shop_id, d.current_balance, d.status, d.due_code,
+                        s.shop_name, s.shop_email,
+                        u.first_name, u.last_name, u.email, u.phone
+                 FROM dues d
+                 JOIN shops s ON s.id = d.shop_id
+                 JOIN users u ON u.id = d.user_id
+                 WHERE d.id = $1 AND d.user_id = $2`,
+                [dueId, userId],
+            );
+
+            if (!due) {
+                throw ApiError.notFound("Transaction not found");
+            }
+
+            if (!["ACTIVE", "PARTIALLY_PAID", "OVERDUE"].includes(due.status)) {
+                throw ApiError.badRequest(
+                    "Cannot make payment. Transaction status: " + due.status,
+                );
+            }
+
+            const paymentAmount = parseFloat(amount);
+            const currentBalance = parseFloat(due.current_balance);
+
+            if (paymentAmount <= 0) {
+                throw ApiError.badRequest("Payment amount must be greater than 0");
+            }
+
+            if (paymentAmount > currentBalance) {
+                throw ApiError.badRequest("Payment amount exceeds remaining balance");
+            }
+
+            // Generate unique transaction ID for SSLCommerz
+            const transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+            const paymentCode = `PAY${Date.now()}${Math.random().toString(36).substr(2, 4).toUpperCase()}`;
+            const paymentType = paymentAmount >= currentBalance ? "FULL" : "PARTIAL";
+
+            // Create PENDING payment record
+            const payment = await db.one(
+                `INSERT INTO payments (
+                    payment_code, due_id, user_id, shop_id, amount,
+                    payment_method, payment_type, transaction_id, status, marked_by
+                 ) VALUES ($1, $2, $3, $4, $5, 'SSL_COMMERZ', $6, $7, 'PENDING', 'USER')
+                 RETURNING id as payment_id, payment_code, amount, status, transaction_id`,
+                [paymentCode, dueId, userId, due.shop_id, paymentAmount, paymentType, transactionId],
+            );
+
+            // Initiate SSLCommerz session
+            let sslResult = { success: false, redirectGatewayURL: null };
+            
+            if (sslcommerzService.isConfigured()) {
+                try {
+                    sslResult = await sslcommerzService.initiatePayment({
+                        transactionId,
+                        amount: paymentAmount,
+                        customerName: `${due.first_name} ${due.last_name}`,
+                        customerEmail: due.email,
+                        customerPhone: due.phone,
+                        shopName: due.shop_name,
+                        dueCode: due.due_code,
+                    });
+                } catch (err) {
+                    logger.error("SSLCommerz initiation failed for user payment:", err);
+                }
+            } else {
+                logger.warn("SSLCommerz not configured — cannot process online payment");
+            }
+
+            // Log the transaction
+            await this._logTransaction(
+                "PAYMENT",
+                payment.payment_id,
+                "SSL_PAYMENT_INITIATED",
+                null,
+                "PENDING",
+                userId,
+                "USER",
+            );
+
+            return {
+                payment: {
+                    id: payment.payment_id,
+                    payment_code: payment.payment_code,
+                    amount: paymentAmount,
+                    status: sslResult.success ? "INITIATED" : "PENDING",
+                    transaction_id: transactionId,
+                },
+                redirect_url: sslResult.redirectGatewayURL || null,
+                ssl_configured: sslcommerzService.isConfigured(),
+            };
+        } catch (error) {
+            logger.error("Error initiating SSL payment:", error);
+            throw error;
+        }
+    }
+
+    /**
      * ==========================================
      * DISPUTES
      * ==========================================
@@ -913,7 +1121,7 @@ class TransactionsService {
 
             // Check for existing active dispute
             const existingDispute = await db.oneOrNone(
-                `SELECT dispute_id FROM disputes 
+                `SELECT id as dispute_id FROM disputes 
          WHERE related_entity_type = 'DUE' 
            AND related_entity_id = $1 
            AND filed_by_type = 'USER'
@@ -937,7 +1145,7 @@ class TransactionsService {
           dispute_type, related_entity_type, related_entity_id,
           amount_disputed, description, evidence_files, status, priority
         ) VALUES ($1, 'USER', $2, 'SHOP', $3, $4, 'DUE', $5, $6, $7, $8, 'OPEN', 'MEDIUM')
-        RETURNING dispute_id, dispute_code, dispute_type, status, priority, created_at`,
+        RETURNING id as dispute_id, dispute_code, dispute_type, status, priority, created_at`,
                 [
                     disputeCode,
                     userId,
@@ -981,7 +1189,7 @@ class TransactionsService {
         try {
             const query = `
         SELECT 
-          d.dispute_id,
+          d.id as dispute_id,
           d.dispute_code,
           d.dispute_type,
           d.amount_disputed,
@@ -1001,7 +1209,7 @@ class TransactionsService {
           s.shop_logo
         FROM disputes d
         INNER JOIN shops s ON d.against_id = s.id AND d.against_type = 'SHOP'
-        WHERE d.dispute_id = $1 
+        WHERE d.id = $1 
           AND d.filed_by_type = 'USER' 
           AND d.filed_by_id = $2
       `;
@@ -1015,7 +1223,7 @@ class TransactionsService {
             // Get messages
             const messages = await db.manyOrNone(
                 `SELECT 
-          dm.message_id,
+          dm.id as message_id,
           dm.sender_type,
           dm.message,
           dm.attachments,
@@ -1062,8 +1270,8 @@ class TransactionsService {
 
             // Verify dispute belongs to user and is open
             const dispute = await db.oneOrNone(
-                `SELECT dispute_id, status FROM disputes 
-         WHERE dispute_id = $1 
+                `SELECT id as dispute_id, status FROM disputes 
+         WHERE id = $1 
            AND filed_by_type = 'USER' 
            AND filed_by_id = $2`,
                 [disputeId, userId],
@@ -1083,7 +1291,7 @@ class TransactionsService {
                 `INSERT INTO dispute_messages (
           dispute_id, sender_type, sender_id, message, attachments
         ) VALUES ($1, 'USER', $2, $3, $4)
-        RETURNING message_id, message, created_at`,
+        RETURNING id as message_id, message, created_at`,
                 [
                     disputeId,
                     userId,
@@ -1094,7 +1302,7 @@ class TransactionsService {
 
             // Update dispute timestamp
             await db.none(
-                `UPDATE disputes SET updated_at = NOW() WHERE dispute_id = $1`,
+                `UPDATE disputes SET updated_at = NOW() WHERE id = $1`,
                 [disputeId],
             );
 
@@ -1136,7 +1344,7 @@ class TransactionsService {
 
             const query = `
         SELECT 
-          d.dispute_id,
+          d.id as dispute_id,
           d.dispute_code,
           d.dispute_type,
           d.amount_disputed,

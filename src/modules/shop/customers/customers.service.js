@@ -827,15 +827,18 @@ class ShopCustomerService {
           CONCAT(u.first_name, ' ', u.last_name) as full_name,
           u.phone,
           u.profile_photo,
-          cs.current_score,
-          cs.score_tier,
+          cs.current_score as score,
+          cs.score_tier as tier,
           cs.credit_limit,
           cs.on_time_payments,
           cs.late_payments,
           cs.used_credit,
           cs.available_credit,
           cs.total_transactions,
-          cs.updated_at as last_updated
+          cs.updated_at as last_updated,
+          (SELECT COALESCE(SUM(total_amount), 0) FROM dues WHERE user_id = u.id) as total_due_amount,
+          (SELECT COALESCE(SUM(original_amount - current_balance), 0) FROM dues WHERE user_id = u.id) as total_paid_amount,
+          (SELECT COUNT(DISTINCT shop_id) FROM shop_customers WHERE user_id = u.id) as total_shops_transacted
         FROM users u
         LEFT JOIN credit_scores cs ON u.id = cs.user_id
         WHERE u.id = $1 AND u.status = 'ACTIVE'

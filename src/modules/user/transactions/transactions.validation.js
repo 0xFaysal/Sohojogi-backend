@@ -133,7 +133,7 @@ const transactionsValidation = {
         }),
       transaction_id: Joi.string().max(100).allow('', null)
         .when('payment_method', {
-          is: Joi.string().valid('BKASH', 'NAGAD', 'ROCKET', 'CARD', 'BANK_TRANSFER', 'SSL_COMMERZ'),
+          is: Joi.string().valid('BKASH', 'NAGAD', 'ROCKET', 'CARD', 'BANK_TRANSFER'),
           then: Joi.required(),
           otherwise: Joi.optional()
         })

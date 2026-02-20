@@ -1421,9 +1421,8 @@ class AdminCommunicationService {
             case TARGET_AUDIENCES.PREMIUM_USERS:
                 const premiumUsers = await db.manyOrNone(
                     `SELECT u.id FROM users u
-           JOIN user_credit_scores ucs ON ucs.user_id = u.id
-           JOIN credit_tiers ct ON ucs.current_tier_id = ct.id
-           WHERE u.status = 'ACTIVE' AND ct.tier_name IN ('GOLD', 'PLATINUM')`,
+           JOIN credit_scores cs ON cs.user_id = u.id
+           WHERE u.status = 'ACTIVE' AND cs.score_tier IN ('VERY_GOOD', 'EXCELLENT')`,
                 );
                 premiumUsers.forEach((u) =>
                     recipients.push({type: "USER", id: u.id}),
@@ -1487,8 +1486,7 @@ class AdminCommunicationService {
             case "USER":
                 query = `
           SELECT u.id FROM users u
-          LEFT JOIN user_credit_scores ucs ON ucs.user_id = u.id
-          LEFT JOIN credit_tiers ct ON ucs.current_tier_id = ct.id
+          LEFT JOIN credit_scores cs ON cs.user_id = u.id
         `;
 
                 if (status) {
@@ -1499,7 +1497,7 @@ class AdminCommunicationService {
                 }
 
                 if (tier) {
-                    conditions.push(`ct.tier_name = $${paramIndex++}`);
+                    conditions.push(`cs.score_tier = $${paramIndex++}`);
                     params.push(tier);
                 }
 
@@ -1509,12 +1507,12 @@ class AdminCommunicationService {
                 }
 
                 if (min_score) {
-                    conditions.push(`ucs.current_score >= $${paramIndex++}`);
+                    conditions.push(`cs.current_score >= $${paramIndex++}`);
                     params.push(min_score);
                 }
 
                 if (max_score) {
-                    conditions.push(`ucs.current_score <= $${paramIndex++}`);
+                    conditions.push(`cs.current_score <= $${paramIndex++}`);
                     params.push(max_score);
                 }
 

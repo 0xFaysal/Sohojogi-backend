@@ -204,6 +204,29 @@ class SocketService {
     }
 
     /**
+     * Send to any entity by type (USER, SHOP, BANK, ADMIN)
+     * Generic dispatcher used by notifications service
+     */
+    sendToEntity(entityType, entityId, event, data) {
+        switch (entityType) {
+            case "USER":
+                this.sendToUser(entityId, event, data);
+                break;
+            case "SHOP":
+                this.sendToShop(entityId, event, data);
+                break;
+            case "BANK":
+                this.sendToBank(entityId, event, data);
+                break;
+            case "ADMIN":
+                this.sendToAdmin(entityId, event, data);
+                break;
+            default:
+                logger.warn(`Unknown entity type for socket: ${entityType}`);
+        }
+    }
+
+    /**
      * Send notification to all admins
      */
     broadcastToAdmins(event, data) {

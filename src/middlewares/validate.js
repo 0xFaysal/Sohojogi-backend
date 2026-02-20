@@ -7,11 +7,43 @@ const ApiError = require("../utils/ApiError");
 
 /**
  * Validate request body, query, or params against a Joi schema
- * @param {Object} schema - Joi validation schema
+ * @param {Object} schema - Joi validation schema OR object with {query, body, params} Joi schemas
  * @param {string} property - Request property to validate ('body', 'query', 'params')
  */
 const validate = (schema, property = "body") => {
     return (req, res, next) => {
+        // Auto-detect multi-property schema objects like { query: Joi, body: Joi, params: Joi }
+        if (typeof schema.validate !== "function") {
+            // It's a multi-property schema object
+            const allErrors = [];
+
+            for (const [prop, propSchema] of Object.entries(schema)) {
+                if (!propSchema || typeof propSchema.validate !== "function") continue;
+                const dataToValidate = req[prop];
+                const {error, value} = propSchema.validate(dataToValidate, {
+                    abortEarly: false,
+                    stripUnknown: true,
+                    convert: true,
+                });
+                if (error) {
+                    const errors = error.details.map((detail) => ({
+                        field: `${prop}.${detail.path.join(".")}`,
+                        message: detail.message.replace(/['"]/g, ""),
+                    }));
+                    allErrors.push(...errors);
+                } else {
+                    req[prop] = value;
+                }
+            }
+
+            if (allErrors.length > 0) {
+                throw ApiError.badRequest("Validation failed", allErrors);
+            }
+
+            return next();
+        }
+
+        // Single schema validation
         const dataToValidate = req[property];
 
         const {error, value} = schema.validate(dataToValidate, {

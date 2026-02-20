@@ -185,6 +185,9 @@ class CommonNotificationsService {
           n.read_at,
           n.sent_at,
           n.delivery_status,
+          n.related_type,
+          n.related_id,
+          n.priority,
           n.created_at
         FROM notifications n
         WHERE ${conditions.join(" AND ")}

@@ -210,7 +210,7 @@ class AdminDisputeService {
         u.last_name as filed_by_last_name,
         u.email as filed_by_email,
         u.phone as filed_by_phone,
-        u.profile_photo_url as filed_by_photo,
+        u.profile_photo as filed_by_photo,
         s.id as against_shop_id,
         s.shop_name as against_shop_name,
         s.shop_email as against_shop_email,

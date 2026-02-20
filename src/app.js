@@ -22,9 +22,13 @@ const {feedbackRoutes} = require("./modules/common/feedback");
 const {
     createUserNotificationRoutes,
     createShopNotificationRoutes,
+    createBankNotificationRoutes,
+    createAdminNotificationRoutes,
 } = require("./modules/common/notifications");
-const {authenticateUser} = require("./middlewares/auth");
+const {authenticate: authenticateUser} = require("./middlewares/auth");
 const {authenticateShop} = require("./middlewares/shopAuth");
+const {authenticateBank} = require("./middlewares/bankAuth");
+const {authenticateAdmin} = require("./middlewares/adminAuth");
 const {locationRoutes} = require("./modules/location");
 const {shopRoutes} = require("./modules/auth/shop");
 const {bankRoutes} = require("./modules/auth/bank");
@@ -46,6 +50,7 @@ const {
     communicationRoutes: shopCommunicationRoutes,
 } = require("./modules/shop/communication");
 const {reviewsRoutes: shopReviewsRoutes} = require("./modules/shop/reviews");
+const sslCallbackRoutes = require("./modules/common/ssl-callback.routes");
 
 // Import services
 const CleanupService = require("./services/cleanup.service");
@@ -190,14 +195,29 @@ app.use(
 // Bank routes (login, profile - banks are created by admin)
 app.use(`/api/${config.app.apiVersion}/bank`, bankRoutes);
 
+// Bank Notifications routes
+app.use(
+    `/api/${config.app.apiVersion}/bank/notifications`,
+    createBankNotificationRoutes(authenticateBank),
+);
+
 // Admin routes (login, platform management, approvals)
 app.use(`/api/${config.app.apiVersion}/admin`, adminRoutes);
+
+// Admin Notifications routes
+app.use(
+    `/api/${config.app.apiVersion}/admin/notifications`,
+    createAdminNotificationRoutes(authenticateAdmin),
+);
 
 // Admin Credit Score routes (user scores, disputes, configuration)
 app.use(`/api/${config.app.apiVersion}/admin/credit`, creditScoreAdminRoutes);
 
 // Location routes (public - for registration forms)
 app.use(`/api/${config.app.apiVersion}/locations`, locationRoutes);
+
+// SSLCommerz payment callback routes (public - no auth, called by SSLCommerz servers)
+app.use(`/api/${config.app.apiVersion}/payments/ssl`, sslCallbackRoutes);
 
 // API welcome route
 app.get(`/api/${config.app.apiVersion}`, (req, res) => {

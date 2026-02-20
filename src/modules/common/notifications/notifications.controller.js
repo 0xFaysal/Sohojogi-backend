@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Common Notifications Controller
  * ================================
  * Handles HTTP requests for notifications across all entity types
@@ -9,6 +9,20 @@ const { successResponse } = require('../../../utils/response');
 const { notificationsService, NOTIFICATION_TYPES, CHANNELS } = require('./notifications.service');
 
 /**
+ * Helper to extract entity ID from request based on auth middleware pattern:
+ *   - User auth sets req.user = { id, ... }
+ *   - Shop auth sets req.shop = { id, ... }
+ *   - Bank auth sets req.bank = { bank_id, ... }
+ *   - Admin auth sets req.admin = { id, ... }
+ */
+const ENTITY_ID_EXTRACTORS = {
+  USER: (req) => req.user?.id,
+  SHOP: (req) => req.shop?.id,
+  BANK: (req) => req.bank?.bank_id,
+  ADMIN: (req) => req.admin?.id,
+};
+
+/**
  * Factory function to create entity-specific controllers
  * This allows the same controller to be used for USER, SHOP, BANK, ADMIN
  */
@@ -17,7 +31,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Get all notifications
    */
   getNotifications: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { type, isRead, channel, startDate, endDate, sortBy, sortOrder, limit = 20, page = 1 } = req.query;
     
     const offset = (parseInt(page) - 1) * parseInt(limit);
@@ -46,7 +60,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Get single notification
    */
   getNotification: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { notificationId } = req.params;
 
     const result = await notificationsService.getNotificationById(entityType, entityId, notificationId);
@@ -57,7 +71,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Get unread count
    */
   getUnreadCount: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const result = await notificationsService.getUnreadCount(entityType, entityId);
     return successResponse(res, result, 'Unread count retrieved successfully');
   }),
@@ -74,7 +88,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Get notification summary
    */
   getNotificationSummary: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const result = await notificationsService.getNotificationSummary(entityType, entityId);
     return successResponse(res, result, 'Notification summary retrieved');
   }),
@@ -83,7 +97,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Mark single notification as read
    */
   markAsRead: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { notificationId } = req.params;
 
     const result = await notificationsService.markAsRead(entityType, entityId, notificationId);
@@ -94,7 +108,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Mark multiple notifications as read
    */
   markMultipleAsRead: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { notification_ids } = req.body;
 
     const result = await notificationsService.markMultipleAsRead(entityType, entityId, notification_ids);
@@ -105,7 +119,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Mark all notifications as read
    */
   markAllAsRead: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const result = await notificationsService.markAllAsRead(entityType, entityId);
     return successResponse(res, result, 'All notifications marked as read');
   }),
@@ -114,7 +128,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Delete single notification
    */
   deleteNotification: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { notificationId } = req.params;
 
     const result = await notificationsService.deleteNotification(entityType, entityId, notificationId);
@@ -125,7 +139,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Delete multiple notifications
    */
   deleteMultiple: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { notification_ids } = req.body;
 
     const result = await notificationsService.deleteMultiple(entityType, entityId, notification_ids);
@@ -136,7 +150,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Clear all read notifications
    */
   clearRead: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const result = await notificationsService.clearReadNotifications(entityType, entityId);
     return successResponse(res, result, 'Read notifications cleared');
   }),
@@ -145,7 +159,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Clear old notifications (older than X days)
    */
   clearOldNotifications: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { days = 30 } = req.query;
     const result = await notificationsService.clearOldNotifications(entityType, entityId, parseInt(days));
     return successResponse(res, result, 'Old notifications cleared');
@@ -155,7 +169,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Get notification preferences
    */
   getPreferences: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const result = await notificationsService.getPreferences(entityType, entityId);
     return successResponse(res, result, 'Notification preferences retrieved');
   }),
@@ -164,7 +178,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Update notification preferences
    */
   updatePreferences: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const result = await notificationsService.updatePreferences(entityType, entityId, req.body);
     return successResponse(res, result, 'Notification preferences updated');
   }),
@@ -173,7 +187,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Toggle category notification
    */
   toggleCategoryNotification: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { category, channel, enabled } = req.body;
     const result = await notificationsService.toggleCategoryNotification(entityType, entityId, category, channel, enabled);
     return successResponse(res, result, 'Category notification toggled');
@@ -183,7 +197,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Set quiet hours
    */
   setQuietHours: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { enabled, start_time, end_time } = req.body;
     const result = await notificationsService.setQuietHours(entityType, entityId, enabled, start_time, end_time);
     return successResponse(res, result, 'Quiet hours updated');
@@ -193,7 +207,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Get notification statistics
    */
   getStats: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const result = await notificationsService.getStats(entityType, entityId);
     return successResponse(res, result, 'Notification statistics retrieved');
   }),
@@ -202,7 +216,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Get upcoming payment reminders (User only)
    */
   getUpcomingReminders: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { days = 7 } = req.query;
     const result = await notificationsService.getUpcomingReminders(entityId, parseInt(days));
     return successResponse(res, result, 'Upcoming reminders retrieved');
@@ -212,7 +226,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Get security alerts
    */
   getSecurityAlerts: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { limit = 20, page = 1 } = req.query;
     const offset = (parseInt(page) - 1) * parseInt(limit);
     const result = await notificationsService.getSecurityAlerts(entityType, entityId, parseInt(limit), offset);
@@ -223,7 +237,7 @@ const createNotificationsController = (entityType, entityIdKey) => ({
    * Acknowledge security alert
    */
   acknowledgeSecurityAlert: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const { alertId } = req.params;
     const result = await notificationsService.acknowledgeSecurityAlert(entityType, entityId, alertId);
     return successResponse(res, result, 'Security alert acknowledged');
@@ -231,13 +245,13 @@ const createNotificationsController = (entityType, entityIdKey) => ({
 
   // Legacy aliases for backward compatibility
   getSettings: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const result = await notificationsService.getPreferences(entityType, entityId);
     return successResponse(res, result, 'Notification settings retrieved');
   }),
 
   updateSettings: asyncHandler(async (req, res) => {
-    const entityId = req[entityIdKey];
+    const entityId = ENTITY_ID_EXTRACTORS[entityType]?.(req) || req[entityIdKey];
     const result = await notificationsService.updatePreferences(entityType, entityId, req.body);
     return successResponse(res, result, 'Notification settings updated');
   })
