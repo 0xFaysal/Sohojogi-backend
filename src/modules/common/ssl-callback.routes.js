@@ -52,7 +52,9 @@ async function processCallback(req, res, expectedType) {
             logger.warn(
                 `SSLCommerz callback: No pending payment found for tran_id: ${tran_id}`,
             );
-            return res.redirect(`${frontendUrl}/dashboard/user?payment=not_found`);
+            return res.redirect(
+                `${frontendUrl}/dashboard/user?payment=not_found`,
+            );
         }
 
         const payment = paymentResult.rows[0];
