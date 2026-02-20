@@ -41,7 +41,7 @@ const ALLOWED_IMAGE_TYPES = [
 const ALLOWED_DOC_TYPES = ["application/pdf", ...ALLOWED_IMAGE_TYPES];
 
 // Max file sizes (in bytes)
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_IMAGE_SIZE = 3 * 1024 * 1024; // 3MB
 const MAX_DOC_SIZE = 10 * 1024 * 1024; // 10MB
 
 // Kept for backward-compat imports (no longer used for disk writes)
