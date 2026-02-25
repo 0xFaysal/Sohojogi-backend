@@ -148,9 +148,9 @@ const resumeSubscription = asyncHandler(async (req, res) => {
     const shopId = req.shop.id;
 
     // Re-enable auto_renew to resume
-    const { pool: db } = require("../../../../config/database");
+    const {db} = require("../../../../config/database");
 
-    await db.query(
+    await db.result(
         `
     UPDATE shop_subscriptions
     SET auto_renew = true, cancellation_reason = NULL
@@ -265,9 +265,9 @@ const toggleAutoRenew = asyncHandler(async (req, res) => {
     const shopId = req.shop.id;
     const {auto_renew} = req.body;
 
-    const { pool: db } = require("../../../../config/database");
+    const {db} = require("../../../../config/database");
 
-    await db.query(
+    await db.result(
         `
     UPDATE shop_subscriptions
     SET auto_renew = $2, updated_at = NOW()
@@ -297,10 +297,10 @@ const updateBillingCycle = asyncHandler(async (req, res) => {
         });
     }
 
-    const { pool: db } = require("../../../../config/database");
+    const {db} = require("../../../../config/database");
 
     // This will take effect on next renewal
-    await db.query(
+    await db.result(
         `
     UPDATE shop_subscriptions
     SET billing_cycle = $2, updated_at = NOW()

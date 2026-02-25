@@ -10,6 +10,7 @@
 const cron = require("node-cron");
 const {db} = require("../config/database");
 const logger = require("../utils/logger");
+const socketService = require("./socket.service");
 
 class CleanupService {
     /**
@@ -181,6 +182,120 @@ class CleanupService {
     }
 
     /**
+     * Auto-cancel pending dues older than 24 hours
+     * Dues stuck in PENDING_APPROVAL are cancelled, and both user + shop are notified
+     * @param {number} hours - Cancel dues older than this many hours (default: 24)
+     */
+    static async autoCancelStalePendingDues(hours = 24) {
+        try {
+            // Find and cancel all stale PENDING_APPROVAL dues
+            const staleDues = await db.manyOrNone(
+                `UPDATE dues
+                 SET status = 'CANCELLED',
+                     user_rejection_reason = 'Auto-cancelled: no response within ${hours} hours',
+                     updated_at = NOW()
+                 WHERE status = 'PENDING_APPROVAL'
+                   AND created_at < NOW() - INTERVAL '${hours} hours'
+                 RETURNING id, due_code, shop_id, user_id, original_amount`,
+            );
+
+            if (!staleDues || staleDues.length === 0) {
+                return 0;
+            }
+
+            logger.info(
+                `Cleanup: Auto-cancelled ${staleDues.length} stale pending dues`,
+            );
+
+            // Log transaction + notify shop & user for each cancelled due
+            for (const due of staleDues) {
+                // Log to transaction_logs
+                try {
+                    await db.none(
+                        `INSERT INTO transaction_logs (
+                            entity_type, entity_id, action, old_status, new_status,
+                            changed_by_type, description
+                         ) VALUES ('DUE', $1, 'AUTO_CANCELLED', 'PENDING_APPROVAL', 'CANCELLED', 'SYSTEM',
+                            $2)`,
+                        [
+                            due.id,
+                            `No response within ${hours} hours. Due: ${due.due_code}, Amount: ৳${due.original_amount}`,
+                        ],
+                    );
+                } catch (e) {
+                    logger.warn("Failed to log auto-cancel:", e.message);
+                }
+
+                // Notify shop
+                const shopMsg = `Due ${due.due_code} (৳${due.original_amount}) was auto-cancelled — user did not respond within ${hours}h.`;
+                try {
+                    await db.none(
+                        `INSERT INTO notifications (
+                            recipient_type, recipient_id, title, message, notification_type,
+                            related_type, related_id, priority
+                         ) VALUES ('SHOP', $1, 'Due Auto-Cancelled', $2, 'DUE', 'DUE', $3, 'MEDIUM')`,
+                        [due.shop_id, shopMsg, due.id],
+                    );
+                    socketService.sendToEntity(
+                        "SHOP",
+                        due.shop_id,
+                        "notification",
+                        {
+                            type: "DUE",
+                            title: "Due Auto-Cancelled",
+                            message: shopMsg,
+                            data: {due_id: due.id, due_code: due.due_code},
+                            created_at: new Date().toISOString(),
+                        },
+                    );
+                } catch (e) {
+                    logger.warn(
+                        "Failed to notify shop for auto-cancel:",
+                        e.message,
+                    );
+                }
+
+                // Notify user
+                const userMsg = `Your pending due ${due.due_code} (৳${due.original_amount}) was automatically cancelled because you did not respond within ${hours} hours.`;
+                try {
+                    await db.none(
+                        `INSERT INTO notifications (
+                            recipient_type, recipient_id, title, message, notification_type,
+                            related_type, related_id, priority
+                         ) VALUES ('USER', $1, 'Due Expired', $2, 'DUE', 'DUE', $3, 'MEDIUM')`,
+                        [due.user_id, userMsg, due.id],
+                    );
+                    socketService.sendToEntity(
+                        "USER",
+                        due.user_id,
+                        "notification",
+                        {
+                            type: "DUE",
+                            title: "Due Expired",
+                            message: userMsg,
+                            data: {due_id: due.id, due_code: due.due_code},
+                            created_at: new Date().toISOString(),
+                        },
+                    );
+                } catch (e) {
+                    logger.warn(
+                        "Failed to notify user for auto-cancel:",
+                        e.message,
+                    );
+                }
+            }
+
+            return staleDues.length;
+        } catch (error) {
+            logger.error(
+                "Cleanup: Failed to auto-cancel stale pending dues:",
+                error.message,
+            );
+            return 0;
+        }
+    }
+
+    /**
      * Run all cleanup tasks
      */
     static async runAllCleanupTasks() {
@@ -197,6 +312,7 @@ class CleanupService {
                 passwordResets: await this.cleanupExpiredPasswordResets(),
                 sessions: await this.cleanupExpiredSessions(),
                 loginAttempts: await this.cleanupOldLoginAttempts(30),
+                stalePendingDues: await this.autoCancelStalePendingDues(24),
             };
 
             logger.info("Cleanup: All tasks completed", results);

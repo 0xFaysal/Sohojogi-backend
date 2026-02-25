@@ -286,13 +286,25 @@ const resetPassword = asyncHandler(async (req, res) => {
 });
 
 /**
+ * @route   POST /api/v1/user/change-password/send-otp
+ * @desc    Verify current password and send OTP for password change
+ * @access  Private
+ */
+const changePasswordSendOtp = asyncHandler(async (req, res) => {
+    const result = await UserService.changePasswordSendOtp(
+        req.user.id,
+        req.body,
+    );
+    return new ApiResponse(200, result.message, result).send(res);
+});
+
+/**
  * @route   POST /api/v1/user/change-password
- * @desc    Change password (authenticated)
+ * @desc    Change password with OTP verification (authenticated)
  * @access  Private
  */
 const changePassword = asyncHandler(async (req, res) => {
     const result = await UserService.changePassword(req.user.id, req.body);
-
     return new ApiResponse(200, result.message, null).send(res);
 });
 
@@ -348,6 +360,7 @@ module.exports = {
     logout,
     forgotPassword,
     resetPassword,
+    changePasswordSendOtp,
     changePassword,
     getSessions,
     revokeSession,

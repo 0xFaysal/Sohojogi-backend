@@ -12,7 +12,7 @@
  * - S-ACC-009: Subscription Management
  */
 
-const {pool: db} = require("../../../config/database");
+const {db, pool} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 
 class ShopProfileService {
@@ -22,7 +22,7 @@ class ShopProfileService {
      * @returns {Object} Complete shop profile
      */
     async getProfile(shopId) {
-        const client = await db.connect();
+        const client = await pool.connect();
 
         try {
             // Get basic shop info with address and type
@@ -208,7 +208,7 @@ class ShopProfileService {
       RETURNING id, shop_name, shop_phone, shop_type_id, updated_at
     `;
 
-        const result = await db.query(query, values);
+        const result = await db.result(query, values);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Shop not found");
@@ -231,7 +231,7 @@ class ShopProfileService {
       RETURNING id, shop_logo
     `;
 
-        const result = await db.query(query, [logoPath, shopId]);
+        const result = await db.result(query, [logoPath, shopId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Shop not found");
@@ -253,7 +253,7 @@ class ShopProfileService {
       RETURNING id
     `;
 
-        const result = await db.query(query, [shopId]);
+        const result = await db.result(query, [shopId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Shop not found");
@@ -314,7 +314,7 @@ class ShopProfileService {
 
         // Simpler approach - check if exists first
         const checkQuery = `SELECT id FROM shop_settings WHERE shop_id = $1`;
-        const checkResult = await db.query(checkQuery, [shopId]);
+        const checkResult = await db.result(checkQuery, [shopId]);
 
         let result;
         if (checkResult.rows.length > 0) {
@@ -325,7 +325,7 @@ class ShopProfileService {
         WHERE shop_id = $${paramCount}
         RETURNING *
       `;
-            result = await db.query(updateQuery, values);
+            result = await db.result(updateQuery, values);
         } else {
             // Insert new
             const insertFields = allowedFields.filter(
@@ -342,7 +342,7 @@ class ShopProfileService {
             .join(", ")}, $${insertValues.length})
         RETURNING *
       `;
-            result = await db.query(insertQuery, insertValues);
+            result = await db.result(insertQuery, insertValues);
         }
 
         return result.rows[0];
@@ -355,7 +355,7 @@ class ShopProfileService {
      * @returns {Array} Updated working hours
      */
     async updateWorkingHours(shopId, hours) {
-        const client = await db.connect();
+        const client = await pool.connect();
 
         try {
             await client.query("BEGIN");
@@ -417,7 +417,7 @@ class ShopProfileService {
       ORDER BY day_of_week
     `;
 
-        const result = await db.query(query, [shopId]);
+        const result = await db.result(query, [shopId]);
         return result.rows;
     }
 
@@ -428,7 +428,7 @@ class ShopProfileService {
      * @returns {Object} Created bank account
      */
     async addBankAccount(shopId, accountData) {
-        const client = await db.connect();
+        const client = await pool.connect();
 
         try {
             await client.query("BEGIN");
@@ -490,7 +490,7 @@ class ShopProfileService {
      * @returns {Object} Updated bank account
      */
     async updateBankAccount(shopId, accountId, updateData) {
-        const client = await db.connect();
+        const client = await pool.connect();
 
         try {
             await client.query("BEGIN");
@@ -570,7 +570,7 @@ class ShopProfileService {
      * @returns {Object} Success message
      */
     async deleteBankAccount(shopId, accountId) {
-        const client = await db.connect();
+        const client = await pool.connect();
 
         try {
             await client.query("BEGIN");
@@ -642,7 +642,7 @@ class ShopProfileService {
       ORDER BY is_primary DESC, created_at DESC
     `;
 
-        const result = await db.query(query, [shopId]);
+        const result = await db.result(query, [shopId]);
         return result.rows;
     }
 
@@ -653,7 +653,7 @@ class ShopProfileService {
      * @returns {Object} Updated account
      */
     async setPrimaryBankAccount(shopId, accountId) {
-        const client = await db.connect();
+        const client = await pool.connect();
 
         try {
             await client.query("BEGIN");
@@ -734,7 +734,7 @@ class ShopProfileService {
       LIMIT 1
     `;
 
-        const result = await db.query(query, [shopId]);
+        const result = await db.result(query, [shopId]);
 
         if (result.rows.length === 0) {
             return null;
@@ -781,7 +781,7 @@ class ShopProfileService {
       ORDER BY price_monthly ASC
     `;
 
-        const result = await db.query(query);
+        const result = await db.result(query);
         return result.rows;
     }
 
@@ -802,7 +802,7 @@ class ShopProfileService {
       ORDER BY type_name ASC
     `;
 
-        const result = await db.query(query);
+        const result = await db.result(query);
         return result.rows;
     }
 
@@ -813,7 +813,7 @@ class ShopProfileService {
      * @returns {Object} Updated address
      */
     async updateAddress(shopId, addressData) {
-        const client = await db.connect();
+        const client = await pool.connect();
 
         try {
             await client.query("BEGIN");
@@ -925,7 +925,7 @@ class ShopProfileService {
       ORDER BY created_at DESC
     `;
 
-        const result = await db.query(query, [shopId]);
+        const result = await db.result(query, [shopId]);
         return result.rows;
     }
 }

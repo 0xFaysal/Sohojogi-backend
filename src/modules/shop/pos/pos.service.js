@@ -35,7 +35,7 @@
  * - U-TXN-005: Reject Transaction
  */
 
-const {pool: db} = require("../../../config/database");
+const {db, pool} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 const socketService = require("../../../services/socket.service");
 const logger = require("../../../utils/logger");
@@ -72,7 +72,7 @@ class ShopPOSService {
      */
     async initializePOS(shopId) {
         // Get shop info
-        const shopResult = await db.query(
+        const shopResult = await db.result(
             `SELECT s.id, s.shop_name, s.shop_code, s.shop_phone,
               st.type_name as shop_type,
               ss.allow_partial_payment, ss.max_due_amount
@@ -88,7 +88,7 @@ class ShopPOSService {
         }
 
         // Get quick access products (favorites/frequently sold)
-        const quickProducts = await db.query(
+        const quickProducts = await db.result(
             `SELECT p.id, p.product_name, p.sku, p.selling_price, p.discount_price,
               COALESCE(p.discount_price, p.selling_price) as effective_price,
               pv.id as variant_id, pv.variant_name, pv.additional_price as variant_price,
@@ -103,7 +103,7 @@ class ShopPOSService {
         );
 
         // Get active coupons
-        const coupons = await db.query(
+        const coupons = await db.result(
             `SELECT id, coupon_code, description, discount_type, discount_value,
               min_purchase_amount, max_discount_amount
        FROM coupons
@@ -115,7 +115,7 @@ class ShopPOSService {
         );
 
         // Get today's stats
-        const todayStats = await db.query(
+        const todayStats = await db.result(
             `SELECT 
         COUNT(*) as total_sales,
         COALESCE(SUM(total_amount), 0) as total_revenue,
@@ -198,7 +198,7 @@ class ShopPOSService {
         sql += ` ORDER BY p.product_name LIMIT $${paramIndex}`;
         params.push(limit);
 
-        const result = await db.query(sql, params);
+        const result = await db.result(sql, params);
 
         // Group variants under products
         const productsMap = new Map();
@@ -246,7 +246,7 @@ class ShopPOSService {
      * @returns {Object} Coupon details with discount
      */
     async validateCoupon(shopId, couponCode, cartTotal, userId = null) {
-        const couponResult = await db.query(
+        const couponResult = await db.result(
             `SELECT * FROM coupons
        WHERE shop_id = $1 AND coupon_code = $2`,
             [shopId, couponCode.toUpperCase()],
@@ -285,7 +285,7 @@ class ShopPOSService {
 
         // Check user-specific usage if userId provided
         if (userId) {
-            const userUsage = await db.query(
+            const userUsage = await db.result(
                 `SELECT COUNT(*) FROM coupon_usages WHERE coupon_id = $1 AND user_id = $2`,
                 [coupon.id, userId],
             );
@@ -333,7 +333,7 @@ class ShopPOSService {
      * @returns {Array} Matching customers
      */
     async searchCustomers(shopId, query) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         u.id, u.first_name, u.last_name, u.username, u.email, u.phone, u.profile_photo,
         sc.custom_credit_limit, sc.current_due_balance, sc.is_blocked,
@@ -374,7 +374,7 @@ class ShopPOSService {
      * @returns {Object} Customer credit info
      */
     async getCustomerForPOS(shopId, userId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         u.id, u.first_name, u.last_name, u.phone, u.profile_photo,
         sc.custom_credit_limit, sc.current_due_balance, sc.total_due_given,
@@ -401,7 +401,7 @@ class ShopPOSService {
         }
 
         // Get shop settings for credit limit
-        const settings = await db.query(
+        const settings = await db.result(
             `SELECT max_due_amount, min_credit_score_required FROM shop_settings WHERE shop_id = $1`,
             [shopId],
         );
@@ -473,6 +473,7 @@ class ShopPOSService {
             coupon_id = null,
             payments,
             notes = null,
+            due_days = 30,
         } = saleData;
 
         if (!items || items.length === 0) {
@@ -488,7 +489,7 @@ class ShopPOSService {
         const processedItems = [];
 
         for (const item of items) {
-            const productResult = await db.query(
+            const productResult = await db.result(
                 `SELECT p.id, p.product_name, p.selling_price, p.discount_price,
                 COALESCE(p.discount_price, p.selling_price) as effective_price,
                 pv.id as variant_id, pv.variant_name, pv.additional_price as variant_price,
@@ -543,7 +544,7 @@ class ShopPOSService {
         let appliedDiscount = parseFloat(discount_amount);
         let couponDiscount = 0;
         if (coupon_id) {
-            const couponResult = await db.query(
+            const couponResult = await db.result(
                 `SELECT * FROM coupons WHERE id = $1 AND shop_id = $2`,
                 [coupon_id, shopId],
             );
@@ -649,7 +650,7 @@ class ShopPOSService {
                     ? "PENDING"
                     : "PAID";
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -779,8 +780,12 @@ class ShopPOSService {
             if (totalDueOrSSL > 0 && customer_id) {
                 const isSSLPayment = sslAmount > 0 && dueAmount === 0;
                 const dueCode = await this.generateDueCode();
+                const dueDays = Math.min(
+                    Math.max(parseInt(due_days) || 30, 1),
+                    90,
+                );
                 const dueDate = new Date();
-                dueDate.setDate(dueDate.getDate() + 30);
+                dueDate.setDate(dueDate.getDate() + dueDays);
 
                 // For SSL: auto-approve (ACTIVE), for DUE: pending approval
                 const dueStatus = isSSLPayment ? "ACTIVE" : "PENDING_APPROVAL";
@@ -997,6 +1002,28 @@ class ShopPOSService {
                 );
             }
 
+            // Log POS sale to transaction_logs
+            try {
+                await client.query(
+                    `INSERT INTO transaction_logs (
+                        entity_type, entity_id, action, new_status,
+                        changed_by_type, changed_by_id, description
+                     ) VALUES ('POS_SALE', $1, 'SALE_COMPLETED', $2, 'SHOP', $3, $4)`,
+                    [
+                        saleId,
+                        paymentStatus,
+                        shopId,
+                        `POS Sale ${saleCode}: ৳${totalAmount} (${paymentStatus}). Items: ${processedItems.length}` +
+                            (dueId ? `. Due: ${dueCode}` : ""),
+                    ],
+                );
+            } catch (logErr) {
+                logger.warn(
+                    "Failed to log POS sale to transaction_logs:",
+                    logErr.message,
+                );
+            }
+
             await client.query("COMMIT");
 
             return {
@@ -1107,13 +1134,13 @@ class ShopPOSService {
         const order = sort_order.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) as total FROM pos_sales ps WHERE ${whereClause}`,
             params,
         );
 
         // Get sales with payment breakdown
-        const salesResult = await db.query(
+        const salesResult = await db.result(
             `SELECT 
         ps.id, ps.sale_code, ps.subtotal, ps.discount_amount, ps.total_amount,
         ps.payment_status, ps.sale_status, ps.customer_name, ps.customer_phone,
@@ -1180,7 +1207,7 @@ class ShopPOSService {
      * @returns {Object} Sale details
      */
     async getSaleDetails(shopId, saleId) {
-        const saleResult = await db.query(
+        const saleResult = await db.result(
             `SELECT 
         ps.*,
         u.id as customer_id, u.first_name, u.last_name, u.phone as user_phone
@@ -1197,7 +1224,7 @@ class ShopPOSService {
         const sale = saleResult.rows[0];
 
         // Get sale items
-        const itemsResult = await db.query(
+        const itemsResult = await db.result(
             `SELECT 
         psi.*, p.sku, p.barcode
        FROM pos_sale_items psi
@@ -1208,7 +1235,7 @@ class ShopPOSService {
         );
 
         // Get payments
-        const paymentsResult = await db.query(
+        const paymentsResult = await db.result(
             `SELECT pp.*, d.due_code
        FROM pos_payments pp
        LEFT JOIN dues d ON d.id = pp.due_id
@@ -1272,7 +1299,7 @@ class ShopPOSService {
      * @returns {Object} Voided sale
      */
     async voidSale(shopId, saleId, reason) {
-        const saleResult = await db.query(
+        const saleResult = await db.result(
             `SELECT ps.*, u.id as customer_id
        FROM pos_sales ps
        LEFT JOIN users u ON u.id = ps.user_id
@@ -1298,7 +1325,7 @@ class ShopPOSService {
             throw new ApiError(400, "Sales can only be voided within 24 hours");
         }
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -1430,7 +1457,7 @@ class ShopPOSService {
     async getDailySummary(shopId, date = null) {
         const targetDate = date || new Date().toISOString().split("T")[0];
 
-        const summaryResult = await db.query(
+        const summaryResult = await db.result(
             `SELECT 
         COUNT(*) as total_sales,
         COUNT(*) FILTER (WHERE sale_status = 'COMPLETED') as completed_sales,
@@ -1444,7 +1471,7 @@ class ShopPOSService {
         );
 
         // Get payment method breakdown
-        const paymentsResult = await db.query(
+        const paymentsResult = await db.result(
             `SELECT 
         pp.payment_method,
         COUNT(*) as count,
@@ -1457,7 +1484,7 @@ class ShopPOSService {
         );
 
         // Get top selling items
-        const topItemsResult = await db.query(
+        const topItemsResult = await db.result(
             `SELECT 
         psi.product_name,
         SUM(psi.quantity) as total_quantity,
@@ -1472,7 +1499,7 @@ class ShopPOSService {
         );
 
         // Get hourly breakdown
-        const hourlyResult = await db.query(
+        const hourlyResult = await db.result(
             `SELECT 
         EXTRACT(HOUR FROM created_at) as hour,
         COUNT(*) as sales_count,
@@ -1532,7 +1559,7 @@ class ShopPOSService {
         const expiresAt = new Date();
         expiresAt.setHours(expiresAt.getHours() + 24);
 
-        const result = await db.query(
+        const result = await db.result(
             `INSERT INTO pos_held_transactions (
         shop_id, hold_name, cart_data, customer_id, customer_name, notes, expires_at
       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -1565,7 +1592,7 @@ class ShopPOSService {
      * @returns {Array} Held transactions
      */
     async getHeldTransactions(shopId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT pht.*, u.first_name, u.last_name
        FROM pos_held_transactions pht
        LEFT JOIN users u ON u.id = pht.customer_id
@@ -1599,7 +1626,7 @@ class ShopPOSService {
      * @returns {Object} Held transaction data
      */
     async resumeTransaction(shopId, holdId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT pht.*, u.first_name, u.last_name, u.phone
        FROM pos_held_transactions pht
        LEFT JOIN users u ON u.id = pht.customer_id
@@ -1614,7 +1641,7 @@ class ShopPOSService {
         const hold = result.rows[0];
 
         // Deactivate the hold
-        await db.query(
+        await db.result(
             `UPDATE pos_held_transactions SET is_active = false WHERE id = $1`,
             [holdId],
         );
@@ -1643,7 +1670,7 @@ class ShopPOSService {
      * @returns {Object} Deletion result
      */
     async deleteHeldTransaction(shopId, holdId) {
-        const result = await db.query(
+        const result = await db.result(
             `DELETE FROM pos_held_transactions WHERE id = $1 AND shop_id = $2 RETURNING id`,
             [holdId, shopId],
         );
@@ -1669,7 +1696,7 @@ class ShopPOSService {
         const sale = await this.getSaleDetails(shopId, saleId);
 
         // Get shop info for receipt header
-        const shopResult = await db.query(
+        const shopResult = await db.result(
             `SELECT s.shop_name, s.shop_phone, s.shop_email, s.shop_logo,
               a.address_line, a.city
        FROM shops s

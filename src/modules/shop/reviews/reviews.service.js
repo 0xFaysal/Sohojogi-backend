@@ -17,7 +17,7 @@
  * - U-SHP-008: View Shop Reviews
  */
 
-const {pool: db} = require("../../../config/database");
+const {db} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 const socketService = require("../../../services/socket.service");
 const logger = require("../../../utils/logger");
@@ -33,7 +33,7 @@ class ShopReviewsService {
      * @returns {Object} Ratings summary
      */
     async getRatingsSummary(shopId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         COUNT(*) as total_reviews,
         AVG(rating) as average_rating,
@@ -68,7 +68,7 @@ class ShopReviewsService {
         }
 
         // Get recent trend (last 30 days vs previous 30 days)
-        const trendResult = await db.query(
+        const trendResult = await db.result(
             `SELECT 
         AVG(rating) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days') as recent_avg,
         AVG(rating) FILTER (WHERE created_at >= NOW() - INTERVAL '60 days' AND created_at < NOW() - INTERVAL '30 days') as previous_avg,
@@ -159,13 +159,13 @@ class ShopReviewsService {
         const order = sort_order.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) FROM reviews r WHERE ${whereClause}`,
             params,
         );
 
         // Get reviews
-        const reviewsResult = await db.query(
+        const reviewsResult = await db.result(
             `SELECT 
         r.id, r.reviewer_type, r.reviewer_id, r.due_id, r.rating,
         r.review_text, r.is_anonymous, r.response_text, r.responded_at,
@@ -229,7 +229,7 @@ class ShopReviewsService {
      * @returns {Object} Review details
      */
     async getReviewDetails(shopId, reviewId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         r.*,
         u.id as user_id, u.first_name, u.last_name, u.profile_photo, u.phone,
@@ -295,7 +295,7 @@ class ShopReviewsService {
      * @returns {Object} Updated review
      */
     async respondToReview(shopId, reviewId, responseText) {
-        const existing = await db.query(
+        const existing = await db.result(
             `SELECT * FROM reviews 
        WHERE id = $1 AND reviewed_type = 'SHOP' AND reviewed_id = $2`,
             [reviewId, shopId],
@@ -305,7 +305,7 @@ class ShopReviewsService {
             throw new ApiError(404, "Review not found");
         }
 
-        const result = await db.query(
+        const result = await db.result(
             `UPDATE reviews SET
         response_text = $1,
         responded_at = NOW(),
@@ -318,14 +318,14 @@ class ShopReviewsService {
         // Notify reviewer if not anonymous
         const review = existing.rows[0];
         if (!review.is_anonymous && review.reviewer_type === "USER") {
-            const shopInfo = await db.query(
+            const shopInfo = await db.result(
                 `SELECT shop_name FROM shops WHERE id = $1`,
                 [shopId],
             );
 
             const reviewTitle = `${shopInfo.rows[0].shop_name} responded to your review`;
             const reviewMsg = `The shop responded: "${responseText.substring(0, 100)}${responseText.length > 100 ? "..." : ""}"`;
-            await db.query(
+            await db.result(
                 `INSERT INTO notifications (
           recipient_type, recipient_id, notification_type, title, message,
           related_type, related_id, priority, channel
@@ -367,7 +367,7 @@ class ShopReviewsService {
      * @returns {Object} Updated review
      */
     async editResponse(shopId, reviewId, responseText) {
-        const existing = await db.query(
+        const existing = await db.result(
             `SELECT * FROM reviews 
        WHERE id = $1 AND reviewed_type = 'SHOP' AND reviewed_id = $2 AND response_text IS NOT NULL`,
             [reviewId, shopId],
@@ -377,7 +377,7 @@ class ShopReviewsService {
             throw new ApiError(404, "Review or response not found");
         }
 
-        const result = await db.query(
+        const result = await db.result(
             `UPDATE reviews SET
         response_text = $1,
         updated_at = NOW()
@@ -400,7 +400,7 @@ class ShopReviewsService {
      * @returns {Object} Result
      */
     async deleteResponse(shopId, reviewId) {
-        const result = await db.query(
+        const result = await db.result(
             `UPDATE reviews SET
         response_text = NULL,
         responded_at = NULL,
@@ -431,7 +431,7 @@ class ShopReviewsService {
     async reportReview(shopId, reviewId, reportData) {
         const {reason, description} = reportData;
 
-        const existing = await db.query(
+        const existing = await db.result(
             `SELECT * FROM reviews 
        WHERE id = $1 AND reviewed_type = 'SHOP' AND reviewed_id = $2`,
             [reviewId, shopId],
@@ -442,7 +442,7 @@ class ShopReviewsService {
         }
 
         // Check if already reported by this shop
-        const existingReport = await db.query(
+        const existingReport = await db.result(
             `SELECT id FROM review_reports 
        WHERE review_id = $1 AND reported_by_type = 'SHOP' AND reported_by_id = $2`,
             [reviewId, shopId],
@@ -452,7 +452,7 @@ class ShopReviewsService {
             throw new ApiError(400, "You have already reported this review");
         }
 
-        const result = await db.query(
+        const result = await db.result(
             `INSERT INTO review_reports (
         review_id, reported_by_type, reported_by_id, reason, description
       ) VALUES ($1, 'SHOP', $2, $3, $4)
@@ -475,7 +475,7 @@ class ShopReviewsService {
      * @returns {Array} Reported reviews
      */
     async getReportedReviews(shopId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         rr.id as report_id, rr.reason, rr.description, rr.status, 
         rr.action_taken, rr.created_at as reported_at,
@@ -518,7 +518,7 @@ class ShopReviewsService {
         const days = parseInt(period);
 
         // Get rating trend over time
-        const trendResult = await db.query(
+        const trendResult = await db.result(
             `SELECT 
         DATE(created_at) as date,
         COUNT(*) as count,
@@ -533,7 +533,7 @@ class ShopReviewsService {
         );
 
         // Get response rate
-        const responseStats = await db.query(
+        const responseStats = await db.result(
             `SELECT 
         COUNT(*) as total,
         COUNT(*) FILTER (WHERE response_text IS NOT NULL) as responded
@@ -543,7 +543,7 @@ class ShopReviewsService {
         );
 
         // Get sentiment breakdown (based on rating)
-        const sentimentResult = await db.query(
+        const sentimentResult = await db.result(
             `SELECT 
         COUNT(*) FILTER (WHERE rating >= 4) as positive,
         COUNT(*) FILTER (WHERE rating >= 2.5 AND rating < 4) as neutral,
@@ -556,7 +556,7 @@ class ShopReviewsService {
         );
 
         // Get top keywords (simple word frequency from review text)
-        const keywordsResult = await db.query(
+        const keywordsResult = await db.result(
             `SELECT 
         LOWER(word) as word,
         COUNT(*) as count
@@ -574,7 +574,7 @@ class ShopReviewsService {
         );
 
         // Monthly comparison
-        const monthlyComparison = await db.query(
+        const monthlyComparison = await db.result(
             `SELECT 
         DATE_TRUNC('month', created_at) as month,
         COUNT(*) as review_count,

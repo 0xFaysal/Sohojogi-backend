@@ -31,7 +31,7 @@
  * - S-PRD-025: Clone Product [L]
  */
 
-const {pool: db} = require("../../../config/database");
+const {db, pool} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 const bwipjs = require("bwip-js");
 
@@ -42,7 +42,7 @@ class ShopProductsService {
      * @returns {string} Product code
      */
     async generateProductCode(shopId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT COUNT(*) FROM products WHERE shop_id = $1`,
             [shopId],
         );
@@ -90,7 +90,7 @@ class ShopProductsService {
         const countryCode = "880";
 
         // Get shop's product count for unique numbering
-        const result = await db.query(
+        const result = await db.result(
             `SELECT COUNT(*) FROM products WHERE shop_id = $1`,
             [shopId],
         );
@@ -215,7 +215,7 @@ class ShopProductsService {
      * @returns {object} Product data or null
      */
     async lookupByBarcode(shopId, barcode) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         p.id, p.product_name, p.barcode, p.selling_price, 
         p.stock_quantity, p.unit, p.is_active,
@@ -228,7 +228,7 @@ class ShopProductsService {
 
         if (result.rows.length === 0) {
             // Check in variants
-            const variantResult = await db.query(
+            const variantResult = await db.result(
                 `SELECT 
           pv.id as variant_id, pv.variant_name, pv.barcode, pv.price, pv.stock_quantity,
           p.id as product_id, p.product_name
@@ -373,7 +373,7 @@ class ShopProductsService {
 
         query += ` ORDER BY pc.sort_order, pc.category_name`;
 
-        const result = await db.query(query, [shopId]);
+        const result = await db.result(query, [shopId]);
 
         // Build tree structure
         const categories = result.rows;
@@ -418,7 +418,7 @@ class ShopProductsService {
         } = categoryData;
 
         // Check for duplicate name
-        const duplicate = await db.query(
+        const duplicate = await db.result(
             `SELECT id FROM product_categories 
        WHERE shop_id = $1 AND LOWER(category_name) = LOWER($2) AND parent_category_id IS NOT DISTINCT FROM $3`,
             [shopId, category_name, parent_category_id || null],
@@ -430,7 +430,7 @@ class ShopProductsService {
 
         // Validate parent category
         if (parent_category_id) {
-            const parentCheck = await db.query(
+            const parentCheck = await db.result(
                 `SELECT id FROM product_categories WHERE id = $1 AND shop_id = $2`,
                 [parent_category_id, shopId],
             );
@@ -439,7 +439,7 @@ class ShopProductsService {
             }
         }
 
-        const result = await db.query(
+        const result = await db.result(
             `INSERT INTO product_categories (shop_id, category_name, parent_category_id, description, image, sort_order)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
@@ -474,7 +474,7 @@ class ShopProductsService {
         } = updateData;
 
         // Check category exists
-        const existing = await db.query(
+        const existing = await db.result(
             `SELECT * FROM product_categories WHERE id = $1 AND shop_id = $2`,
             [categoryId, shopId],
         );
@@ -536,7 +536,7 @@ class ShopProductsService {
         updates.push("updated_at = NOW()");
         params.push(categoryId, shopId);
 
-        const result = await db.query(
+        const result = await db.result(
             `UPDATE product_categories SET ${updates.join(", ")}
        WHERE id = $${paramCount + 1} AND shop_id = $${paramCount + 2}
        RETURNING *`,
@@ -554,7 +554,7 @@ class ShopProductsService {
      */
     async deleteCategory(shopId, categoryId) {
         // Check for products using this category
-        const productsCheck = await db.query(
+        const productsCheck = await db.result(
             `SELECT COUNT(*) FROM products WHERE category_id = $1 AND shop_id = $2`,
             [categoryId, shopId],
         );
@@ -567,7 +567,7 @@ class ShopProductsService {
         }
 
         // Check for child categories
-        const childCheck = await db.query(
+        const childCheck = await db.result(
             `SELECT COUNT(*) FROM product_categories WHERE parent_category_id = $1`,
             [categoryId],
         );
@@ -579,7 +579,7 @@ class ShopProductsService {
             );
         }
 
-        await db.query(
+        await db.result(
             `DELETE FROM product_categories WHERE id = $1 AND shop_id = $2`,
             [categoryId, shopId],
         );
@@ -666,14 +666,14 @@ class ShopProductsService {
         const whereClause = whereConditions.join(" AND ");
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) FROM products p WHERE ${whereClause}`,
             params,
         );
         const totalItems = parseInt(countResult.rows[0].count);
 
         // Get products with inventory and images
-        const productsResult = await db.query(
+        const productsResult = await db.result(
             `SELECT 
         p.id, p.product_code, p.product_name, p.sku, p.barcode,
         p.barcode_type, p.description, p.cost_price, p.selling_price,
@@ -725,7 +725,7 @@ class ShopProductsService {
      */
     async getProductDetails(shopId, productId) {
         // Get product
-        const productResult = await db.query(
+        const productResult = await db.result(
             `SELECT 
         p.*,
         pc.category_name
@@ -742,7 +742,7 @@ class ShopProductsService {
         const product = productResult.rows[0];
 
         // Get images
-        const imagesResult = await db.query(
+        const imagesResult = await db.result(
             `SELECT id, image_path, is_primary, sort_order
        FROM product_images WHERE product_id = $1
        ORDER BY is_primary DESC, sort_order`,
@@ -750,7 +750,7 @@ class ShopProductsService {
         );
 
         // Get variants
-        const variantsResult = await db.query(
+        const variantsResult = await db.result(
             `SELECT 
         pv.id, pv.variant_name, pv.variant_value, pv.sku, pv.barcode,
         pv.additional_price, pv.is_active,
@@ -762,7 +762,7 @@ class ShopProductsService {
         );
 
         // Get inventory
-        const inventoryResult = await db.query(
+        const inventoryResult = await db.result(
             `SELECT 
         i.id, i.stock_quantity, i.reserved_quantity, i.available_quantity,
         i.last_restock_date, i.last_restock_quantity,
@@ -839,7 +839,7 @@ class ShopProductsService {
             finalBarcode = await this.generateBarcode(shopId);
         } else {
             // Check barcode uniqueness
-            const barcodeCheck = await db.query(
+            const barcodeCheck = await db.result(
                 `SELECT id FROM products WHERE shop_id = $1 AND barcode = $2`,
                 [shopId, barcode],
             );
@@ -850,7 +850,7 @@ class ShopProductsService {
 
         // Check SKU uniqueness if provided
         if (sku) {
-            const skuCheck = await db.query(
+            const skuCheck = await db.result(
                 `SELECT id FROM products WHERE shop_id = $1 AND sku = $2`,
                 [shopId, sku],
             );
@@ -861,7 +861,7 @@ class ShopProductsService {
 
         // Validate category
         if (category_id) {
-            const categoryCheck = await db.query(
+            const categoryCheck = await db.result(
                 `SELECT id FROM product_categories WHERE id = $1 AND shop_id = $2`,
                 [category_id, shopId],
             );
@@ -870,7 +870,7 @@ class ShopProductsService {
             }
         }
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -1000,7 +1000,7 @@ class ShopProductsService {
      */
     async updateProduct(shopId, productId, updateData) {
         // Check product exists
-        const existing = await db.query(
+        const existing = await db.result(
             `SELECT * FROM products WHERE id = $1 AND shop_id = $2`,
             [productId, shopId],
         );
@@ -1046,7 +1046,7 @@ class ShopProductsService {
 
         // Check SKU/barcode uniqueness if changed
         if (updateData.sku && updateData.sku !== existing.rows[0].sku) {
-            const skuCheck = await db.query(
+            const skuCheck = await db.result(
                 `SELECT id FROM products WHERE shop_id = $1 AND sku = $2 AND id != $3`,
                 [shopId, updateData.sku, productId],
             );
@@ -1059,7 +1059,7 @@ class ShopProductsService {
             updateData.barcode &&
             updateData.barcode !== existing.rows[0].barcode
         ) {
-            const barcodeCheck = await db.query(
+            const barcodeCheck = await db.result(
                 `SELECT id FROM products WHERE shop_id = $1 AND barcode = $2 AND id != $3`,
                 [shopId, updateData.barcode, productId],
             );
@@ -1071,7 +1071,7 @@ class ShopProductsService {
         updates.push("updated_at = NOW()");
         params.push(productId, shopId);
 
-        await db.query(
+        await db.result(
             `UPDATE products SET ${updates.join(", ")}
        WHERE id = $${paramCount + 1} AND shop_id = $${paramCount + 2}`,
             params,
@@ -1089,7 +1089,7 @@ class ShopProductsService {
      */
     async deleteProduct(shopId, productId) {
         // Check for active dues using this product
-        const dueCheck = await db.query(
+        const dueCheck = await db.result(
             `SELECT COUNT(*) FROM due_items di
        JOIN dues d ON d.id = di.due_id
        WHERE di.product_id = $1 AND d.status NOT IN ('PAID', 'CANCELLED')`,
@@ -1101,7 +1101,7 @@ class ShopProductsService {
         }
 
         // Soft delete - set is_active to false
-        await db.query(
+        await db.result(
             `UPDATE products SET is_active = false, updated_at = NOW()
        WHERE id = $1 AND shop_id = $2`,
             [productId, shopId],
@@ -1179,7 +1179,10 @@ class ShopProductsService {
             inventoryQuery += ` AND i.variant_id IS NULL`;
         }
 
-        const inventoryResult = await db.query(inventoryQuery, inventoryParams);
+        const inventoryResult = await db.result(
+            inventoryQuery,
+            inventoryParams,
+        );
 
         if (!inventoryResult.rows[0]) {
             throw new ApiError(404, "Inventory record not found");
@@ -1195,7 +1198,7 @@ class ShopProductsService {
 
         const movementType = "ADJUSTMENT";
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -1252,7 +1255,7 @@ class ShopProductsService {
      * @returns {Array} Low stock products
      */
     async getLowStockProducts(shopId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         p.id, p.product_code, p.product_name, p.barcode, p.low_stock_threshold,
         p.selling_price, p.is_active,
@@ -1309,13 +1312,13 @@ class ShopProductsService {
 
         const whereClause = whereConditions.join(" AND ");
 
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) FROM inventory_movements im WHERE ${whereClause}`,
             params,
         );
         const totalItems = parseInt(countResult.rows[0].count);
 
-        const movementsResult = await db.query(
+        const movementsResult = await db.result(
             `SELECT 
         im.id, im.movement_type, im.quantity, im.quantity_before, im.quantity_after,
         im.reference_type, im.notes, im.created_at,
@@ -1348,7 +1351,7 @@ class ShopProductsService {
      */
     async lookupByBarcode(shopId, barcode) {
         // Check products
-        const productResult = await db.query(
+        const productResult = await db.result(
             `SELECT 
         p.id, p.product_code, p.product_name, p.barcode, p.sku,
         p.selling_price, p.discount_price, p.unit, p.is_active,
@@ -1368,7 +1371,7 @@ class ShopProductsService {
         }
 
         // Check variants
-        const variantResult = await db.query(
+        const variantResult = await db.result(
             `SELECT 
         pv.id as variant_id, pv.variant_name, pv.variant_value, pv.barcode,
         pv.additional_price,
@@ -1406,7 +1409,7 @@ class ShopProductsService {
      */
     async getDashboard(shopId) {
         // Product stats
-        const productStats = await db.query(
+        const productStats = await db.result(
             `SELECT 
         COUNT(*) as total_products,
         COUNT(*) FILTER (WHERE is_active = true) as active_products,
@@ -1416,14 +1419,14 @@ class ShopProductsService {
         );
 
         // Category stats
-        const categoryStats = await db.query(
+        const categoryStats = await db.result(
             `SELECT COUNT(*) as total_categories
        FROM product_categories WHERE shop_id = $1 AND is_active = true`,
             [shopId],
         );
 
         // Inventory stats
-        const inventoryStats = await db.query(
+        const inventoryStats = await db.result(
             `SELECT 
         COALESCE(SUM(i.stock_quantity), 0) as total_stock,
         COALESCE(SUM(i.stock_quantity * p.cost_price), 0) as inventory_value,
@@ -1435,7 +1438,7 @@ class ShopProductsService {
         );
 
         // Recent movements
-        const recentMovements = await db.query(
+        const recentMovements = await db.result(
             `SELECT 
         im.id, im.movement_type, im.quantity, im.created_at,
         p.product_name
@@ -1448,7 +1451,7 @@ class ShopProductsService {
         );
 
         // Top selling products (from due_items)
-        const topProducts = await db.query(
+        const topProducts = await db.result(
             `SELECT 
         p.id, p.product_name, p.selling_price,
         SUM(di.quantity) as total_sold,

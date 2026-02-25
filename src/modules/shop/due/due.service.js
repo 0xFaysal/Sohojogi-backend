@@ -23,7 +23,7 @@
  * - U-TXN-005: Reject Transaction
  */
 
-const {pool: db} = require("../../../config/database");
+const {db, pool} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 const socketService = require("../../../services/socket.service");
 const logger = require("../../../utils/logger");
@@ -67,7 +67,7 @@ class ShopDueService {
         } = dueData;
 
         // Verify user exists and is not blocked
-        const userCheck = await db.query(
+        const userCheck = await db.result(
             `SELECT 
         u.id, u.first_name, u.last_name, u.status,
         sc.is_blocked, sc.custom_credit_limit, sc.current_due_balance
@@ -92,7 +92,7 @@ class ShopDueService {
         }
 
         // Get shop settings for credit limits
-        const shopSettings = await db.query(
+        const shopSettings = await db.result(
             `SELECT max_due_amount, default_due_days, min_credit_score_required
        FROM shop_settings WHERE shop_id = $1`,
             [shopId],
@@ -106,7 +106,7 @@ class ShopDueService {
 
         // Check user's credit score if required
         if (settings.min_credit_score_required > 0) {
-            const creditScore = await db.query(
+            const creditScore = await db.result(
                 `SELECT current_score FROM credit_scores WHERE user_id = $1`,
                 [user_id],
             );
@@ -124,7 +124,7 @@ class ShopDueService {
         let creditLimit = user.custom_credit_limit;
 
         if (!creditLimit) {
-            const tierLimit = await db.query(
+            const tierLimit = await db.result(
                 `SELECT ctb.credit_limit 
          FROM credit_scores cs
          JOIN credit_tier_benefits ctb ON ctb.tier_name = cs.score_tier
@@ -157,7 +157,7 @@ class ShopDueService {
             );
 
         // Start transaction
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -351,7 +351,7 @@ class ShopDueService {
         const whereClause = whereConditions.join(" AND ");
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) FROM dues d 
        JOIN users u ON u.id = d.user_id
        WHERE ${whereClause}`,
@@ -360,7 +360,7 @@ class ShopDueService {
         const totalItems = parseInt(countResult.rows[0].count);
 
         // Get dues
-        const duesResult = await db.query(
+        const duesResult = await db.result(
             `SELECT 
         d.id, d.due_code, d.original_amount, d.current_balance,
         d.late_fee, d.total_amount, d.description, d.due_date,
@@ -425,7 +425,7 @@ class ShopDueService {
      */
     async getDueDetails(shopId, dueId) {
         // Get due
-        const dueResult = await db.query(
+        const dueResult = await db.result(
             `SELECT 
         d.*,
         u.id as user_id, u.first_name, u.last_name, u.username,
@@ -445,7 +445,7 @@ class ShopDueService {
         const due = dueResult.rows[0];
 
         // Get due items
-        const itemsResult = await db.query(
+        const itemsResult = await db.result(
             `SELECT 
         di.id, di.product_id, di.item_name, di.quantity, 
         di.unit_price, di.total_price,
@@ -458,7 +458,7 @@ class ShopDueService {
         );
 
         // Get payment history
-        const paymentsResult = await db.query(
+        const paymentsResult = await db.result(
             `SELECT 
         id, payment_code, amount, payment_method, payment_type,
         status, marked_by, notes, created_at, verified_at
@@ -543,7 +543,7 @@ class ShopDueService {
         const {amount, payment_method = "CASH", notes = null} = paymentData;
 
         // Get current due
-        const dueResult = await db.query(
+        const dueResult = await db.result(
             `SELECT d.*, u.first_name, u.last_name
        FROM dues d
        JOIN users u ON u.id = d.user_id
@@ -587,7 +587,7 @@ class ShopDueService {
         const isFullPayment = newBalance <= 0;
         const newStatus = isFullPayment ? "PAID" : "PARTIALLY_PAID";
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -685,7 +685,7 @@ class ShopDueService {
         const {amount, description, due_date} = updateData;
 
         // Get current due
-        const dueResult = await db.query(
+        const dueResult = await db.result(
             `SELECT * FROM dues WHERE id = $1 AND shop_id = $2`,
             [dueId, shopId],
         );
@@ -736,7 +736,7 @@ class ShopDueService {
         updates.push("updated_at = NOW()");
         params.push(dueId, shopId);
 
-        await db.query(
+        await db.result(
             `UPDATE dues SET ${updates.join(", ")}
        WHERE id = $${paramCount + 1} AND shop_id = $${paramCount + 2}`,
             params,
@@ -746,7 +746,7 @@ class ShopDueService {
         if (amount !== undefined) {
             const amountDiff =
                 parseFloat(amount) - parseFloat(due.original_amount);
-            await db.query(
+            await db.result(
                 `UPDATE shop_customers SET
           current_due_balance = current_due_balance + $1,
           updated_at = NOW()
@@ -768,7 +768,7 @@ class ShopDueService {
      */
     async cancelDue(shopId, dueId, reason) {
         // Get current due
-        const dueResult = await db.query(
+        const dueResult = await db.result(
             `SELECT * FROM dues WHERE id = $1 AND shop_id = $2`,
             [dueId, shopId],
         );
@@ -785,7 +785,7 @@ class ShopDueService {
         }
 
         // Check if any payments exist
-        const paymentsCheck = await db.query(
+        const paymentsCheck = await db.result(
             `SELECT COUNT(*) FROM payments WHERE due_id = $1 AND status = 'COMPLETED'`,
             [dueId],
         );
@@ -797,7 +797,7 @@ class ShopDueService {
             );
         }
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -874,7 +874,7 @@ class ShopDueService {
         const {new_due_date, extend_days, reason} = extendData;
 
         // Get current due
-        const dueResult = await db.query(
+        const dueResult = await db.result(
             `SELECT * FROM dues WHERE id = $1 AND shop_id = $2`,
             [dueId, shopId],
         );
@@ -909,7 +909,7 @@ class ShopDueService {
             throw new ApiError(400, "New due date must be in the future");
         }
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -985,7 +985,7 @@ class ShopDueService {
      */
     async sendReminder(shopId, dueId, message = null) {
         // Get due
-        const dueResult = await db.query(
+        const dueResult = await db.result(
             `SELECT d.*, u.first_name, u.phone, s.shop_name
        FROM dues d
        JOIN users u ON u.id = d.user_id
@@ -1009,7 +1009,7 @@ class ShopDueService {
         const reminderMessage = message || defaultMessage;
 
         // Create notification
-        await db.query(
+        await db.result(
             `INSERT INTO notifications (
         recipient_type, recipient_id, title, message, notification_type,
         related_type, related_id, priority
@@ -1056,7 +1056,7 @@ class ShopDueService {
         const offset = (page - 1) * limit;
 
         // Get overdue statistics
-        const statsResult = await db.query(
+        const statsResult = await db.result(
             `SELECT 
         COUNT(*) as total_overdue,
         SUM(current_balance) as total_overdue_amount,
@@ -1069,7 +1069,7 @@ class ShopDueService {
         );
 
         // Get overdue dues by severity
-        const severityResult = await db.query(
+        const severityResult = await db.result(
             `SELECT 
         CASE 
           WHEN overdue_days <= 7 THEN 'mild'
@@ -1099,7 +1099,7 @@ class ShopDueService {
             : "overdue_days";
         const safeOrder = sortOrder.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
-        const duesResult = await db.query(
+        const duesResult = await db.result(
             `SELECT 
         d.id, d.due_code, d.original_amount, d.current_balance,
         d.late_fee, d.due_date, d.overdue_days, d.status,
@@ -1180,7 +1180,7 @@ class ShopDueService {
             total_amount: 0,
         };
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -1304,7 +1304,7 @@ class ShopDueService {
      */
     async getDashboard(shopId) {
         // Get overall statistics
-        const statsResult = await db.query(
+        const statsResult = await db.result(
             `SELECT 
         COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL') as pending_count,
         COUNT(*) FILTER (WHERE status = 'ACTIVE') as active_count,
@@ -1321,7 +1321,7 @@ class ShopDueService {
         );
 
         // Get today's collections
-        const todayResult = await db.query(
+        const todayResult = await db.result(
             `SELECT COALESCE(SUM(amount), 0) as today_collected
        FROM payments
        WHERE shop_id = $1 AND status = 'COMPLETED' AND DATE(created_at) = CURRENT_DATE`,
@@ -1329,7 +1329,7 @@ class ShopDueService {
         );
 
         // Get this month's collections
-        const monthResult = await db.query(
+        const monthResult = await db.result(
             `SELECT COALESCE(SUM(amount), 0) as month_collected
        FROM payments
        WHERE shop_id = $1 AND status = 'COMPLETED' 
@@ -1338,7 +1338,7 @@ class ShopDueService {
         );
 
         // Get recent dues
-        const recentDues = await db.query(
+        const recentDues = await db.result(
             `SELECT 
         d.id, d.due_code, d.current_balance, d.status, d.created_at,
         u.first_name, u.last_name
@@ -1351,7 +1351,7 @@ class ShopDueService {
         );
 
         // Get weekly trend
-        const weeklyTrend = await db.query(
+        const weeklyTrend = await db.result(
             `SELECT 
         DATE(created_at) as date,
         COUNT(*) as dues_created,

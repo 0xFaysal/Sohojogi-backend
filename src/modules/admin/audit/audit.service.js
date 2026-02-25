@@ -114,7 +114,7 @@ class AdminAuditService {
       LEFT JOIN admins a ON aal.admin_id = a.id
       ${whereClause}
     `;
-        const countResult = await db.query(countQuery, params);
+        const countResult = await db.result(countQuery, params);
         const total = parseInt(countResult.rows[0].count);
 
         // Get audit logs with admin details
@@ -142,7 +142,7 @@ class AdminAuditService {
     `;
 
         params.push(limit, offset);
-        const result = await db.query(query, params);
+        const result = await db.result(query, params);
 
         // Get summary stats
         const statsQuery = `
@@ -154,7 +154,7 @@ class AdminAuditService {
       FROM admin_audit_logs
       WHERE created_at >= NOW() - INTERVAL '30 days'
     `;
-        const statsResult = await db.query(statsQuery);
+        const statsResult = await db.result(statsQuery);
 
         return {
             auditLogs: result.rows,
@@ -191,7 +191,7 @@ class AdminAuditService {
       WHERE aal.id = $1
     `;
 
-        const result = await db.query(query, [logId]);
+        const result = await db.result(query, [logId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Audit log not found");
@@ -279,7 +279,7 @@ class AdminAuditService {
       LIMIT 10000
     `;
 
-        const result = await db.query(query, params);
+        const result = await db.result(query, params);
 
         // Convert to CSV if requested
         if (format === "csv") {
@@ -413,7 +413,7 @@ class AdminAuditService {
         const order = sortOrder.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) as count FROM login_attempts la ${whereClause}`,
             params,
         );
@@ -450,7 +450,7 @@ class AdminAuditService {
     `;
 
         params.push(limit, offset);
-        const result = await db.query(query, params);
+        const result = await db.result(query, params);
 
         // Get statistics
         const statsQuery = `
@@ -464,7 +464,7 @@ class AdminAuditService {
       FROM login_attempts
       WHERE created_at >= NOW() - INTERVAL '24 hours'
     `;
-        const statsResult = await db.query(statsQuery);
+        const statsResult = await db.result(statsQuery);
 
         return {
             loginAttempts: result.rows,
@@ -497,7 +497,7 @@ class AdminAuditService {
       LIMIT 100
     `;
 
-        const result = await db.query(query, [ipAddress]);
+        const result = await db.result(query, [ipAddress]);
 
         // Get summary
         const summaryQuery = `
@@ -511,7 +511,7 @@ class AdminAuditService {
       FROM login_attempts
       WHERE ip_address = $1
     `;
-        const summaryResult = await db.query(summaryQuery, [ipAddress]);
+        const summaryResult = await db.result(summaryQuery, [ipAddress]);
 
         return {
             attempts: result.rows,
@@ -611,7 +611,7 @@ class AdminAuditService {
         const order = sortOrder.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) as count FROM security_alerts sa ${whereClause}`,
             params,
         );
@@ -661,7 +661,7 @@ class AdminAuditService {
     `;
 
         params.push(limit, offset);
-        const result = await db.query(query, params);
+        const result = await db.result(query, params);
 
         // Get statistics
         const statsQuery = `
@@ -674,7 +674,7 @@ class AdminAuditService {
       FROM security_alerts
       WHERE created_at >= NOW() - INTERVAL '30 days'
     `;
-        const statsResult = await db.query(statsQuery);
+        const statsResult = await db.result(statsQuery);
 
         return {
             alerts: result.rows,
@@ -724,7 +724,7 @@ class AdminAuditService {
       WHERE sa.id = $1
     `;
 
-        const result = await db.query(query, [alertId]);
+        const result = await db.result(query, [alertId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Security alert not found");
@@ -739,7 +739,7 @@ class AdminAuditService {
       ORDER BY created_at DESC
       LIMIT 10
     `;
-        const relatedResult = await db.query(relatedQuery, [
+        const relatedResult = await db.result(relatedQuery, [
             alert.entity_id,
             alertId,
         ]);
@@ -761,7 +761,7 @@ class AdminAuditService {
         const {resolutionNotes, notifyUser = false} = resolveData;
 
         // Check if alert exists
-        const checkResult = await db.query(
+        const checkResult = await db.result(
             "SELECT id, is_resolved, entity_type, entity_id FROM security_alerts WHERE id = $1",
             [alertId],
         );
@@ -788,7 +788,7 @@ class AdminAuditService {
       RETURNING *
     `;
 
-        const result = await db.query(updateQuery, [
+        const result = await db.result(updateQuery, [
             adminId,
             resolutionNotes,
             notifyUser,
@@ -796,7 +796,7 @@ class AdminAuditService {
         ]);
 
         // Log audit
-        await db.query(
+        await db.result(
             `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
       VALUES ($1, 'RESOLVE', 'SETTING', $2, $3, $4, $5)
@@ -880,7 +880,7 @@ class AdminAuditService {
             conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) as count FROM blacklist bl ${whereClause}`,
             params,
         );
@@ -913,7 +913,7 @@ class AdminAuditService {
     `;
 
         params.push(limit, offset);
-        const result = await db.query(query, params);
+        const result = await db.result(query, params);
 
         // Get stats
         const statsQuery = `
@@ -925,7 +925,7 @@ class AdminAuditService {
         COUNT(*) FILTER (WHERE entity_type = 'DEVICE') as device_blocks
       FROM blacklist
     `;
-        const statsResult = await db.query(statsQuery);
+        const statsResult = await db.result(statsQuery);
 
         return {
             blacklist: result.rows,
@@ -980,7 +980,7 @@ class AdminAuditService {
 
         if (checkConditions.length > 0) {
             checkQuery += checkConditions.join(" OR ") + ")";
-            const checkResult = await db.query(checkQuery, checkParams);
+            const checkResult = await db.result(checkQuery, checkParams);
             if (checkResult.rows.length > 0) {
                 throw new ApiError(400, "Entry already exists in blacklist");
             }
@@ -996,7 +996,7 @@ class AdminAuditService {
       RETURNING *
     `;
 
-        const result = await db.query(insertQuery, [
+        const result = await db.result(insertQuery, [
             entityType,
             entityId,
             entityValue,
@@ -1010,7 +1010,7 @@ class AdminAuditService {
         ]);
 
         // Log audit
-        await db.query(
+        await db.result(
             `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
       VALUES ($1, 'CREATE', 'USER', $2, $3, $4, $5)
@@ -1047,7 +1047,7 @@ class AdminAuditService {
      */
     async removeFromBlacklist(blacklistId, adminId, removalReason) {
         // Check if exists
-        const checkResult = await db.query(
+        const checkResult = await db.result(
             "SELECT * FROM blacklist WHERE id = $1",
             [blacklistId],
         );
@@ -1066,10 +1066,10 @@ class AdminAuditService {
       RETURNING *
     `;
 
-        const result = await db.query(updateQuery, [blacklistId]);
+        const result = await db.result(updateQuery, [blacklistId]);
 
         // Log audit
-        await db.query(
+        await db.result(
             `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, old_value, description, ip_address)
       VALUES ($1, 'DELETE', 'USER', $2, $3, $4, $5)
@@ -1132,7 +1132,7 @@ class AdminAuditService {
       LIMIT 1
     `;
 
-        const result = await db.query(query, params);
+        const result = await db.result(query, params);
 
         if (result.rows.length === 0) {
             return {isBlacklisted: false};
@@ -1190,7 +1190,7 @@ class AdminAuditService {
         WHERE asess.is_active = $1
         ORDER BY asess.last_activity DESC
       `;
-            const adminResult = await db.query(adminQuery, [isActive]);
+            const adminResult = await db.result(adminQuery, [isActive]);
             results = results.concat(adminResult.rows);
         }
 
@@ -1217,7 +1217,7 @@ class AdminAuditService {
         ORDER BY usess.last_activity DESC
         LIMIT 500
       `;
-            const userResult = await db.query(userQuery, [isActive]);
+            const userResult = await db.result(userQuery, [isActive]);
             results = results.concat(userResult.rows);
         }
 
@@ -1244,7 +1244,7 @@ class AdminAuditService {
         ORDER BY ssess.last_activity DESC
         LIMIT 500
       `;
-            const shopResult = await db.query(shopQuery, [isActive]);
+            const shopResult = await db.result(shopQuery, [isActive]);
             results = results.concat(shopResult.rows);
         }
 
@@ -1271,7 +1271,7 @@ class AdminAuditService {
         ORDER BY bsess.last_activity DESC
         LIMIT 100
       `;
-            const bankResult = await db.query(bankQuery, [isActive]);
+            const bankResult = await db.result(bankQuery, [isActive]);
             results = results.concat(bankResult.rows);
         }
 
@@ -1308,7 +1308,7 @@ class AdminAuditService {
         (SELECT COUNT(*) FROM shop_sessions WHERE is_active = true) as shop_sessions,
         (SELECT COUNT(*) FROM bank_sessions WHERE is_active = true) as bank_sessions
     `;
-        const statsResult = await db.query(statsQuery);
+        const statsResult = await db.result(statsQuery);
 
         return {
             sessions: paginatedResults,
@@ -1350,7 +1350,7 @@ class AdminAuditService {
         }
 
         // Check session exists
-        const checkResult = await db.query(
+        const checkResult = await db.result(
             `SELECT * FROM ${tableName} WHERE id = $1`,
             [sessionId],
         );
@@ -1362,13 +1362,13 @@ class AdminAuditService {
         const session = checkResult.rows[0];
 
         // Deactivate session
-        await db.query(
+        await db.result(
             `UPDATE ${tableName} SET is_active = false WHERE id = $1`,
             [sessionId],
         );
 
         // Log audit
-        await db.query(
+        await db.result(
             `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, old_value, description, ip_address)
       VALUES ($1, 'DELETE', $2, $3, $4, $5, $6)
@@ -1421,7 +1421,7 @@ class AdminAuditService {
         }
 
         // Count active sessions
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) as count FROM ${tableName} WHERE ${idColumn} = $1 AND is_active = true`,
             [entityId],
         );
@@ -1436,13 +1436,13 @@ class AdminAuditService {
         }
 
         // Kill all sessions
-        await db.query(
+        await db.result(
             `UPDATE ${tableName} SET is_active = false WHERE ${idColumn} = $1 AND is_active = true`,
             [entityId],
         );
 
         // Log audit
-        await db.query(
+        await db.result(
             `
       INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
       VALUES ($1, 'DELETE', $2, $3, $4, $5, $6)
@@ -1486,7 +1486,7 @@ class AdminAuditService {
       WHERE job_type LIKE '%BACKUP%' OR job_name ILIKE '%backup%'
       ORDER BY next_run_at ASC
     `;
-        const jobsResult = await db.query(jobsQuery);
+        const jobsResult = await db.result(jobsQuery);
 
         // Get recent backup job logs
         const logsQuery = `
@@ -1499,7 +1499,7 @@ class AdminAuditService {
       ORDER BY sjl.started_at DESC
       LIMIT 20
     `;
-        const logsResult = await db.query(logsQuery);
+        const logsResult = await db.result(logsQuery);
 
         // Get database size info
         const sizeQuery = `
@@ -1507,7 +1507,7 @@ class AdminAuditService {
         pg_size_pretty(pg_database_size(current_database())) as database_size,
         (SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public') as table_count
     `;
-        const sizeResult = await db.query(sizeQuery);
+        const sizeResult = await db.result(sizeQuery);
 
         return {
             scheduledJobs: jobsResult.rows,
@@ -1547,7 +1547,7 @@ class AdminAuditService {
       FROM pg_stat_database
       WHERE datname = current_database()
     `;
-        const connResult = await db.query(connQuery);
+        const connResult = await db.result(connQuery);
         metrics.database = connResult.rows[0];
 
         // Calculate cache hit ratio
@@ -1573,7 +1573,7 @@ class AdminAuditService {
       ORDER BY pg_total_relation_size(relid) DESC
       LIMIT 20
     `;
-        const tableSizeResult = await db.query(tableSizeQuery);
+        const tableSizeResult = await db.result(tableSizeQuery);
         metrics.largestTables = tableSizeResult.rows;
 
         // Index usage
@@ -1590,7 +1590,7 @@ class AdminAuditService {
       ORDER BY idx_scan DESC
       LIMIT 20
     `;
-        const indexResult = await db.query(indexQuery);
+        const indexResult = await db.result(indexQuery);
         metrics.indexUsage = indexResult.rows;
 
         // Long running queries
@@ -1611,7 +1611,7 @@ class AdminAuditService {
       ORDER BY query_start ASC
       LIMIT 10
     `;
-        const longQueriesResult = await db.query(longQueriesQuery);
+        const longQueriesResult = await db.result(longQueriesQuery);
         metrics.activeQueries = longQueriesResult.rows;
 
         // Locks
@@ -1621,7 +1621,7 @@ class AdminAuditService {
       FROM pg_locks
       WHERE NOT granted
     `;
-        const locksResult = await db.query(locksQuery);
+        const locksResult = await db.result(locksQuery);
         metrics.waitingLocks = parseInt(locksResult.rows[0].total_locks);
 
         // Database size
@@ -1629,12 +1629,12 @@ class AdminAuditService {
       SELECT 
         pg_size_pretty(pg_database_size(current_database())) as total_size
     `;
-        const sizeResult = await db.query(sizeQuery);
+        const sizeResult = await db.result(sizeQuery);
         metrics.totalSize = sizeResult.rows[0].total_size;
 
         // Uptime (approximate from first record)
         metrics.serverInfo = {
-            version: (await db.query("SELECT version()")).rows[0].version,
+            version: (await db.result("SELECT version()")).rows[0].version,
             currentTime: new Date().toISOString(),
         };
 
@@ -1712,7 +1712,7 @@ class AdminAuditService {
             conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) as count FROM api_request_logs arl ${whereClause}`,
             params,
         );
@@ -1748,7 +1748,7 @@ class AdminAuditService {
     `;
 
         params.push(limit, offset);
-        const result = await db.query(query, params);
+        const result = await db.result(query, params);
 
         // Get stats
         const statsQuery = `
@@ -1762,7 +1762,7 @@ class AdminAuditService {
       FROM api_request_logs
       WHERE created_at >= NOW() - INTERVAL '24 hours'
     `;
-        const statsResult = await db.query(statsQuery);
+        const statsResult = await db.result(statsQuery);
 
         return {
             apiLogs: result.rows,
@@ -1799,7 +1799,7 @@ class AdminAuditService {
       ORDER BY ak.last_used_at DESC NULLS LAST
     `;
 
-        const result = await db.query(query);
+        const result = await db.result(query);
 
         // Get summary
         const summaryQuery = `
@@ -1811,7 +1811,7 @@ class AdminAuditService {
         COUNT(*) FILTER (WHERE entity_type = 'SHOP') as shop_keys
       FROM api_keys
     `;
-        const summaryResult = await db.query(summaryQuery);
+        const summaryResult = await db.result(summaryQuery);
 
         return {
             apiKeys: result.rows,
@@ -1840,7 +1840,7 @@ class AdminAuditService {
             userAgent,
         } = logData;
 
-        await db.query(
+        await db.result(
             `
       INSERT INTO admin_audit_logs (
         admin_id, action_type, target_type, target_id,
@@ -1877,7 +1877,7 @@ class AdminAuditService {
       ORDER BY count DESC
     `;
 
-        const result = await db.query(query);
+        const result = await db.result(query);
         return result.rows;
     }
 }

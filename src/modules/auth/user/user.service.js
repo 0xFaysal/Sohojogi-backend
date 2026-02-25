@@ -1174,9 +1174,55 @@ class UserService {
     }
 
     /**
-     * Change password (authenticated)
+     * Change password - Step 1: Verify current password and send OTP
      */
-    static async changePassword(userId, {current_password, new_password}) {
+    static async changePasswordSendOtp(userId, {current_password}) {
+        // Get user info
+        const user = await db.oneOrNone(
+            "SELECT id, password_hash, email, first_name, last_name FROM users WHERE id = $1",
+            [userId],
+        );
+
+        if (!user) {
+            throw ApiError.notFound("User not found");
+        }
+
+        // Verify current password
+        const isValid = await this.comparePassword(
+            current_password,
+            user.password_hash,
+        );
+        if (!isValid) {
+            throw ApiError.badRequest("Current password is incorrect");
+        }
+
+        // Send OTP to user's email
+        const otpResult = await OtpService.sendOtp({
+            entityType: "USER",
+            entityId: userId,
+            sentTo: user.email,
+            purpose: "PASSWORD_RESET",
+            channel: "EMAIL",
+            name: `${user.first_name} ${user.last_name}`.trim(),
+        });
+
+        logger.info(`Password change OTP sent for user: ${userId}`);
+
+        return {
+            success: true,
+            otp_sent: true,
+            message: `Verification code sent to ${user.email.replace(/(.{2})(.*)(@.*)/, "$1***$3")}`,
+            expires_in: otpResult.expires_in,
+        };
+    }
+
+    /**
+     * Change password - Step 2: Verify OTP and change password
+     */
+    static async changePassword(
+        userId,
+        {current_password, new_password, otp_code},
+    ) {
         // Get current password hash
         const user = await db.oneOrNone(
             "SELECT password_hash FROM users WHERE id = $1",
@@ -1195,6 +1241,14 @@ class UserService {
         if (!isValid) {
             throw ApiError.badRequest("Current password is incorrect");
         }
+
+        // Verify OTP
+        await OtpService.verifyOtp({
+            entityType: "USER",
+            entityId: userId,
+            otpCode: otp_code,
+            purpose: "PASSWORD_RESET",
+        });
 
         // Hash new password
         const passwordHash = await this.hashPassword(new_password);

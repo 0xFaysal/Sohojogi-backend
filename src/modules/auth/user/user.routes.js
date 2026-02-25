@@ -133,8 +133,19 @@ router.post(
 );
 
 /**
+ * @route   POST /api/v1/user/change-password/send-otp
+ * @desc    Verify current password and send OTP for password change
+ */
+router.post(
+    "/change-password/send-otp",
+    authenticate,
+    validate(userValidation.changePasswordSendOtp),
+    userController.changePasswordSendOtp,
+);
+
+/**
  * @route   POST /api/v1/user/change-password
- * @desc    Change password (requires current password)
+ * @desc    Change password with OTP verification
  */
 router.post(
     "/change-password",

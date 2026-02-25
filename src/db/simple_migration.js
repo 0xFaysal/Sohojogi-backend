@@ -17,8 +17,8 @@ const {db} = require("../config/database");
 // const SQL_FILENAME = "012_simplify_addresses.sql";
 // const SQL_FILENAME = "013_simplify_banks.sql";
 // const SQL_FILENAME = "020_approve_existing_shops.sql";
-
-const SQL_FILENAME = "022_communication_tables.sql";
+// const SQL_FILENAME = "022_communication_tables.sql";
+const SQL_FILENAME = "023_expand_transaction_logs_entity_type.sql";
 // ==========================================
 
 async function runSimpleMigration() {

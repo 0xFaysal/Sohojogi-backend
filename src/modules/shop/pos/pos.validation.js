@@ -98,6 +98,7 @@ const completeSale = {
             .min(1)
             .required(),
         notes: Joi.string().max(500).allow(null, ""),
+        due_days: Joi.number().integer().min(1).max(90).default(30),
     }),
 };
 

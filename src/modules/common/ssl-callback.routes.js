@@ -13,7 +13,7 @@
 
 const express = require("express");
 const router = express.Router();
-const {pool: db} = require("../../config/database");
+const {db, pool} = require("../../config/database");
 const sslcommerzService = require("../../services/sslcommerz.service");
 const config = require("../../config");
 const logger = require("../../utils/logger");
@@ -39,7 +39,7 @@ async function processCallback(req, res, expectedType) {
 
     try {
         // Find the pending payment by transaction_id
-        const paymentResult = await db.query(
+        const paymentResult = await db.result(
             `SELECT p.*, d.current_balance, d.status as due_status, d.shop_id,
                     d.due_code, d.user_id as due_user_id
              FROM payments p
@@ -79,7 +79,7 @@ async function processCallback(req, res, expectedType) {
             }
 
             if (validated.isValid || !sslcommerzService.isConfigured()) {
-                const client = await db.connect();
+                const client = await pool.connect();
                 try {
                     await client.query("BEGIN");
 
@@ -182,7 +182,7 @@ async function processCallback(req, res, expectedType) {
                 logger.warn(
                     `SSLCommerz: Validation failed for tran_id: ${tran_id}`,
                 );
-                await db.query(
+                await db.result(
                     `UPDATE payments SET status = 'FAILED', gateway_response = $1, updated_at = NOW() WHERE id = $2`,
                     [
                         JSON.stringify({
@@ -198,7 +198,7 @@ async function processCallback(req, res, expectedType) {
             }
         } else if (expectedType === "fail") {
             // Mark payment as failed
-            await db.query(
+            await db.result(
                 `UPDATE payments SET 
                     status = 'FAILED', 
                     gateway_response = $1, 
@@ -208,7 +208,7 @@ async function processCallback(req, res, expectedType) {
             );
 
             // Notify user
-            await db.query(
+            await db.result(
                 `INSERT INTO notifications (
                     recipient_type, recipient_id, title, message, notification_type,
                     related_type, related_id, priority
@@ -229,7 +229,7 @@ async function processCallback(req, res, expectedType) {
             );
         } else if (expectedType === "cancel") {
             // Mark payment as cancelled
-            await db.query(
+            await db.result(
                 `UPDATE payments SET 
                     status = 'CANCELLED', 
                     gateway_response = $1, 
@@ -273,7 +273,7 @@ router.post("/ipn", async (req, res) => {
     try {
         if (status === "VALID" || status === "VALIDATED") {
             // Process same as success but return JSON (no redirect)
-            const paymentResult = await db.query(
+            const paymentResult = await db.result(
                 `SELECT p.*, d.current_balance, d.status as due_status, d.shop_id, d.due_code
                  FROM payments p
                  JOIN dues d ON d.id = p.due_id
@@ -302,7 +302,7 @@ router.post("/ipn", async (req, res) => {
             }
 
             if (validated.isValid) {
-                const client = await db.connect();
+                const client = await pool.connect();
                 try {
                     await client.query("BEGIN");
 

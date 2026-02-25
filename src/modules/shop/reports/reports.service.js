@@ -16,7 +16,7 @@
  * - S-RPT-010: Trending Items [L]
  */
 
-const {pool: db} = require("../../../config/database");
+const {db} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 const path = require("path");
 const fs = require("fs").promises;
@@ -36,7 +36,7 @@ class ShopReportsService {
         const todayStats = await this.getDailyStats(shopId, new Date());
 
         // Get summary stats
-        const summaryStats = await db.query(
+        const summaryStats = await db.result(
             `SELECT 
         -- Active dues
         COUNT(*) FILTER (WHERE status IN ('ACTIVE', 'PARTIALLY_PAID', 'PENDING_APPROVAL')) as total_active_dues,
@@ -54,7 +54,7 @@ class ShopReportsService {
         );
 
         // Get payment stats
-        const paymentStats = await db.query(
+        const paymentStats = await db.result(
             `SELECT 
         COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE) as today_payments,
         COALESCE(SUM(amount) FILTER (WHERE created_at >= CURRENT_DATE AND status = 'COMPLETED'), 0) as today_collected,
@@ -65,7 +65,7 @@ class ShopReportsService {
         );
 
         // Get customer stats
-        const customerStats = await db.query(
+        const customerStats = await db.result(
             `SELECT 
         COUNT(*) as total_customers,
         COUNT(*) FILTER (WHERE is_blocked = false) as active_customers,
@@ -75,7 +75,7 @@ class ShopReportsService {
         );
 
         // Get product stats
-        const productStats = await db.query(
+        const productStats = await db.result(
             `SELECT 
         COUNT(*) as total_products,
         COUNT(*) FILTER (WHERE is_active = true) as active_products
@@ -84,7 +84,7 @@ class ShopReportsService {
         );
 
         // Get low stock count
-        const lowStockResult = await db.query(
+        const lowStockResult = await db.result(
             `SELECT COUNT(DISTINCT p.id) as low_stock_count
        FROM products p
        JOIN inventory i ON i.product_id = p.id
@@ -94,7 +94,7 @@ class ShopReportsService {
         );
 
         // Get recent activities
-        const recentDues = await db.query(
+        const recentDues = await db.result(
             `SELECT d.id, d.due_code, d.original_amount, d.status, d.created_at,
               u.first_name, u.last_name
        FROM dues d
@@ -105,7 +105,7 @@ class ShopReportsService {
             [shopId],
         );
 
-        const recentPayments = await db.query(
+        const recentPayments = await db.result(
             `SELECT p.id, p.payment_code, p.amount, p.payment_method, p.created_at,
               u.first_name, u.last_name
        FROM payments p
@@ -181,7 +181,7 @@ class ShopReportsService {
         const endOfDay = new Date(targetDate.setHours(23, 59, 59, 999));
 
         // Due stats for the day
-        const dueStats = await db.query(
+        const dueStats = await db.result(
             `SELECT 
         COUNT(*) as dues_created,
         COALESCE(SUM(original_amount), 0) as total_due_amount,
@@ -193,7 +193,7 @@ class ShopReportsService {
         );
 
         // Payment stats for the day
-        const paymentStats = await db.query(
+        const paymentStats = await db.result(
             `SELECT 
         COUNT(*) as payment_count,
         COALESCE(SUM(amount), 0) as total_collected,
@@ -207,7 +207,7 @@ class ShopReportsService {
         );
 
         // POS sales for the day
-        const posStats = await db.query(
+        const posStats = await db.result(
             `SELECT 
         COUNT(*) as pos_sales,
         COALESCE(SUM(total_amount), 0) as pos_revenue
@@ -217,7 +217,7 @@ class ShopReportsService {
         );
 
         // Top products sold
-        const topProducts = await db.query(
+        const topProducts = await db.result(
             `SELECT 
         p.id, p.product_name,
         SUM(psi.quantity) as quantity_sold,
@@ -279,7 +279,7 @@ class ShopReportsService {
         const stats = await this.getDailyStats(shopId, date);
 
         // Get hourly breakdown
-        const hourlyBreakdown = await db.query(
+        const hourlyBreakdown = await db.result(
             `SELECT 
         EXTRACT(HOUR FROM created_at) as hour,
         COUNT(*) as transaction_count,
@@ -293,7 +293,7 @@ class ShopReportsService {
         );
 
         // Get all transactions for the day
-        const transactions = await db.query(
+        const transactions = await db.result(
             `SELECT 
         p.id, p.payment_code, p.amount, p.payment_method, p.created_at,
         u.first_name, u.last_name,
@@ -337,7 +337,7 @@ class ShopReportsService {
         end.setDate(end.getDate() + 6);
 
         // Get daily breakdown for the week
-        const dailyBreakdown = await db.query(
+        const dailyBreakdown = await db.result(
             `SELECT 
         DATE(created_at) as date,
         COUNT(*) as payment_count,
@@ -351,7 +351,7 @@ class ShopReportsService {
         );
 
         // Week summary
-        const weekSummary = await db.query(
+        const weekSummary = await db.result(
             `SELECT 
         -- Dues
         COUNT(DISTINCT d.id) as dues_created,
@@ -377,7 +377,7 @@ class ShopReportsService {
         const prevEnd = new Date(prevStart);
         prevEnd.setDate(prevEnd.getDate() + 6);
 
-        const prevWeek = await db.query(
+        const prevWeek = await db.result(
             `SELECT COALESCE(SUM(amount), 0) as total_collected
        FROM payments 
        WHERE shop_id = $1 AND status = 'COMPLETED' 
@@ -437,7 +437,7 @@ class ShopReportsService {
         const endDate = new Date(year, month, 0, 23, 59, 59);
 
         // Monthly summary
-        const monthlySummary = await db.query(
+        const monthlySummary = await db.result(
             `SELECT 
         -- Dues
         COUNT(*) FILTER (WHERE created_at >= $2 AND created_at <= $3) as dues_created,
@@ -452,7 +452,7 @@ class ShopReportsService {
         );
 
         // Payment summary
-        const paymentSummary = await db.query(
+        const paymentSummary = await db.result(
             `SELECT 
         COUNT(*) as payment_count,
         COALESCE(SUM(amount), 0) as total_collected,
@@ -465,7 +465,7 @@ class ShopReportsService {
         );
 
         // Weekly breakdown
-        const weeklyBreakdown = await db.query(
+        const weeklyBreakdown = await db.result(
             `SELECT 
         EXTRACT(WEEK FROM created_at) as week_number,
         MIN(DATE(created_at)) as week_start,
@@ -480,7 +480,7 @@ class ShopReportsService {
         );
 
         // Customer growth
-        const customerGrowth = await db.query(
+        const customerGrowth = await db.result(
             `SELECT 
         COUNT(*) FILTER (WHERE created_at >= $2 AND created_at <= $3) as new_customers,
         COUNT(*) as total_customers
@@ -489,7 +489,7 @@ class ShopReportsService {
         );
 
         // Top customers by payment
-        const topCustomers = await db.query(
+        const topCustomers = await db.result(
             `SELECT 
         u.id, u.first_name, u.last_name,
         COUNT(p.id) as payment_count,
@@ -508,7 +508,7 @@ class ShopReportsService {
         const prevStartDate = new Date(year, month - 2, 1);
         const prevEndDate = new Date(year, month - 1, 0, 23, 59, 59);
 
-        const prevMonth = await db.query(
+        const prevMonth = await db.result(
             `SELECT COALESCE(SUM(amount), 0) as total_collected
        FROM payments 
        WHERE shop_id = $1 AND status = 'COMPLETED' 
@@ -591,7 +591,7 @@ class ShopReportsService {
         const endDate = new Date(year, 11, 31, 23, 59, 59);
 
         // Yearly summary
-        const yearlySummary = await db.query(
+        const yearlySummary = await db.result(
             `SELECT 
         COUNT(*) as dues_created,
         COALESCE(SUM(original_amount), 0) as total_due_amount,
@@ -602,7 +602,7 @@ class ShopReportsService {
         );
 
         // Payment summary
-        const paymentSummary = await db.query(
+        const paymentSummary = await db.result(
             `SELECT 
         COUNT(*) as payment_count,
         COALESCE(SUM(amount), 0) as total_collected
@@ -613,7 +613,7 @@ class ShopReportsService {
         );
 
         // Monthly breakdown
-        const monthlyBreakdown = await db.query(
+        const monthlyBreakdown = await db.result(
             `SELECT 
         EXTRACT(MONTH FROM created_at) as month,
         COUNT(*) as payment_count,
@@ -627,7 +627,7 @@ class ShopReportsService {
         );
 
         // Quarterly breakdown
-        const quarterlyBreakdown = await db.query(
+        const quarterlyBreakdown = await db.result(
             `SELECT 
         EXTRACT(QUARTER FROM created_at) as quarter,
         COUNT(*) as payment_count,
@@ -641,7 +641,7 @@ class ShopReportsService {
         );
 
         // Customer growth by month
-        const customerGrowth = await db.query(
+        const customerGrowth = await db.result(
             `SELECT 
         EXTRACT(MONTH FROM created_at) as month,
         COUNT(*) as new_customers
@@ -718,7 +718,7 @@ class ShopReportsService {
                 : "";
 
         // Customer segments by payment behavior
-        const segments = await db.query(
+        const segments = await db.result(
             `SELECT 
         CASE 
           WHEN total_paid >= 50000 THEN 'VIP'
@@ -749,7 +749,7 @@ class ShopReportsService {
         );
 
         // Payment behavior distribution
-        const paymentBehavior = await db.query(
+        const paymentBehavior = await db.result(
             `SELECT 
         CASE 
           WHEN overdue_rate = 0 THEN 'Excellent'
@@ -781,7 +781,7 @@ class ShopReportsService {
         );
 
         // Top customers
-        const topCustomers = await db.query(
+        const topCustomers = await db.result(
             `SELECT 
         u.id, u.first_name, u.last_name, u.phone,
         COUNT(d.id) as total_transactions,
@@ -799,7 +799,7 @@ class ShopReportsService {
         );
 
         // Credit utilization
-        const creditUtilization = await db.query(
+        const creditUtilization = await db.result(
             `SELECT 
         AVG(CASE WHEN sc.custom_credit_limit > 0 
             THEN COALESCE(outstanding, 0) / sc.custom_credit_limit * 100 
@@ -854,7 +854,7 @@ class ShopReportsService {
      */
     async getOverdueReport(shopId) {
         // Overdue summary by severity
-        const overdueSummary = await db.query(
+        const overdueSummary = await db.result(
             `SELECT 
         CASE 
           WHEN overdue_days <= 7 THEN 'mild'
@@ -879,7 +879,7 @@ class ShopReportsService {
         );
 
         // Total overdue
-        const totalOverdue = await db.query(
+        const totalOverdue = await db.result(
             `SELECT 
         COUNT(*) as total_count,
         COALESCE(SUM(current_balance), 0) as total_amount,
@@ -892,7 +892,7 @@ class ShopReportsService {
         );
 
         // Top overdue customers
-        const overdueCustomers = await db.query(
+        const overdueCustomers = await db.result(
             `SELECT 
         u.id, u.first_name, u.last_name, u.phone,
         COUNT(d.id) as overdue_count,
@@ -908,7 +908,7 @@ class ShopReportsService {
         );
 
         // Overdue dues list
-        const overdueDues = await db.query(
+        const overdueDues = await db.result(
             `SELECT 
         d.id, d.due_code, d.original_amount, d.current_balance, d.late_fee,
         d.due_date, d.overdue_days, d.status,
@@ -922,7 +922,7 @@ class ShopReportsService {
         );
 
         // Aging analysis
-        const agingAnalysis = await db.query(
+        const agingAnalysis = await db.result(
             `SELECT 
         CASE 
           WHEN overdue_days BETWEEN 1 AND 7 THEN '1-7 days'
@@ -1018,7 +1018,7 @@ class ShopReportsService {
         }
 
         // Collection summary
-        const collectionSummary = await db.query(
+        const collectionSummary = await db.result(
             `SELECT 
         COUNT(*) as total_payments,
         COALESCE(SUM(amount), 0) as total_collected,
@@ -1032,7 +1032,7 @@ class ShopReportsService {
         );
 
         // By payment method
-        const byMethod = await db.query(
+        const byMethod = await db.result(
             `SELECT 
         payment_method,
         COUNT(*) as count,
@@ -1045,7 +1045,7 @@ class ShopReportsService {
         );
 
         // Collection rate
-        const collectionRate = await db.query(
+        const collectionRate = await db.result(
             `SELECT 
         (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE shop_id = $1 AND status = 'COMPLETED' ${dateFilter}) as collected,
         (SELECT COALESCE(SUM(original_amount), 0) FROM dues WHERE shop_id = $1 ${
@@ -1056,7 +1056,7 @@ class ShopReportsService {
         );
 
         // Daily collection trend
-        const dailyTrend = await db.query(
+        const dailyTrend = await db.result(
             `SELECT 
         DATE(created_at) as date,
         COUNT(*) as count,
@@ -1070,7 +1070,7 @@ class ShopReportsService {
         );
 
         // Top collectors (if staff exist)
-        const topCollectors = await db.query(
+        const topCollectors = await db.result(
             `SELECT 
         marked_by,
         COUNT(*) as collections,
@@ -1139,7 +1139,7 @@ class ShopReportsService {
         startDate.setDate(startDate.getDate() - days);
 
         // Top selling products (from POS)
-        const topSellingPos = await db.query(
+        const topSellingPos = await db.result(
             `SELECT 
         p.id, p.product_name, p.product_code, p.barcode, p.selling_price,
         SUM(psi.quantity) as quantity_sold,
@@ -1156,7 +1156,7 @@ class ShopReportsService {
         );
 
         // Top products in dues
-        const topInDues = await db.query(
+        const topInDues = await db.result(
             `SELECT 
         p.id, p.product_name, p.product_code,
         SUM(di.quantity) as quantity_on_credit,
@@ -1173,7 +1173,7 @@ class ShopReportsService {
         );
 
         // Revenue by category
-        const byCategory = await db.query(
+        const byCategory = await db.result(
             `SELECT 
         pc.id, pc.category_name,
         SUM(psi.total_price) as revenue,
@@ -1190,7 +1190,7 @@ class ShopReportsService {
         );
 
         // Slow moving products
-        const slowMoving = await db.query(
+        const slowMoving = await db.result(
             `SELECT 
         p.id, p.product_name, p.product_code, p.selling_price,
         COALESCE(i.stock_quantity, 0) as stock,
@@ -1313,7 +1313,7 @@ class ShopReportsService {
             params.push(startDate, endDate);
         }
 
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         d.due_code, d.original_amount, d.current_balance, d.late_fee,
         d.due_date, d.status, d.is_overdue, d.overdue_days,
@@ -1342,7 +1342,7 @@ class ShopReportsService {
             params.push(startDate, endDate);
         }
 
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         p.payment_code, p.amount, p.payment_method, p.payment_type,
         p.status, p.created_at, p.receipt_number,
@@ -1364,7 +1364,7 @@ class ShopReportsService {
      * Export customers data
      */
     async exportCustomers(shopId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         u.first_name, u.last_name, u.phone, u.email,
         sc.status, sc.custom_credit_limit, sc.created_at,
@@ -1396,7 +1396,7 @@ class ShopReportsService {
      * Export products data
      */
     async exportProducts(shopId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         p.product_code, p.product_name, p.sku, p.barcode,
         p.cost_price, p.selling_price, p.unit, p.is_active,
@@ -1459,7 +1459,7 @@ class ShopReportsService {
                 : `AND created_at >= CURRENT_DATE - INTERVAL '30 days'`;
 
         // Revenue trends
-        const revenueTrends = await db.query(
+        const revenueTrends = await db.result(
             `SELECT 
         DATE_TRUNC('${granularity}', ps.created_at) as period,
         COUNT(DISTINCT ps.id) as transaction_count,
@@ -1476,7 +1476,7 @@ class ShopReportsService {
         );
 
         // Payment method analysis
-        const paymentMethodAnalysis = await db.query(
+        const paymentMethodAnalysis = await db.result(
             `SELECT 
         payment_method,
         COUNT(*) as transaction_count,
@@ -1492,7 +1492,7 @@ class ShopReportsService {
         );
 
         // Hour-wise sales pattern
-        const hourlyPattern = await db.query(
+        const hourlyPattern = await db.result(
             `SELECT 
         EXTRACT(HOUR FROM created_at) as hour,
         COUNT(*) as transaction_count,
@@ -1507,7 +1507,7 @@ class ShopReportsService {
         );
 
         // Day-of-week pattern
-        const dailyPattern = await db.query(
+        const dailyPattern = await db.result(
             `SELECT 
         EXTRACT(DOW FROM created_at) as day_of_week,
         TO_CHAR(created_at, 'Day') as day_name,
@@ -1523,7 +1523,7 @@ class ShopReportsService {
         );
 
         // Credit vs cash ratio
-        const creditCashRatio = await db.query(
+        const creditCashRatio = await db.result(
             `SELECT 
         COALESCE(SUM(CASE WHEN payment_method = 'CREDIT' THEN total_amount ELSE 0 END), 0) as credit_sales,
         COALESCE(SUM(CASE WHEN payment_method != 'CREDIT' THEN total_amount ELSE 0 END), 0) as cash_sales,
@@ -1559,7 +1559,7 @@ class ShopReportsService {
         const {days = 30} = options;
 
         // Top selling products
-        const topProducts = await db.query(
+        const topProducts = await db.result(
             `SELECT 
         p.id, p.product_name, p.product_code, p.selling_price,
         SUM(psi.quantity) as total_sold,
@@ -1578,7 +1578,7 @@ class ShopReportsService {
         );
 
         // Slow moving products
-        const slowMoving = await db.query(
+        const slowMoving = await db.result(
             `SELECT 
         p.id, p.product_name, p.product_code,
         COALESCE(i.stock_quantity, 0) as current_stock,
@@ -1607,7 +1607,7 @@ class ShopReportsService {
         );
 
         // Best customers
-        const bestCustomers = await db.query(
+        const bestCustomers = await db.result(
             `SELECT 
         u.id, u.first_name, u.last_name, u.phone,
         COUNT(DISTINCT ps.id) as purchase_count,
@@ -1669,7 +1669,7 @@ class ShopReportsService {
             ? `AND psi.product_id = '${productId}'`
             : "";
 
-        const historicalSales = await db.query(
+        const historicalSales = await db.result(
             `SELECT 
         DATE(ps.created_at) as sale_date,
         ${productId ? "psi.product_id," : ""}
@@ -1750,7 +1750,7 @@ class ShopReportsService {
         }
 
         // Reorder recommendations
-        const reorderRecommendations = await db.query(
+        const reorderRecommendations = await db.result(
             `SELECT 
         p.id, p.product_name, p.product_code,
         COALESCE(i.stock_quantity, 0) as current_stock,
@@ -1815,7 +1815,7 @@ class ShopReportsService {
      */
     async getAreaDemandInsights(shopId) {
         // Sales by customer area/district
-        const areaSales = await db.query(
+        const areaSales = await db.result(
             `SELECT 
         COALESCE(u.district, 'Unknown') as area,
         COUNT(DISTINCT ps.id) as transaction_count,
@@ -1833,7 +1833,7 @@ class ShopReportsService {
         );
 
         // Popular products by area
-        const productsByArea = await db.query(
+        const productsByArea = await db.result(
             `SELECT 
         COALESCE(u.district, 'Unknown') as area,
         p.product_name,
@@ -1884,7 +1884,7 @@ class ShopReportsService {
      */
     async getCustomerBehaviorPatterns(shopId) {
         // Purchase frequency distribution
-        const frequencyDistribution = await db.query(
+        const frequencyDistribution = await db.result(
             `WITH customer_purchases AS (
         SELECT 
           customer_id,
@@ -1923,7 +1923,7 @@ class ShopReportsService {
         );
 
         // Repeat purchase rate
-        const repeatRate = await db.query(
+        const repeatRate = await db.result(
             `WITH customer_counts AS (
         SELECT customer_id, COUNT(*) as purchases
         FROM pos_sales
@@ -1941,7 +1941,7 @@ class ShopReportsService {
         );
 
         // Churn risk (customers who haven't purchased recently)
-        const churnRisk = await db.query(
+        const churnRisk = await db.result(
             `SELECT 
         u.id, u.first_name, u.last_name, u.phone,
         MAX(ps.created_at) as last_purchase,
@@ -1960,7 +1960,7 @@ class ShopReportsService {
         );
 
         // Average time between purchases
-        const avgTimeBetweenPurchases = await db.query(
+        const avgTimeBetweenPurchases = await db.result(
             `WITH purchase_gaps AS (
         SELECT 
           customer_id,
@@ -2002,7 +2002,7 @@ class ShopReportsService {
      */
     async getCompetitorTrends(shopId) {
         // Get shop's own performance for comparison
-        const shopPerformance = await db.query(
+        const shopPerformance = await db.result(
             `SELECT 
         COUNT(*) as total_transactions,
         COALESCE(SUM(total_amount), 0) as total_revenue,
@@ -2015,7 +2015,7 @@ class ShopReportsService {
         );
 
         // Get shop category
-        const shopInfo = await db.query(
+        const shopInfo = await db.result(
             `SELECT shop_name, business_type, district 
        FROM shops WHERE id = $1`,
             [shopId],
@@ -2089,7 +2089,7 @@ class ShopReportsService {
     async createCustomReport(shopId, reportConfig) {
         const {name, description, metrics, filters, schedule} = reportConfig;
 
-        const result = await db.query(
+        const result = await db.result(
             `INSERT INTO custom_report_templates (
         shop_id, name, description, metrics, filters, schedule, is_active, created_at
       ) VALUES ($1, $2, $3, $4, $5, $6, true, NOW())
@@ -2113,7 +2113,7 @@ class ShopReportsService {
      * @returns {Array} Custom report templates
      */
     async getCustomReports(shopId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT * FROM custom_report_templates
        WHERE shop_id = $1 AND is_active = true
        ORDER BY created_at DESC`,
@@ -2131,7 +2131,7 @@ class ShopReportsService {
      * @returns {Object} Generated report data
      */
     async generateCustomReport(shopId, templateId, options = {}) {
-        const template = await db.query(
+        const template = await db.result(
             `SELECT * FROM custom_report_templates
        WHERE id = $1 AND shop_id = $2`,
             [templateId, shopId],
@@ -2202,7 +2202,7 @@ class ShopReportsService {
                 ? `AND created_at BETWEEN '${startDate}' AND '${endDate}'`
                 : `AND created_at >= CURRENT_DATE - INTERVAL '30 days'`;
 
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         COALESCE(SUM(total_amount), 0) as total_revenue,
         COUNT(*) as transaction_count,
@@ -2221,7 +2221,7 @@ class ShopReportsService {
                 ? `AND created_at BETWEEN '${startDate}' AND '${endDate}'`
                 : `AND created_at >= CURRENT_DATE - INTERVAL '30 days'`;
 
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         COUNT(*) as total,
         COUNT(*) FILTER (WHERE sale_status = 'COMPLETED') as completed,
@@ -2234,7 +2234,7 @@ class ShopReportsService {
     }
 
     async getCustomerMetric(shopId, options = {}) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         COUNT(*) as total_customers,
         COUNT(*) FILTER (WHERE status = 'ACTIVE') as active,
@@ -2247,7 +2247,7 @@ class ShopReportsService {
     }
 
     async getProductMetric(shopId, options = {}) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         COUNT(*) as total_products,
         COUNT(*) FILTER (WHERE is_active = true) as active,
@@ -2260,7 +2260,7 @@ class ShopReportsService {
     }
 
     async getDuesMetric(shopId, options = {}) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         COUNT(*) as total_dues,
         COALESCE(SUM(current_balance), 0) as total_outstanding,
@@ -2281,7 +2281,7 @@ class ShopReportsService {
      */
     async getWhiteLabelReport(shopId, reportType, options = {}) {
         // Get shop branding info
-        const shopInfo = await db.query(
+        const shopInfo = await db.result(
             `SELECT 
         shop_name, shop_logo, business_type, phone as shop_phone,
         address as shop_address, district, division
@@ -2348,7 +2348,7 @@ class ShopReportsService {
      */
     async getEarlyAccessFeatures(shopId) {
         // Check if shop has early access enabled
-        const subscription = await db.query(
+        const subscription = await db.result(
             `SELECT sp.features
        FROM shop_subscriptions ss
        JOIN subscription_plans sp ON sp.id = ss.plan_id
@@ -2406,7 +2406,7 @@ class ShopReportsService {
      */
     async getAccountManager(shopId) {
         // Check if shop has dedicated support
-        const subscription = await db.query(
+        const subscription = await db.result(
             `SELECT sp.features, sp.plan_code
        FROM shop_subscriptions ss
        JOIN subscription_plans sp ON sp.id = ss.plan_id

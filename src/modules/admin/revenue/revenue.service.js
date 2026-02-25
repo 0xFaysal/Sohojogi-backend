@@ -133,12 +133,12 @@ class AdminRevenueService {
             monthResult,
             lastMonthResult,
         ] = await Promise.all([
-            db.query(summaryQuery, params),
-            db.query(byTypeQuery, params),
-            db.query(bySourceQuery, params),
-            db.query(todayQuery, [currency]),
-            db.query(monthQuery, [currency]),
-            db.query(lastMonthQuery, [currency]),
+            db.result(summaryQuery, params),
+            db.result(byTypeQuery, params),
+            db.result(bySourceQuery, params),
+            db.result(todayQuery, [currency]),
+            db.result(monthQuery, [currency]),
+            db.result(lastMonthQuery, [currency]),
         ]);
 
         const summary = summaryResult.rows[0];
@@ -344,10 +344,10 @@ class AdminRevenueService {
 
         const [subscriptionsResult, countResult, summaryResult, byPlanResult] =
             await Promise.all([
-                db.query(subscriptionsQuery, params),
-                db.query(countQuery, params.slice(0, -2)),
-                db.query(summaryQuery),
-                db.query(byPlanQuery),
+                db.result(subscriptionsQuery, params),
+                db.result(countQuery, params.slice(0, -2)),
+                db.result(summaryQuery),
+                db.result(byPlanQuery),
             ]);
 
         const total = parseInt(countResult.rows[0].total);
@@ -526,10 +526,10 @@ class AdminRevenueService {
 
         const [commissionsResult, countResult, summaryResult, byBankResult] =
             await Promise.all([
-                db.query(commissionsQuery, params),
-                db.query(countQuery, params.slice(0, -2)),
-                db.query(summaryQuery),
-                db.query(byBankQuery),
+                db.result(commissionsQuery, params),
+                db.result(countQuery, params.slice(0, -2)),
+                db.result(summaryQuery),
+                db.result(byBankQuery),
             ]);
 
         const total = parseInt(countResult.rows[0].total);
@@ -657,8 +657,8 @@ class AdminRevenueService {
                     rows: [{total: subscriptionCount}],
                 },
             ] = await Promise.all([
-                db.query(overdueSubsQuery, subParams),
-                db.query(subCountQuery),
+                db.result(overdueSubsQuery, subParams),
+                db.result(subCountQuery),
             ]);
 
             subscriptionCount = parseInt(subscriptionCount);
@@ -702,8 +702,8 @@ class AdminRevenueService {
                     rows: [{total: commissionCount}],
                 },
             ] = await Promise.all([
-                db.query(pendingCommissionsQuery, [limit, offset]),
-                db.query(commCountQuery),
+                db.result(pendingCommissionsQuery, [limit, offset]),
+                db.result(commCountQuery),
             ]);
 
             commissionCount = parseInt(commissionCount);
@@ -725,7 +725,7 @@ class AdminRevenueService {
         (SELECT COALESCE(SUM(commission_amount), 0) FROM bank_commissions WHERE status = 'PENDING') as pending_commission_amount
     `;
 
-        const summaryResult = await db.query(summaryQuery);
+        const summaryResult = await db.result(summaryQuery);
         const summary = summaryResult.rows[0];
 
         // Combine results
@@ -807,7 +807,7 @@ class AdminRevenueService {
         } = invoiceData;
 
         // Verify shop exists
-        const shopResult = await db.query(
+        const shopResult = await db.result(
             `SELECT id, shop_name, shop_code, shop_email, address_id 
        FROM shops WHERE id = $1`,
             [shopId],
@@ -845,7 +845,7 @@ class AdminRevenueService {
             );
         }
 
-        const invoiceResult = await db.query(
+        const invoiceResult = await db.result(
             `
       INSERT INTO subscription_payments (
         subscription_id, shop_id, plan_id, amount, payment_method,
@@ -1383,9 +1383,9 @@ class AdminRevenueService {
     `;
 
         const [periodResult, byTypeResult, totalsResult] = await Promise.all([
-            db.query(periodQuery, params),
-            db.query(byTypeQuery, params),
-            db.query(totalsQuery, params),
+            db.result(periodQuery, params),
+            db.result(byTypeQuery, params),
+            db.result(totalsQuery, params),
         ]);
 
         // Group by type data by period
@@ -1495,10 +1495,10 @@ class AdminRevenueService {
 
         const [historicalResult, mrrResult, avgCommissionResult, growthResult] =
             await Promise.all([
-                db.query(historicalQuery),
-                db.query(mrrQuery),
-                db.query(avgCommissionQuery),
-                db.query(growthQuery),
+                db.result(historicalQuery),
+                db.result(mrrQuery),
+                db.result(avgCommissionQuery),
+                db.result(growthQuery),
             ]);
 
         const mrr = parseFloat(mrrResult.rows[0].mrr);
@@ -1621,7 +1621,7 @@ class AdminRevenueService {
         LIMIT $${paramIndex}
       `;
 
-            const revenueResult = await db.query(revenueQuery, [
+            const revenueResult = await db.result(revenueQuery, [
                 ...params
                     .map((p) =>
                         conditions.join(" AND ").includes("created_at") ? p : p,
@@ -1650,7 +1650,7 @@ class AdminRevenueService {
         LIMIT $${paramIndex}
       `;
 
-            const subsResult = await db.query(subsQuery, [...params, limit]);
+            const subsResult = await db.result(subsQuery, [...params, limit]);
             exportData.subscriptions = subsResult.rows;
         }
 
@@ -1671,7 +1671,7 @@ class AdminRevenueService {
         LIMIT $${paramIndex}
       `;
 
-            const commResult = await db.query(commQuery, [...params, limit]);
+            const commResult = await db.result(commQuery, [...params, limit]);
             exportData.commissions = commResult.rows;
         }
 
@@ -1762,7 +1762,7 @@ class AdminRevenueService {
             };
             const safeTarget = targetMap[targetType] || targetType;
 
-            await db.query(
+            await db.result(
                 `
         INSERT INTO admin_audit_logs (
           admin_id, action_type, target_type, target_id,
@@ -1788,7 +1788,7 @@ class AdminRevenueService {
      * Get subscription plans list
      */
     async getSubscriptionPlans() {
-        const result = await db.query(`
+        const result = await db.result(`
       SELECT 
         id, plan_name, plan_code, price_monthly, price_yearly,
         max_customers, max_products, features, is_active, created_at
@@ -1849,7 +1849,7 @@ class AdminRevenueService {
       FROM platform_revenue
     `;
 
-        const result = await db.query(query);
+        const result = await db.result(query);
         const stats = result.rows[0];
 
         // Calculate growth rates

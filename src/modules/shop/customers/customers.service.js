@@ -18,7 +18,7 @@
  * Related: S-VER-001 to S-VER-007 (User Verification)
  */
 
-const {pool: db} = require("../../../config/database");
+const {db, pool} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 
 class ShopCustomerService {
@@ -114,7 +114,7 @@ class ShopCustomerService {
       WHERE ${whereConditions.join(" AND ")}
     `;
 
-        const countResult = await db.query(countQuery, params);
+        const countResult = await db.result(countQuery, params);
         const total = parseInt(countResult.rows[0].total);
 
         // Main query with all customer details
@@ -165,7 +165,7 @@ class ShopCustomerService {
       LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}
     `;
 
-        const customersResult = await db.query(customersQuery, params);
+        const customersResult = await db.result(customersQuery, params);
 
         return {
             customers: customersResult.rows,
@@ -188,7 +188,7 @@ class ShopCustomerService {
      * @returns {Object} Customer profile
      */
     async getCustomerProfile(shopId, userId) {
-        const client = await db.connect();
+        const client = await pool.connect();
 
         try {
             // Get customer relationship details
@@ -372,13 +372,16 @@ class ShopCustomerService {
       `;
 
             params.push(limit, offset);
-            const duesResult = await db.query(duesQuery, params);
+            const duesResult = await db.result(duesQuery, params);
 
             // Count total
             const countQuery = `
         SELECT COUNT(*) as total FROM dues d WHERE ${duesWhere.join(" AND ")}
       `;
-            const countResult = await db.query(countQuery, params.slice(0, -2));
+            const countResult = await db.result(
+                countQuery,
+                params.slice(0, -2),
+            );
 
             return {
                 transactions: duesResult.rows,
@@ -436,12 +439,15 @@ class ShopCustomerService {
       `;
 
             params.push(limit, offset);
-            const paymentsResult = await db.query(paymentsQuery, params);
+            const paymentsResult = await db.result(paymentsQuery, params);
 
             const countQuery = `
         SELECT COUNT(*) as total FROM payments p WHERE ${paymentsWhere.join(" AND ")}
       `;
-            const countResult = await db.query(countQuery, params.slice(0, -2));
+            const countResult = await db.result(
+                countQuery,
+                params.slice(0, -2),
+            );
 
             return {
                 transactions: paymentsResult.rows,
@@ -478,7 +484,7 @@ class ShopCustomerService {
       RETURNING id, custom_credit_limit
     `;
 
-        const result = await db.query(query, [limit, shopId, userId]);
+        const result = await db.result(query, [limit, shopId, userId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Customer not found");
@@ -501,7 +507,7 @@ class ShopCustomerService {
       RETURNING id, custom_credit_limit
     `;
 
-        const result = await db.query(query, [shopId, userId]);
+        const result = await db.result(query, [shopId, userId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Customer not found");
@@ -529,7 +535,7 @@ class ShopCustomerService {
       RETURNING id, is_blocked, blocked_reason
     `;
 
-        const result = await db.query(query, [reason, shopId, userId]);
+        const result = await db.result(query, [reason, shopId, userId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Customer not found");
@@ -553,7 +559,7 @@ class ShopCustomerService {
       RETURNING id, is_blocked
     `;
 
-        const result = await db.query(query, [shopId, userId]);
+        const result = await db.result(query, [shopId, userId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Customer not found");
@@ -578,7 +584,7 @@ class ShopCustomerService {
       RETURNING id, notes
     `;
 
-        const result = await db.query(query, [notes, shopId, userId]);
+        const result = await db.result(query, [notes, shopId, userId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Customer not found");
@@ -607,7 +613,7 @@ class ShopCustomerService {
       RETURNING id, shop_rating_for_user
     `;
 
-        const result = await db.query(query, [rating, shopId, userId]);
+        const result = await db.result(query, [rating, shopId, userId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "Customer not found");
@@ -673,7 +679,7 @@ class ShopCustomerService {
       WHERE ${whereCondition} AND u.status = 'ACTIVE'
     `;
 
-        const result = await db.query(customerQuery, [param, shopId]);
+        const result = await db.result(customerQuery, [param, shopId]);
 
         if (result.rows.length === 0) {
             throw new ApiError(404, "User not found");
@@ -745,7 +751,7 @@ class ShopCustomerService {
       FROM payment_data
     `;
 
-        const result = await db.query(query, [shopId, userId]);
+        const result = await db.result(query, [shopId, userId]);
 
         // Get monthly payment trend
         const trendQuery = `
@@ -760,7 +766,7 @@ class ShopCustomerService {
       ORDER BY month DESC
     `;
 
-        const trendResult = await db.query(trendQuery, [shopId, userId]);
+        const trendResult = await db.result(trendQuery, [shopId, userId]);
 
         return {
             summary: result.rows[0],
@@ -776,7 +782,7 @@ class ShopCustomerService {
      */
     async addCustomer(shopId, userId) {
         // Check if user exists and is active
-        const userCheck = await db.query(
+        const userCheck = await db.result(
             "SELECT id, status FROM users WHERE id = $1",
             [userId],
         );
@@ -790,7 +796,7 @@ class ShopCustomerService {
         }
 
         // Check if already a customer
-        const existingCheck = await db.query(
+        const existingCheck = await db.result(
             "SELECT id FROM shop_customers WHERE shop_id = $1 AND user_id = $2",
             [shopId, userId],
         );
@@ -805,7 +811,7 @@ class ShopCustomerService {
       RETURNING id, shop_id, user_id, created_at
     `;
 
-        const result = await db.query(insertQuery, [shopId, userId]);
+        const result = await db.result(insertQuery, [shopId, userId]);
         return result.rows[0];
     }
 
@@ -816,7 +822,7 @@ class ShopCustomerService {
      * @returns {Object} Credit verification result
      */
     async verifyUserCredit(shopId, userId) {
-        const client = await db.connect();
+        const client = await pool.connect();
 
         try {
             // Get user credit info
@@ -987,7 +993,7 @@ class ShopCustomerService {
       WHERE shop_id = $1
     `;
 
-        const result = await db.query(query, [shopId]);
+        const result = await db.result(query, [shopId]);
 
         // Get top customers by transaction volume
         const topCustomersQuery = `
@@ -1006,7 +1012,7 @@ class ShopCustomerService {
       LIMIT 5
     `;
 
-        const topCustomersResult = await db.query(topCustomersQuery, [shopId]);
+        const topCustomersResult = await db.result(topCustomersQuery, [shopId]);
 
         return {
             summary: result.rows[0],

@@ -19,7 +19,7 @@
  * - U-TXN-021: Payment Receipt
  */
 
-const {pool: db} = require("../../../config/database");
+const {db, pool} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 const sslcommerzService = require("../../../services/sslcommerz.service");
 const logger = require("../../../utils/logger");
@@ -70,7 +70,7 @@ class ShopPaymentsService {
         const {due_id, amount} = paymentData;
 
         // Verify due exists and belongs to shop
-        const dueResult = await db.query(
+        const dueResult = await db.result(
             `SELECT d.*, u.first_name, u.last_name, u.email, u.phone,
               s.shop_name, s.shop_email
        FROM dues d
@@ -112,11 +112,11 @@ class ShopPaymentsService {
         const paymentCode = await this.generatePaymentCode();
 
         // Create pending payment record
-        const paymentResult = await db.query(
+        const paymentResult = await db.result(
             `INSERT INTO payments (
         payment_code, due_id, user_id, shop_id, amount,
         payment_method, payment_type, transaction_id, status, marked_by
-      ) VALUES ($1, $2, $3, $4, $5, 'SSL', 'ONLINE', $6, 'PENDING', 'SYSTEM')
+      ) VALUES ($1, $2, $3, $4, $5, 'SSL_COMMERZ', 'FULL', $6, 'PENDING', 'SYSTEM')
       RETURNING *`,
             [
                 paymentCode,
@@ -193,7 +193,7 @@ class ShopPaymentsService {
             callbackData;
 
         // Find the pending payment
-        const paymentResult = await db.query(
+        const paymentResult = await db.result(
             `SELECT p.*, d.current_balance, d.status as due_status
        FROM payments p
        JOIN dues d ON d.id = p.due_id
@@ -209,7 +209,7 @@ class ShopPaymentsService {
         const paymentAmount = parseFloat(payment.amount);
         const currentBalance = parseFloat(payment.current_balance);
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -463,7 +463,7 @@ class ShopPaymentsService {
         const order = sort_order.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) as total
        FROM payments p
        JOIN users u ON u.id = p.user_id
@@ -473,7 +473,7 @@ class ShopPaymentsService {
         );
 
         // Get paginated payments
-        const paymentsResult = await db.query(
+        const paymentsResult = await db.result(
             `SELECT 
         p.id, p.payment_code, p.amount, p.payment_method, p.payment_type,
         p.transaction_id, p.status, p.marked_by, p.verified_at, p.receipt_number,
@@ -493,7 +493,7 @@ class ShopPaymentsService {
         const total = parseInt(countResult.rows[0].total);
 
         // Calculate summary
-        const summaryResult = await db.query(
+        const summaryResult = await db.result(
             `SELECT 
         COUNT(*) as total_payments,
         COALESCE(SUM(amount) FILTER (WHERE status = 'COMPLETED'), 0) as total_received,
@@ -501,8 +501,8 @@ class ShopPaymentsService {
         COUNT(*) FILTER (WHERE status = 'PENDING') as pending_count,
         COUNT(*) FILTER (WHERE status = 'FAILED') as failed_count,
         COALESCE(SUM(amount) FILTER (WHERE payment_method = 'CASH' AND status = 'COMPLETED'), 0) as cash_total,
-        COALESCE(SUM(amount) FILTER (WHERE payment_method = 'SSL' AND status = 'COMPLETED'), 0) as ssl_total,
-        COALESCE(SUM(amount) FILTER (WHERE payment_method = 'BANK' AND status = 'COMPLETED'), 0) as bank_total
+        COALESCE(SUM(amount) FILTER (WHERE payment_method = 'SSL_COMMERZ' AND status = 'COMPLETED'), 0) as ssl_total,
+        COALESCE(SUM(amount) FILTER (WHERE payment_method = 'BANK_TRANSFER' AND status = 'COMPLETED'), 0) as bank_total
        FROM payments p
        WHERE p.shop_id = $1`,
             [shopId],
@@ -570,7 +570,7 @@ class ShopPaymentsService {
      * @returns {Object} Payment details
      */
     async getPaymentDetails(shopId, paymentId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         p.*,
         d.id as due_id, d.due_code, d.original_amount as due_original_amount,
@@ -646,7 +646,7 @@ class ShopPaymentsService {
      */
     async getPendingSettlement(shopId) {
         // Get shop's bank accounts
-        const bankAccounts = await db.query(
+        const bankAccounts = await db.result(
             `SELECT id, account_holder_name, account_number, bank_name, branch_name,
               routing_number, is_primary, is_verified
        FROM shop_bank_accounts
@@ -656,7 +656,7 @@ class ShopPaymentsService {
         );
 
         // Get unsettled payments (SSL payments that haven't been settled)
-        const pendingPayments = await db.query(
+        const pendingPayments = await db.result(
             `SELECT 
         p.id, p.payment_code, p.amount, p.payment_method, p.created_at,
         p.verified_at,
@@ -665,7 +665,7 @@ class ShopPaymentsService {
        JOIN users u ON u.id = p.user_id
        WHERE p.shop_id = $1 
          AND p.status = 'COMPLETED'
-         AND p.payment_method IN ('SSL', 'BANK')
+         AND p.payment_method IN ('SSL_COMMERZ', 'BANK_TRANSFER')
          AND NOT EXISTS (
            SELECT 1 FROM settlement_items si
            JOIN shop_settlements ss ON ss.id = si.settlement_id
@@ -687,7 +687,7 @@ class ShopPaymentsService {
         const netAmount = totalAmount - platformFee;
 
         // Get last settlement info
-        const lastSettlement = await db.query(
+        const lastSettlement = await db.result(
             `SELECT settlement_code, total_amount, net_amount, status, 
               settlement_period_end, processed_at
        FROM shop_settlements
@@ -734,7 +734,7 @@ class ShopPaymentsService {
         const {bank_account_id, payment_ids} = settlementData;
 
         // Verify bank account
-        const bankAccount = await db.query(
+        const bankAccount = await db.result(
             `SELECT * FROM shop_bank_accounts
        WHERE id = $1 AND shop_id = $2 AND is_active = true`,
             [bank_account_id, shopId],
@@ -752,13 +752,13 @@ class ShopPaymentsService {
         }
 
         // Get the specified payments
-        const paymentsResult = await db.query(
+        const paymentsResult = await db.result(
             `SELECT p.id, p.amount, p.created_at
        FROM payments p
        WHERE p.id = ANY($1) 
          AND p.shop_id = $2 
          AND p.status = 'COMPLETED'
-         AND p.payment_method IN ('SSL', 'BANK')
+         AND p.payment_method IN ('SSL_COMMERZ', 'BANK_TRANSFER')
          AND NOT EXISTS (
            SELECT 1 FROM settlement_items si
            JOIN shop_settlements ss ON ss.id = si.settlement_id
@@ -797,7 +797,7 @@ class ShopPaymentsService {
 
         const settlementCode = await this.generateSettlementCode();
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -956,13 +956,13 @@ class ShopPaymentsService {
         const order = sort_order.toUpperCase() === "ASC" ? "ASC" : "DESC";
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) as total FROM shop_settlements ss WHERE ${whereClause}`,
             params,
         );
 
         // Get settlements
-        const settlementsResult = await db.query(
+        const settlementsResult = await db.result(
             `SELECT 
         ss.*,
         sba.bank_name, sba.account_number, sba.account_holder_name
@@ -977,7 +977,7 @@ class ShopPaymentsService {
         const total = parseInt(countResult.rows[0].total);
 
         // Get summary
-        const summaryResult = await db.query(
+        const summaryResult = await db.result(
             `SELECT 
         COUNT(*) as total_settlements,
         COALESCE(SUM(net_amount) FILTER (WHERE status = 'COMPLETED'), 0) as total_settled,
@@ -1045,7 +1045,7 @@ class ShopPaymentsService {
      * @returns {Object} Settlement details with payment items
      */
     async getSettlementDetails(shopId, settlementId) {
-        const settlementResult = await db.query(
+        const settlementResult = await db.result(
             `SELECT 
         ss.*,
         sba.bank_name, sba.account_number, sba.account_holder_name,
@@ -1063,7 +1063,7 @@ class ShopPaymentsService {
         const settlement = settlementResult.rows[0];
 
         // Get settlement items with payment details
-        const itemsResult = await db.query(
+        const itemsResult = await db.result(
             `SELECT 
         si.id, si.amount,
         p.id as payment_id, p.payment_code, p.payment_method, p.created_at as payment_date,
@@ -1147,13 +1147,13 @@ class ShopPaymentsService {
         const whereClause = conditions.join(" AND ");
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) as total FROM notifications WHERE ${whereClause}`,
             params,
         );
 
         // Get alerts
-        const alertsResult = await db.query(
+        const alertsResult = await db.result(
             `SELECT id, title, message, priority, is_read, related_type, related_id, created_at
        FROM notifications
        WHERE ${whereClause}
@@ -1165,7 +1165,7 @@ class ShopPaymentsService {
         const total = parseInt(countResult.rows[0].total);
 
         // Get unread count
-        const unreadResult = await db.query(
+        const unreadResult = await db.result(
             `SELECT COUNT(*) as unread FROM notifications
        WHERE recipient_type = 'SHOP' AND recipient_id = $1 
          AND notification_type = 'PAYMENT' AND is_read = false`,
@@ -1193,7 +1193,7 @@ class ShopPaymentsService {
      * @returns {Object} Updated alert
      */
     async markAlertRead(shopId, alertId) {
-        const result = await db.query(
+        const result = await db.result(
             `UPDATE notifications SET
         is_read = true,
         read_at = NOW()
@@ -1215,7 +1215,7 @@ class ShopPaymentsService {
      * @returns {Object} Update result
      */
     async markAllAlertsRead(shopId) {
-        const result = await db.query(
+        const result = await db.result(
             `UPDATE notifications SET
         is_read = true,
         read_at = NOW()
@@ -1244,7 +1244,7 @@ class ShopPaymentsService {
         const {reason, amount} = refundData;
 
         // Get payment details
-        const paymentResult = await db.query(
+        const paymentResult = await db.result(
             `SELECT p.*, d.status as due_status, d.current_balance
        FROM payments p
        JOIN dues d ON d.id = p.due_id
@@ -1280,7 +1280,7 @@ class ShopPaymentsService {
         }
 
         // Check if refund already requested
-        const existingRefund = await db.query(
+        const existingRefund = await db.result(
             `SELECT id FROM payments 
        WHERE notes LIKE '%REFUND_FOR:${paymentId}%' AND status != 'FAILED'`,
         );
@@ -1292,7 +1292,7 @@ class ShopPaymentsService {
             );
         }
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -1435,13 +1435,13 @@ class ShopPaymentsService {
         const whereClause = conditions.join(" AND ");
 
         // Get total count
-        const countResult = await db.query(
+        const countResult = await db.result(
             `SELECT COUNT(*) as total FROM loan_disbursements ld WHERE ${whereClause}`,
             params,
         );
 
         // Get disbursements
-        const disbursementsResult = await db.query(
+        const disbursementsResult = await db.result(
             `SELECT 
         ld.*,
         l.loan_code, l.approved_amount, l.status as loan_status,
@@ -1462,7 +1462,7 @@ class ShopPaymentsService {
         const total = parseInt(countResult.rows[0].total);
 
         // Get summary
-        const summaryResult = await db.query(
+        const summaryResult = await db.result(
             `SELECT 
         COUNT(*) as total_disbursements,
         COALESCE(SUM(amount) FILTER (WHERE status = 'COMPLETED'), 0) as total_received,
@@ -1532,7 +1532,7 @@ class ShopPaymentsService {
      * @returns {Object} Disbursement details
      */
     async getDisbursementDetails(shopId, disbursementId) {
-        const result = await db.query(
+        const result = await db.result(
             `SELECT 
         ld.*,
         l.loan_code, l.approved_amount, l.interest_rate, l.tenure_months,
@@ -1605,7 +1605,7 @@ class ShopPaymentsService {
      */
     async generateCashReceipt(shopId, paymentId) {
         // Get payment details
-        const paymentResult = await db.query(
+        const paymentResult = await db.result(
             `SELECT 
         p.*,
         d.due_code, d.description as due_description, d.original_amount,
@@ -1636,7 +1636,7 @@ class ShopPaymentsService {
         }
 
         // Check if receipt already exists
-        const existingReceipt = await db.query(
+        const existingReceipt = await db.result(
             `SELECT * FROM payment_receipts WHERE payment_id = $1`,
             [paymentId],
         );
@@ -1684,7 +1684,7 @@ class ShopPaymentsService {
         };
 
         // Store receipt
-        const receiptResult = await db.query(
+        const receiptResult = await db.result(
             `INSERT INTO payment_receipts (payment_id, receipt_number, receipt_data)
        VALUES ($1, $2, $3)
        RETURNING *`,
@@ -1692,7 +1692,7 @@ class ShopPaymentsService {
         );
 
         // Update payment with receipt number
-        await db.query(
+        await db.result(
             `UPDATE payments SET receipt_number = $1, updated_at = NOW() WHERE id = $2`,
             [receiptNumber, paymentId],
         );
@@ -1724,7 +1724,7 @@ class ShopPaymentsService {
         }
 
         // Get receipt
-        const receiptResult = await db.query(
+        const receiptResult = await db.result(
             `SELECT pr.*, p.user_id, u.phone, u.email, u.first_name
        FROM payment_receipts pr
        JOIN payments p ON p.id = pr.payment_id
@@ -1741,7 +1741,7 @@ class ShopPaymentsService {
 
         const receipt = receiptResult.rows[0];
 
-        const client = await db.connect();
+        const client = await pool.connect();
         try {
             await client.query("BEGIN");
 
@@ -1829,7 +1829,7 @@ class ShopPaymentsService {
             params.push(date_from, date_to);
         }
 
-        const statsResult = await db.query(
+        const statsResult = await db.result(
             `SELECT 
         COUNT(*) as total_payments,
         COALESCE(SUM(amount) FILTER (WHERE status = 'COMPLETED'), 0) as total_received,
@@ -1838,11 +1838,11 @@ class ShopPaymentsService {
         COUNT(*) FILTER (WHERE status = 'PENDING') as pending_count,
         COUNT(*) FILTER (WHERE status = 'FAILED') as failed_count,
         COUNT(*) FILTER (WHERE payment_method = 'CASH' AND status = 'COMPLETED') as cash_count,
-        COUNT(*) FILTER (WHERE payment_method = 'SSL' AND status = 'COMPLETED') as ssl_count,
-        COUNT(*) FILTER (WHERE payment_method = 'BANK' AND status = 'COMPLETED') as bank_count,
+        COUNT(*) FILTER (WHERE payment_method = 'SSL_COMMERZ' AND status = 'COMPLETED') as ssl_count,
+        COUNT(*) FILTER (WHERE payment_method = 'BANK_TRANSFER' AND status = 'COMPLETED') as bank_count,
         COALESCE(SUM(amount) FILTER (WHERE payment_method = 'CASH' AND status = 'COMPLETED'), 0) as cash_total,
-        COALESCE(SUM(amount) FILTER (WHERE payment_method = 'SSL' AND status = 'COMPLETED'), 0) as ssl_total,
-        COALESCE(SUM(amount) FILTER (WHERE payment_method = 'BANK' AND status = 'COMPLETED'), 0) as bank_total
+        COALESCE(SUM(amount) FILTER (WHERE payment_method = 'SSL_COMMERZ' AND status = 'COMPLETED'), 0) as ssl_total,
+        COALESCE(SUM(amount) FILTER (WHERE payment_method = 'BANK_TRANSFER' AND status = 'COMPLETED'), 0) as bank_total
        FROM payments p
        WHERE p.shop_id = $1 ${dateCondition}`,
             params,

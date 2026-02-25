@@ -373,7 +373,15 @@ const userValidation = {
     }),
 
     // ==================================
-    // CHANGE PASSWORD (Authenticated)
+    // CHANGE PASSWORD - Step 1: Send OTP (Authenticated)
+    // ==================================
+    changePasswordSendOtp: Joi.object({
+        current_password: Joi.string().required().messages({
+            "any.required": "Current password is required",
+        }),
+    }),
+
+    // CHANGE PASSWORD - Step 2: Confirm with OTP (Authenticated)
     // ==================================
     changePassword: Joi.object({
         current_password: Joi.string().required().messages({
@@ -395,6 +403,16 @@ const userValidation = {
             .required()
             .messages({
                 "any.only": "Passwords do not match",
+            }),
+
+        otp_code: Joi.string()
+            .length(6)
+            .pattern(/^\d{6}$/)
+            .required()
+            .messages({
+                "any.required": "OTP code is required",
+                "string.length": "OTP must be 6 digits",
+                "string.pattern.base": "OTP must be 6 digits",
             }),
     }),
 
