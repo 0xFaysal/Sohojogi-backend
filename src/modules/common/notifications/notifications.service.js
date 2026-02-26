@@ -1083,11 +1083,8 @@ class CommonNotificationsService {
             let preferences = null;
 
             if (entityType === "USER") {
-                const result = await db.oneOrNone(
-                    `SELECT notification_preferences FROM user_preferences WHERE user_id = $1`,
-                    [entityId],
-                );
-                preferences = result?.notification_preferences;
+                // user_preferences table dropped - preferences will be null, defaults returned below
+                preferences = null;
             } else if (entityType === "SHOP") {
                 const result = await db.oneOrNone(
                     `SELECT notification_preferences FROM shop_settings WHERE shop_id = $1`,
@@ -1099,13 +1096,7 @@ class CommonNotificationsService {
             if (!preferences) {
                 // Initialize default preferences
                 if (entityType === "USER") {
-                    await db.none(
-                        `INSERT INTO user_preferences (user_id, notification_preferences)
-             VALUES ($1, $2)
-             ON CONFLICT (user_id) DO UPDATE 
-             SET notification_preferences = $2, updated_at = NOW()`,
-                        [entityId, JSON.stringify(defaultPreferences)],
-                    );
+                    // user_preferences table dropped - skip DB write
                 } else if (entityType === "SHOP") {
                     await db.none(
                         `UPDATE shop_settings SET notification_preferences = $2, updated_at = NOW() WHERE shop_id = $1`,
@@ -1136,12 +1127,7 @@ class CommonNotificationsService {
             const updated = this._deepMerge(current, updates);
 
             if (entityType === "USER") {
-                await db.none(
-                    `UPDATE user_preferences 
-           SET notification_preferences = $1, updated_at = NOW()
-           WHERE user_id = $2`,
-                    [JSON.stringify(updated), entityId],
-                );
+                // user_preferences table dropped - skip DB write
             } else if (entityType === "SHOP") {
                 await db.none(
                     `UPDATE shop_settings 
@@ -1187,12 +1173,7 @@ class CommonNotificationsService {
             preferences.categories[category][channel] = enabled;
 
             if (entityType === "USER") {
-                await db.none(
-                    `UPDATE user_preferences 
-           SET notification_preferences = $1, updated_at = NOW()
-           WHERE user_id = $2`,
-                    [JSON.stringify(preferences), entityId],
-                );
+                // user_preferences table dropped - skip DB write
             } else if (entityType === "SHOP") {
                 await db.none(
                     `UPDATE shop_settings 
@@ -1239,12 +1220,7 @@ class CommonNotificationsService {
             };
 
             if (entityType === "USER") {
-                await db.none(
-                    `UPDATE user_preferences 
-           SET notification_preferences = $1, updated_at = NOW()
-           WHERE user_id = $2`,
-                    [JSON.stringify(preferences), entityId],
-                );
+                // user_preferences table dropped - skip DB write
             } else if (entityType === "SHOP") {
                 await db.none(
                     `UPDATE shop_settings 
@@ -1691,10 +1667,9 @@ class CommonNotificationsService {
         }
 
         if (email) {
-            await db.none(
-                `INSERT INTO notification_queue (notification_id, channel, recipient, status)
-         VALUES ($1, 'EMAIL', $2, 'PENDING')`,
-                [notification.id, email],
+            // notification_queue table dropped - skip queue insert
+            logger.info(
+                `Email notification for ${entityType} ${entityId} skipped (notification_queue dropped)`,
             );
         }
     }
@@ -1726,10 +1701,9 @@ class CommonNotificationsService {
         }
 
         if (phone) {
-            await db.none(
-                `INSERT INTO notification_queue (notification_id, channel, recipient, status)
-         VALUES ($1, 'SMS', $2, 'PENDING')`,
-                [notification.id, phone],
+            // notification_queue table dropped - skip queue insert
+            logger.info(
+                `SMS notification for ${entityType} ${entityId} skipped (notification_queue dropped)`,
             );
         }
     }

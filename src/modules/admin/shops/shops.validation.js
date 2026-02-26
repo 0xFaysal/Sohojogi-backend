@@ -79,7 +79,7 @@ const updateShopSchema = {
         description: Joi.string().max(500).allow("", null).optional(),
         address: Joi.string().max(255).allow("", null).optional(),
         shopTypeId: Joi.number().integer().positive().optional(),
-        tier: Joi.string().valid("FREE", "PRO", "ENTERPRISE").optional(),
+        tier: Joi.string().valid("FREE", "PRO").optional(),
         isOpen: Joi.boolean().optional(),
         operatingHours: Joi.object({
             monday: Joi.object({

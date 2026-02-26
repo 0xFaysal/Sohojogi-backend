@@ -230,8 +230,8 @@ class AdminUserService {
                 pma.is_verified as permanent_address_verified
             FROM users u
             LEFT JOIN credit_scores cs ON u.id = cs.user_id
-            LEFT JOIN addresses pa ON u.present_address_id = pa.id
-            LEFT JOIN addresses pma ON u.permanent_address_id = pma.id
+            LEFT JOIN user_addresses pa  ON (pa.user_id  = u.id AND pa.address_type = 'PRESENT')
+            LEFT JOIN user_addresses pma ON (pma.user_id = u.id AND pma.address_type = 'PERMANENT')
             WHERE u.id = $1`,
             [userId],
         );
@@ -254,10 +254,10 @@ class AdminUserService {
                 (SELECT COUNT(*) FROM loans WHERE user_id = $1 AND status = 'ACTIVE') as active_loans,
                 (SELECT COALESCE(SUM(outstanding_amount), 0) FROM loans WHERE user_id = $1 AND status = 'ACTIVE') as loan_outstanding,
                 (SELECT COUNT(*) FROM payments WHERE user_id = $1) as total_payments,
-                (SELECT COUNT(*) FROM user_sessions WHERE user_id = $1 AND is_active = true) as active_sessions,
+                (SELECT COUNT(*) FROM sessions WHERE actor_type = 'USER' AND actor_id = $1 AND is_active = true) as active_sessions,
                 (SELECT COUNT(DISTINCT shop_id) FROM dues WHERE user_id = $1) as shops_used,
                 (SELECT COUNT(*) FROM shops WHERE owner_id = $1) as owned_shops,
-                (SELECT COUNT(*) FROM user_documents WHERE user_id = $1) as total_documents,
+                (SELECT COUNT(*) FROM documents WHERE entity_type = 'USER' AND entity_id = $1) as total_documents,
                 (SELECT COUNT(*) FROM loan_applications WHERE user_id = $1) as total_loan_applications`,
             [userId],
         );
@@ -329,10 +329,12 @@ class AdminUserService {
             `SELECT sh.id, sh.shop_code, sh.shop_name, sh.shop_email, sh.shop_phone,
                 sh.status, sh.last_login, sh.created_at,
                 st.type_name as shop_type,
-                a.detailed_address, a.thana, a.district, a.division
+                sh.address_details  AS detailed_address,
+                sh.address_thana    AS thana,
+                sh.address_district AS district,
+                sh.address_division AS division
             FROM shops sh
             LEFT JOIN shop_types st ON sh.shop_type_id = st.id
-            LEFT JOIN addresses a ON sh.address_id = a.id
             WHERE sh.owner_id = $1
             ORDER BY sh.created_at DESC`,
             [userId],
@@ -342,43 +344,28 @@ class AdminUserService {
         const documents = await db.manyOrNone(
             `SELECT id, document_type, file_path, file_size, mime_type,
                 verification_status, verified_by, verified_at, rejection_reason, created_at
-            FROM user_documents
-            WHERE user_id = $1
+            FROM documents
+            WHERE entity_type = 'USER' AND entity_id = $1
             ORDER BY created_at DESC`,
             [userId],
         );
 
-        // ── Bank Accounts ──
-        const bankAccounts = await db.manyOrNone(
-            `SELECT id, account_type, account_holder_name, account_number,
-                bank_name, branch_name, routing_number,
-                is_primary, is_verified, is_active, created_at
-            FROM user_bank_accounts
-            WHERE user_id = $1
-            ORDER BY is_primary DESC NULLS LAST, created_at DESC`,
-            [userId],
-        );
+        // ── Bank Accounts (table dropped) ──
+        const bankAccounts = [];
 
         // ── Active Sessions ──
         const sessions = await db.manyOrNone(
             `SELECT id, device_info, ip_address, user_agent, is_active,
                 remember_me, expires_at, created_at, last_activity
-            FROM user_sessions
-            WHERE user_id = $1
+            FROM sessions
+            WHERE actor_type = 'USER' AND actor_id = $1
             ORDER BY is_active DESC, last_activity DESC
             LIMIT 20`,
             [userId],
         );
 
-        // ── Devices ──
-        const devices = await db.manyOrNone(
-            `SELECT id, device_name, device_type, device_os, browser,
-                ip_address, is_trusted, is_active, last_active_at, created_at
-            FROM user_devices
-            WHERE user_id = $1
-            ORDER BY last_active_at DESC NULLS LAST`,
-            [userId],
-        );
+        // ── Devices (table dropped) ──
+        const devices = [];
 
         // ── Credit Score History (recent 10) ──
         const creditHistory = await db.manyOrNone(
@@ -611,14 +598,8 @@ class AdminUserService {
             [user.id],
         );
 
-        // Create user preferences
-        await db.none(
-            `
-      INSERT INTO user_preferences (user_id)
-      VALUES ($1)
-    `,
-            [user.id],
-        );
+        // user_preferences table dropped - skip creating preferences
+        // await db.none(`INSERT INTO user_preferences (user_id) VALUES ($1)`, [user.id]);
 
         // Send welcome email with temp password
         if (send_welcome_email) {
@@ -825,8 +806,8 @@ class AdminUserService {
         // Invalidate all sessions
         await db.none(
             `
-      UPDATE user_sessions SET is_active = false
-      WHERE user_id = $1 AND is_active = true
+      UPDATE sessions SET is_active = false
+      WHERE actor_type = 'USER' AND actor_id = $1 AND is_active = true
     `,
             [userId],
         );
@@ -878,8 +859,8 @@ class AdminUserService {
 
         const result = await db.result(
             `
-      UPDATE user_sessions SET is_active = false
-      WHERE user_id = $1 AND is_active = true
+      UPDATE sessions SET is_active = false
+      WHERE actor_type = 'USER' AND actor_id = $1 AND is_active = true
     `,
             [userId],
         );
@@ -957,8 +938,8 @@ class AdminUserService {
             // Terminate all sessions
             await t.none(
                 `
-        UPDATE user_sessions SET is_active = false
-        WHERE user_id = $1
+        UPDATE sessions SET is_active = false
+        WHERE actor_type = 'USER' AND actor_id = $1
       `,
                 [userId],
             );
@@ -1017,12 +998,12 @@ class AdminUserService {
             // Update document status if exists
             await t.none(
                 `
-        UPDATE user_documents SET 
+        UPDATE documents SET 
           verification_status = $1,
           verified_by = $2,
           verified_at = NOW(),
           rejection_reason = $3
-        WHERE user_id = $4 AND document_type = 'NID'
+        WHERE entity_type = 'USER' AND entity_id = $4 AND document_type = 'NID'
       `,
                 [
                     verified ? "VERIFIED" : "REJECTED",
@@ -1140,8 +1121,8 @@ class AdminUserService {
             // Terminate all sessions
             await t.none(
                 `
-        UPDATE user_sessions SET is_active = false
-        WHERE user_id = $1 AND is_active = true
+        UPDATE sessions SET is_active = false
+        WHERE actor_type = 'USER' AND actor_id = $1 AND is_active = true
       `,
                 [userId],
             );
@@ -1402,8 +1383,8 @@ class AdminUserService {
         try {
             await db.none(
                 `
-        INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, old_value, new_value)
-        VALUES ($1, $2, $3, $4, $5, $6)
+        INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, old_values, new_values)
+        VALUES ('ADMIN', $1, $2, $3, $4, $5, $6)
       `,
                 [
                     adminId,

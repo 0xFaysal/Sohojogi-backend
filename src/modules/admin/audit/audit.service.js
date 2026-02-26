@@ -16,9 +16,8 @@
  * - A-AUD-010: API Access Logs [M]
  *
  * Database Tables:
- * - admin_audit_logs, login_attempts, security_alerts, blacklist
- * - admin_sessions, user_sessions, shop_sessions, bank_sessions
- * - api_keys, api_request_logs
+ * - audit_trails, login_attempts, security_alerts, blocked_entities
+ * - audit_trails, sessions
  */
 
 const {db} = require("../../../config/database");
@@ -52,56 +51,55 @@ class AdminAuditService {
 
         const offset = (page - 1) * limit;
         const params = [];
-        const conditions = [];
+        const conditions = ["at.actor_type = 'ADMIN'"];
         let paramIndex = 1;
 
         // Build WHERE conditions
         if (search) {
             conditions.push(`(
-        aal.description ILIKE $${paramIndex} OR
+        at.reason ILIKE $${paramIndex} OR
         a.username ILIKE $${paramIndex} OR
         a.full_name ILIKE $${paramIndex} OR
-        aal.target_id::text ILIKE $${paramIndex}
+        at.entity_id::text ILIKE $${paramIndex}
       )`);
             params.push(`%${search}%`);
             paramIndex++;
         }
 
         if (adminId) {
-            conditions.push(`aal.admin_id = $${paramIndex}`);
+            conditions.push(`at.actor_id = $${paramIndex}`);
             params.push(adminId);
             paramIndex++;
         }
 
         if (actionType) {
-            conditions.push(`aal.action_type = $${paramIndex}`);
+            conditions.push(`at.action = $${paramIndex}`);
             params.push(actionType);
             paramIndex++;
         }
 
         if (targetType) {
-            conditions.push(`aal.target_type = $${paramIndex}`);
+            conditions.push(`at.entity_type = $${paramIndex}`);
             params.push(targetType);
             paramIndex++;
         }
 
         if (dateFrom) {
-            conditions.push(`aal.created_at >= $${paramIndex}`);
+            conditions.push(`at.created_at >= $${paramIndex}`);
             params.push(dateFrom);
             paramIndex++;
         }
 
         if (dateTo) {
-            conditions.push(`aal.created_at <= $${paramIndex}`);
+            conditions.push(`at.created_at <= $${paramIndex}`);
             params.push(dateTo);
             paramIndex++;
         }
 
-        const whereClause =
-            conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+        const whereClause = `WHERE ${conditions.join(" AND ")}`;
 
         // Validate sort columns
-        const validSortColumns = ["created_at", "action_type", "target_type"];
+        const validSortColumns = ["created_at", "action", "entity_type"];
         const sortColumn = validSortColumns.includes(sortBy)
             ? sortBy
             : "created_at";
@@ -110,8 +108,8 @@ class AdminAuditService {
         // Get total count
         const countQuery = `
       SELECT COUNT(*) as count
-      FROM admin_audit_logs aal
-      LEFT JOIN admins a ON aal.admin_id = a.id
+      FROM audit_trails at
+      LEFT JOIN admins a ON at.actor_id = a.id
       ${whereClause}
     `;
         const countResult = await db.result(countQuery, params);
@@ -120,24 +118,24 @@ class AdminAuditService {
         // Get audit logs with admin details
         const query = `
       SELECT 
-        aal.id,
-        aal.admin_id,
+        at.id,
+        at.actor_id as admin_id,
         a.username as admin_username,
         a.full_name as admin_name,
         a.role as admin_role,
-        aal.action_type,
-        aal.target_type,
-        aal.target_id,
-        aal.old_value,
-        aal.new_value,
-        aal.description,
-        aal.ip_address,
-        aal.user_agent,
-        aal.created_at
-      FROM admin_audit_logs aal
-      LEFT JOIN admins a ON aal.admin_id = a.id
+        at.action as action_type,
+        at.entity_type as target_type,
+        at.entity_id as target_id,
+        at.old_values as old_value,
+        at.new_values as new_value,
+        at.reason as description,
+        at.ip_address,
+        at.user_agent,
+        at.created_at
+      FROM audit_trails at
+      LEFT JOIN admins a ON at.actor_id = a.id
       ${whereClause}
-      ORDER BY aal.${sortColumn} ${order}
+      ORDER BY at.${sortColumn} ${order}
       LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
     `;
 
@@ -149,10 +147,10 @@ class AdminAuditService {
       SELECT 
         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '24 hours') as logs_24h,
         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days') as logs_7d,
-        COUNT(DISTINCT admin_id) as unique_admins,
-        COUNT(*) FILTER (WHERE action_type IN ('DELETE', 'SUSPEND')) as critical_actions
-      FROM admin_audit_logs
-      WHERE created_at >= NOW() - INTERVAL '30 days'
+        COUNT(DISTINCT actor_id) as unique_admins,
+        COUNT(*) FILTER (WHERE action IN ('DELETE', 'SUSPEND')) as critical_actions
+      FROM audit_trails
+      WHERE actor_type = 'ADMIN' AND created_at >= NOW() - INTERVAL '30 days'
     `;
         const statsResult = await db.result(statsQuery);
 
@@ -171,24 +169,24 @@ class AdminAuditService {
     async getAuditLogDetails(logId) {
         const query = `
       SELECT 
-        aal.id,
-        aal.admin_id,
+        at.id,
+        at.actor_id as admin_id,
         a.username as admin_username,
         a.full_name as admin_name,
         a.email as admin_email,
         a.role as admin_role,
-        aal.action_type,
-        aal.target_type,
-        aal.target_id,
-        aal.old_value,
-        aal.new_value,
-        aal.description,
-        aal.ip_address,
-        aal.user_agent,
-        aal.created_at
-      FROM admin_audit_logs aal
-      LEFT JOIN admins a ON aal.admin_id = a.id
-      WHERE aal.id = $1
+        at.action as action_type,
+        at.entity_type as target_type,
+        at.entity_id as target_id,
+        at.old_values as old_value,
+        at.new_values as new_value,
+        at.reason as description,
+        at.ip_address,
+        at.user_agent,
+        at.created_at
+      FROM audit_trails at
+      LEFT JOIN admins a ON at.actor_id = a.id
+      WHERE at.id = $1 AND at.actor_type = 'ADMIN'
     `;
 
         const result = await db.result(query, [logId]);
@@ -224,58 +222,61 @@ class AdminAuditService {
         let paramIndex = 1;
 
         if (adminId) {
-            conditions.push(`aal.admin_id = $${paramIndex}`);
+            conditions.push(`at.actor_id = $${paramIndex}`);
             params.push(adminId);
             paramIndex++;
         }
 
         if (actionType) {
-            conditions.push(`aal.action_type = $${paramIndex}`);
+            conditions.push(`at.action = $${paramIndex}`);
             params.push(actionType);
             paramIndex++;
         }
 
         if (targetType) {
-            conditions.push(`aal.target_type = $${paramIndex}`);
+            conditions.push(`at.entity_type = $${paramIndex}`);
             params.push(targetType);
             paramIndex++;
         }
 
         if (dateFrom) {
-            conditions.push(`aal.created_at >= $${paramIndex}`);
+            conditions.push(`at.created_at >= $${paramIndex}`);
             params.push(dateFrom);
             paramIndex++;
         }
 
         if (dateTo) {
-            conditions.push(`aal.created_at <= $${paramIndex}`);
+            conditions.push(`at.created_at <= $${paramIndex}`);
             params.push(dateTo);
             paramIndex++;
         }
 
+        const baseCondition = "at.actor_type = 'ADMIN'";
         const whereClause =
-            conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+            conditions.length > 0
+                ? `WHERE ${baseCondition} AND ${conditions.join(" AND ")}`
+                : `WHERE ${baseCondition}`;
 
         const query = `
       SELECT 
-        aal.id,
-        aal.admin_id,
+        at.id,
+        at.actor_id as admin_id,
         a.username as admin_username,
         a.full_name as admin_name,
         a.role as admin_role,
-        aal.action_type,
-        aal.target_type,
-        aal.target_id,
-        aal.old_value,
-        aal.new_value,
-        aal.description,
-        aal.ip_address,
-        aal.user_agent,
-        aal.created_at
-      FROM admin_audit_logs aal
-      LEFT JOIN admins a ON aal.admin_id = a.id
+        at.action as action_type,
+        at.entity_type as target_type,
+        at.entity_id as target_id,
+        at.old_values as old_value,
+        at.new_values as new_value,
+        at.reason as description,
+        at.ip_address,
+        at.user_agent,
+        at.created_at
+      FROM audit_trails at
+      LEFT JOIN admins a ON at.actor_id = a.id
       ${whereClause}
-      ORDER BY aal.created_at DESC
+      ORDER BY at.created_at DESC
       LIMIT 10000
     `;
 
@@ -798,8 +799,8 @@ class AdminAuditService {
         // Log audit
         await db.result(
             `
-      INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
-      VALUES ($1, 'RESOLVE', 'SETTING', $2, $3, $4, $5)
+      INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values, reason, ip_address)
+      VALUES ('ADMIN', $1, 'RESOLVE', 'SETTING', $2, $3, $4, $5)
     `,
             [
                 adminId,
@@ -881,7 +882,7 @@ class AdminAuditService {
 
         // Get total count
         const countResult = await db.result(
-            `SELECT COUNT(*) as count FROM blacklist bl ${whereClause}`,
+            `SELECT COUNT(*) as count FROM blocked_entities bl ${whereClause}`,
             params,
         );
         const total = parseInt(countResult.rows[0].count);
@@ -905,7 +906,7 @@ class AdminAuditService {
         bl.is_active,
         bl.created_at,
         bl.updated_at
-      FROM blacklist bl
+      FROM blocked_entities bl
       LEFT JOIN admins a ON bl.blacklisted_by = a.id
       ${whereClause}
       ORDER BY bl.${sortBy} ${sortOrder}
@@ -923,7 +924,7 @@ class AdminAuditService {
         COUNT(*) FILTER (WHERE entity_type = 'IP') as ip_blocks,
         COUNT(*) FILTER (WHERE entity_type = 'USER') as user_blocks,
         COUNT(*) FILTER (WHERE entity_type = 'DEVICE') as device_blocks
-      FROM blacklist
+      FROM blocked_entities
     `;
         const statsResult = await db.result(statsQuery);
 
@@ -955,7 +956,7 @@ class AdminAuditService {
 
         // Check for duplicate
         let checkQuery = `
-      SELECT id FROM blacklist 
+      SELECT id FROM blocked_entities 
       WHERE is_active = true AND (
     `;
         const checkParams = [];
@@ -988,7 +989,7 @@ class AdminAuditService {
 
         // Insert blacklist entry
         const insertQuery = `
-      INSERT INTO blacklist (
+      INSERT INTO blocked_entities (
         entity_type, entity_id, entity_value, ip_address,
         reason, description, evidence, blacklisted_by,
         is_permanent, expires_at, is_active
@@ -1012,8 +1013,8 @@ class AdminAuditService {
         // Log audit
         await db.result(
             `
-      INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
-      VALUES ($1, 'CREATE', 'USER', $2, $3, $4, $5)
+      INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values, reason, ip_address)
+      VALUES ('ADMIN', $1, 'CREATE', 'USER', $2, $3, $4, $5)
     `,
             [
                 adminId,
@@ -1048,7 +1049,7 @@ class AdminAuditService {
     async removeFromBlacklist(blacklistId, adminId, removalReason) {
         // Check if exists
         const checkResult = await db.result(
-            "SELECT * FROM blacklist WHERE id = $1",
+            "SELECT * FROM blocked_entities WHERE id = $1",
             [blacklistId],
         );
 
@@ -1060,7 +1061,7 @@ class AdminAuditService {
 
         // Deactivate entry
         const updateQuery = `
-      UPDATE blacklist
+      UPDATE blocked_entities
       SET is_active = false, updated_at = NOW()
       WHERE id = $1
       RETURNING *
@@ -1071,8 +1072,8 @@ class AdminAuditService {
         // Log audit
         await db.result(
             `
-      INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, old_value, description, ip_address)
-      VALUES ($1, 'DELETE', 'USER', $2, $3, $4, $5)
+      INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, old_values, reason, ip_address)
+      VALUES ('ADMIN', $1, 'DELETE', 'USER', $2, $3, $4, $5)
     `,
             [
                 adminId,
@@ -1125,7 +1126,7 @@ class AdminAuditService {
 
         const query = `
       SELECT id, entity_type, reason, description, is_permanent, expires_at
-      FROM blacklist
+      FROM blocked_entities
       WHERE is_active = true
         AND (${conditions.join(" OR ")})
         AND (is_permanent = true OR expires_at > NOW())
@@ -1174,7 +1175,7 @@ class AdminAuditService {
         SELECT 
           'ADMIN' as entity_type,
           asess.id as session_id,
-          asess.admin_id as entity_id,
+          asess.actor_id as entity_id,
           a.username as entity_name,
           a.full_name as display_name,
           a.role,
@@ -1185,9 +1186,9 @@ class AdminAuditService {
           asess.expires_at,
           asess.created_at,
           asess.last_activity
-        FROM admin_sessions asess
-        JOIN admins a ON asess.admin_id = a.id
-        WHERE asess.is_active = $1
+        FROM sessions asess
+        JOIN admins a ON asess.actor_id = a.id
+        WHERE asess.actor_type = 'ADMIN' AND asess.is_active = $1
         ORDER BY asess.last_activity DESC
       `;
             const adminResult = await db.result(adminQuery, [isActive]);
@@ -1200,7 +1201,7 @@ class AdminAuditService {
         SELECT 
           'USER' as entity_type,
           usess.id as session_id,
-          usess.user_id as entity_id,
+          usess.actor_id as entity_id,
           u.username as entity_name,
           CONCAT(u.first_name, ' ', u.last_name) as display_name,
           'USER' as role,
@@ -1211,9 +1212,9 @@ class AdminAuditService {
           usess.expires_at,
           usess.created_at,
           usess.last_activity
-        FROM user_sessions usess
-        JOIN users u ON usess.user_id = u.id
-        WHERE usess.is_active = $1
+        FROM sessions usess
+        JOIN users u ON usess.actor_id = u.id
+        WHERE usess.actor_type = 'USER' AND usess.is_active = $1
         ORDER BY usess.last_activity DESC
         LIMIT 500
       `;
@@ -1227,7 +1228,7 @@ class AdminAuditService {
         SELECT 
           'SHOP' as entity_type,
           ssess.id as session_id,
-          ssess.shop_id as entity_id,
+          ssess.actor_id as entity_id,
           s.shop_code as entity_name,
           s.shop_name as display_name,
           'SHOP' as role,
@@ -1238,9 +1239,9 @@ class AdminAuditService {
           ssess.expires_at,
           ssess.created_at,
           ssess.last_activity
-        FROM shop_sessions ssess
-        JOIN shops s ON ssess.shop_id = s.id
-        WHERE ssess.is_active = $1
+        FROM sessions ssess
+        JOIN shops s ON ssess.actor_id = s.id
+        WHERE ssess.actor_type = 'SHOP' AND ssess.is_active = $1
         ORDER BY ssess.last_activity DESC
         LIMIT 500
       `;
@@ -1254,7 +1255,7 @@ class AdminAuditService {
         SELECT 
           'BANK' as entity_type,
           bsess.id as session_id,
-          bsess.bank_id as entity_id,
+          bsess.actor_id as entity_id,
           b.bank_name as entity_name,
           b.bank_name as display_name,
           'BANK' as role,
@@ -1265,9 +1266,9 @@ class AdminAuditService {
           bsess.expires_at,
           bsess.created_at,
           bsess.last_activity
-        FROM bank_sessions bsess
-        JOIN banks b ON bsess.bank_id = b.id
-        WHERE bsess.is_active = $1
+        FROM sessions bsess
+        JOIN banks b ON bsess.actor_id = b.id
+        WHERE bsess.actor_type = 'BANK' AND bsess.is_active = $1
         ORDER BY bsess.last_activity DESC
         LIMIT 100
       `;
@@ -1303,10 +1304,10 @@ class AdminAuditService {
         // Get session stats
         const statsQuery = `
       SELECT
-        (SELECT COUNT(*) FROM admin_sessions WHERE is_active = true) as admin_sessions,
-        (SELECT COUNT(*) FROM user_sessions WHERE is_active = true) as user_sessions,
-        (SELECT COUNT(*) FROM shop_sessions WHERE is_active = true) as shop_sessions,
-        (SELECT COUNT(*) FROM bank_sessions WHERE is_active = true) as bank_sessions
+        (SELECT COUNT(*) FROM sessions WHERE actor_type = 'ADMIN' AND is_active = true) as admin_sessions,
+        (SELECT COUNT(*) FROM sessions WHERE actor_type = 'USER' AND is_active = true) as user_sessions,
+        (SELECT COUNT(*) FROM sessions WHERE actor_type = 'SHOP' AND is_active = true) as shop_sessions,
+        (SELECT COUNT(*) FROM sessions WHERE actor_type = 'BANK' AND is_active = true) as bank_sessions
     `;
         const statsResult = await db.result(statsQuery);
 
@@ -1331,28 +1332,16 @@ class AdminAuditService {
      * @returns {object} Result
      */
     async killSession(sessionId, entityType, adminId) {
-        let tableName;
-        switch (entityType.toUpperCase()) {
-            case "ADMIN":
-                tableName = "admin_sessions";
-                break;
-            case "USER":
-                tableName = "user_sessions";
-                break;
-            case "SHOP":
-                tableName = "shop_sessions";
-                break;
-            case "BANK":
-                tableName = "bank_sessions";
-                break;
-            default:
-                throw new ApiError(400, "Invalid entity type");
+        const validTypes = ["ADMIN", "USER", "SHOP", "BANK"];
+        const actorType = entityType.toUpperCase();
+        if (!validTypes.includes(actorType)) {
+            throw new ApiError(400, "Invalid entity type");
         }
 
         // Check session exists
         const checkResult = await db.result(
-            `SELECT * FROM ${tableName} WHERE id = $1`,
-            [sessionId],
+            `SELECT * FROM sessions WHERE id = $1 AND actor_type = $2`,
+            [sessionId, actorType],
         );
 
         if (checkResult.rows.length === 0) {
@@ -1362,16 +1351,15 @@ class AdminAuditService {
         const session = checkResult.rows[0];
 
         // Deactivate session
-        await db.result(
-            `UPDATE ${tableName} SET is_active = false WHERE id = $1`,
-            [sessionId],
-        );
+        await db.result(`UPDATE sessions SET is_active = false WHERE id = $1`, [
+            sessionId,
+        ]);
 
         // Log audit
         await db.result(
             `
-      INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, old_value, description, ip_address)
-      VALUES ($1, 'DELETE', $2, $3, $4, $5, $6)
+      INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, old_values, reason, ip_address)
+      VALUES ('ADMIN', $1, 'DELETE', $2, $3, $4, $5, $6)
     `,
             [
                 adminId,
@@ -1396,34 +1384,16 @@ class AdminAuditService {
      * @returns {object} Result
      */
     async killAllEntitySessions(entityId, entityType, adminId) {
-        let tableName;
-        let idColumn;
-
-        switch (entityType.toUpperCase()) {
-            case "ADMIN":
-                tableName = "admin_sessions";
-                idColumn = "admin_id";
-                break;
-            case "USER":
-                tableName = "user_sessions";
-                idColumn = "user_id";
-                break;
-            case "SHOP":
-                tableName = "shop_sessions";
-                idColumn = "shop_id";
-                break;
-            case "BANK":
-                tableName = "bank_sessions";
-                idColumn = "bank_id";
-                break;
-            default:
-                throw new ApiError(400, "Invalid entity type");
+        const validTypes = ["ADMIN", "USER", "SHOP", "BANK"];
+        const actorType = entityType.toUpperCase();
+        if (!validTypes.includes(actorType)) {
+            throw new ApiError(400, "Invalid entity type");
         }
 
         // Count active sessions
         const countResult = await db.result(
-            `SELECT COUNT(*) as count FROM ${tableName} WHERE ${idColumn} = $1 AND is_active = true`,
-            [entityId],
+            `SELECT COUNT(*) as count FROM sessions WHERE actor_type = $1 AND actor_id = $2 AND is_active = true`,
+            [actorType, entityId],
         );
         const sessionCount = parseInt(countResult.rows[0].count);
 
@@ -1437,15 +1407,15 @@ class AdminAuditService {
 
         // Kill all sessions
         await db.result(
-            `UPDATE ${tableName} SET is_active = false WHERE ${idColumn} = $1 AND is_active = true`,
-            [entityId],
+            `UPDATE sessions SET is_active = false WHERE actor_type = $1 AND actor_id = $2 AND is_active = true`,
+            [actorType, entityId],
         );
 
         // Log audit
         await db.result(
             `
-      INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, new_value, description, ip_address)
-      VALUES ($1, 'DELETE', $2, $3, $4, $5, $6)
+      INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, new_values, reason, ip_address)
+      VALUES ('ADMIN', $1, 'DELETE', $2, $3, $4, $5, $6)
     `,
             [
                 adminId,
@@ -1488,18 +1458,8 @@ class AdminAuditService {
     `;
         const jobsResult = await db.result(jobsQuery);
 
-        // Get recent backup job logs
-        const logsQuery = `
-      SELECT 
-        sjl.id, sj.job_name, sjl.started_at, sjl.ended_at,
-        sjl.status, sjl.records_processed, sjl.error_message, sjl.execution_details
-      FROM scheduled_job_logs sjl
-      JOIN scheduled_jobs sj ON sjl.job_id = sj.id
-      WHERE sj.job_type LIKE '%BACKUP%' OR sj.job_name ILIKE '%backup%'
-      ORDER BY sjl.started_at DESC
-      LIMIT 20
-    `;
-        const logsResult = await db.result(logsQuery);
+        // scheduled_job_logs table removed
+        const logsResult = {rows: []};
 
         // Get database size info
         const sizeQuery = `
@@ -1642,180 +1602,54 @@ class AdminAuditService {
     }
 
     // ============================================
-    // A-AUD-010: API Access Logs
+    // A-AUD-010: API Access Logs (REMOVED - tables dropped)
     // ============================================
 
     /**
      * Get API access logs
      * @param {object} options - Query options
-     * @returns {object} API logs with pagination
+     * @returns {object} Empty result - api_keys/api_request_logs tables removed
      */
     async getApiAccessLogs(options = {}) {
-        const {
-            page = 1,
-            limit = 50,
-            search,
-            keyId,
-            method,
-            statusCode,
-            dateFrom,
-            dateTo,
-            sortBy = "created_at",
-            sortOrder = "DESC",
-        } = options;
-
-        const offset = (page - 1) * limit;
-        const params = [];
-        const conditions = [];
-        let paramIndex = 1;
-
-        if (search) {
-            conditions.push(`(
-        arl.endpoint ILIKE $${paramIndex} OR
-        arl.ip_address::text ILIKE $${paramIndex}
-      )`);
-            params.push(`%${search}%`);
-            paramIndex++;
-        }
-
-        if (keyId) {
-            conditions.push(`arl.key_id = $${paramIndex}`);
-            params.push(keyId);
-            paramIndex++;
-        }
-
-        if (method) {
-            conditions.push(`arl.method = $${paramIndex}`);
-            params.push(method);
-            paramIndex++;
-        }
-
-        if (statusCode) {
-            conditions.push(`arl.status_code = $${paramIndex}`);
-            params.push(statusCode);
-            paramIndex++;
-        }
-
-        if (dateFrom) {
-            conditions.push(`arl.created_at >= $${paramIndex}`);
-            params.push(dateFrom);
-            paramIndex++;
-        }
-
-        if (dateTo) {
-            conditions.push(`arl.created_at <= $${paramIndex}`);
-            params.push(dateTo);
-            paramIndex++;
-        }
-
-        const whereClause =
-            conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-        // Get total count
-        const countResult = await db.result(
-            `SELECT COUNT(*) as count FROM api_request_logs arl ${whereClause}`,
-            params,
-        );
-        const total = parseInt(countResult.rows[0].count);
-
-        // Get API logs
-        const query = `
-      SELECT 
-        arl.id,
-        arl.key_id,
-        ak.key_name,
-        ak.entity_type,
-        ak.entity_id,
-        CASE 
-          WHEN ak.entity_type = 'BANK' THEN b.bank_name
-          WHEN ak.entity_type = 'SHOP' THEN s.shop_name
-        END as entity_name,
-        arl.method,
-        arl.endpoint,
-        arl.status_code,
-        arl.response_time_ms,
-        arl.ip_address,
-        arl.user_agent,
-        arl.request_body,
-        arl.created_at
-      FROM api_request_logs arl
-      LEFT JOIN api_keys ak ON arl.key_id = ak.id
-      LEFT JOIN banks b ON ak.entity_type = 'BANK' AND ak.entity_id = b.id
-      LEFT JOIN shops s ON ak.entity_type = 'SHOP' AND ak.entity_id = s.id
-      ${whereClause}
-      ORDER BY arl.${sortBy} ${sortOrder}
-      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
-    `;
-
-        params.push(limit, offset);
-        const result = await db.result(query, params);
-
-        // Get stats
-        const statsQuery = `
-      SELECT 
-        COUNT(*) as total_requests,
-        COUNT(*) FILTER (WHERE status_code >= 200 AND status_code < 300) as successful,
-        COUNT(*) FILTER (WHERE status_code >= 400 AND status_code < 500) as client_errors,
-        COUNT(*) FILTER (WHERE status_code >= 500) as server_errors,
-        AVG(response_time_ms)::integer as avg_response_time,
-        COUNT(DISTINCT key_id) as unique_api_keys
-      FROM api_request_logs
-      WHERE created_at >= NOW() - INTERVAL '24 hours'
-    `;
-        const statsResult = await db.result(statsQuery);
-
         return {
-            apiLogs: result.rows,
-            pagination: buildPaginationMeta(total, page, limit),
-            stats: statsResult.rows[0],
+            apiLogs: [],
+            pagination: {
+                current_page: 1,
+                per_page: 50,
+                total_items: 0,
+                total_pages: 0,
+            },
+            stats: {
+                total_requests: 0,
+                successful: 0,
+                client_errors: 0,
+                server_errors: 0,
+                avg_response_time: 0,
+                unique_api_keys: 0,
+            },
         };
+    }
+
+    if(keyId) {
+        conditions.push(`arl.key_id = $${paramIndex}`);
+        params.push(keyId);
+        paramIndex++;
     }
 
     /**
      * Get API keys overview
-     * @returns {object} API keys summary
+     * @returns {object} Empty result - api_keys table removed
      */
     async getApiKeysOverview() {
-        const query = `
-      SELECT 
-        ak.id,
-        ak.key_name,
-        ak.entity_type,
-        ak.entity_id,
-        CASE 
-          WHEN ak.entity_type = 'BANK' THEN b.bank_name
-          WHEN ak.entity_type = 'SHOP' THEN s.shop_name
-        END as entity_name,
-        ak.permissions,
-        ak.is_active,
-        ak.expires_at,
-        ak.last_used_at,
-        ak.created_at,
-        (SELECT COUNT(*) FROM api_request_logs WHERE key_id = ak.id AND created_at >= NOW() - INTERVAL '24 hours') as requests_24h,
-        (SELECT COUNT(*) FROM api_request_logs WHERE key_id = ak.id AND created_at >= NOW() - INTERVAL '7 days') as requests_7d
-      FROM api_keys ak
-      LEFT JOIN banks b ON ak.entity_type = 'BANK' AND ak.entity_id = b.id
-      LEFT JOIN shops s ON ak.entity_type = 'SHOP' AND ak.entity_id = s.id
-      ORDER BY ak.last_used_at DESC NULLS LAST
-    `;
-
-        const result = await db.result(query);
-
-        // Get summary
-        const summaryQuery = `
-      SELECT 
-        COUNT(*) FILTER (WHERE is_active = true) as active_keys,
-        COUNT(*) FILTER (WHERE is_active = false) as inactive_keys,
-        COUNT(*) FILTER (WHERE expires_at < NOW()) as expired_keys,
-        COUNT(*) FILTER (WHERE entity_type = 'BANK') as bank_keys,
-        COUNT(*) FILTER (WHERE entity_type = 'SHOP') as shop_keys
-      FROM api_keys
-    `;
-        const summaryResult = await db.result(summaryQuery);
-
         return {
-            apiKeys: result.rows,
-            summary: summaryResult.rows[0],
+            apiKeys: [],
+            summary: {
+                active_keys: 0,
+                inactive_keys: 0,
+                expired_keys: 0,
+                bank_keys: 0,
+                shop_keys: 0,
+            },
         };
     }
 
@@ -1842,10 +1676,10 @@ class AdminAuditService {
 
         await db.result(
             `
-      INSERT INTO admin_audit_logs (
-        admin_id, action_type, target_type, target_id,
-        old_value, new_value, description, ip_address, user_agent
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      INSERT INTO audit_trails (
+        actor_type, actor_id, action, entity_type, entity_id,
+        old_values, new_values, reason, ip_address, user_agent
+      ) VALUES ('ADMIN', $1, $2, $3, $4, $5, $6, $7, $8, $9)
     `,
             [
                 adminId,
@@ -1868,12 +1702,12 @@ class AdminAuditService {
     async getActionTypeStats() {
         const query = `
       SELECT 
-        action_type,
+        action as action_type,
         COUNT(*) as count,
-        COUNT(DISTINCT admin_id) as unique_admins
-      FROM admin_audit_logs
-      WHERE created_at >= NOW() - INTERVAL '30 days'
-      GROUP BY action_type
+        COUNT(DISTINCT actor_id) as unique_admins
+      FROM audit_trails
+      WHERE actor_type = 'ADMIN' AND created_at >= NOW() - INTERVAL '30 days'
+      GROUP BY action
       ORDER BY count DESC
     `;
 

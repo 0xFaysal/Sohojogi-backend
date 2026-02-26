@@ -19,11 +19,10 @@
  * - platform_revenue
  * - shop_subscriptions
  * - subscription_plans
- * - bank_commissions
  * - payments
  * - shops
  * - banks
- * - admin_audit_logs
+ * - audit_trails
  */
 
 const {db} = require("../../../config/database");
@@ -405,170 +404,21 @@ class AdminRevenueService {
      * @returns {object} Commission revenue details
      */
     async getBankCommissionRevenue(options = {}) {
-        const {
-            page = 1,
-            limit = 20,
-            bankId,
-            status,
-            dateFrom,
-            dateTo,
-            sortBy = "created_at",
-            sortOrder = "DESC",
-        } = options;
+        const {page = 1, limit = 20} = options;
 
-        const offset = (page - 1) * limit;
-        const params = [];
-        const conditions = [];
-        let paramIndex = 1;
-
-        if (bankId) {
-            conditions.push(`bc.bank_id = $${paramIndex}`);
-            params.push(bankId);
-            paramIndex++;
-        }
-
-        if (status) {
-            conditions.push(`bc.status = $${paramIndex}`);
-            params.push(status);
-            paramIndex++;
-        }
-
-        if (dateFrom) {
-            conditions.push(`bc.created_at >= $${paramIndex}`);
-            params.push(dateFrom);
-            paramIndex++;
-        }
-
-        if (dateTo) {
-            conditions.push(`bc.created_at <= $${paramIndex}`);
-            params.push(dateTo);
-            paramIndex++;
-        }
-
-        const whereClause =
-            conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-        // Validate sort columns
-        const validSortColumns = [
-            "created_at",
-            "loan_amount",
-            "commission_amount",
-            "paid_at",
-        ];
-        const safeSort = validSortColumns.includes(sortBy)
-            ? sortBy
-            : "created_at";
-        const safeOrder = sortOrder.toUpperCase() === "ASC" ? "ASC" : "DESC";
-
-        // Get commissions with bank and loan info
-        const commissionsQuery = `
-      SELECT
-        bc.id,
-        bc.loan_id,
-        bc.bank_id,
-        bc.loan_amount,
-        bc.commission_rate,
-        bc.commission_amount,
-        bc.status,
-        bc.paid_at,
-        bc.created_at,
-        b.bank_name,
-        l.loan_code,
-        l.user_id,
-        u.first_name || ' ' || u.last_name as borrower_name,
-        u.phone as borrower_phone
-      FROM bank_commissions bc
-      JOIN banks b ON bc.bank_id = b.id
-      JOIN loans l ON bc.loan_id = l.id
-      JOIN users u ON l.user_id = u.id
-      ${whereClause}
-      ORDER BY bc.${safeSort} ${safeOrder}
-      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
-    `;
-
-        // Get count
-        const countQuery = `
-      SELECT COUNT(*) as total
-      FROM bank_commissions bc
-      ${whereClause}
-    `;
-
-        // Get summary statistics
-        const summaryQuery = `
-      SELECT
-        COUNT(*) as total_commissions,
-        COALESCE(SUM(loan_amount), 0) as total_loan_amount,
-        COALESCE(SUM(commission_amount), 0) as total_commission,
-        COALESCE(SUM(commission_amount) FILTER (WHERE status = 'PENDING'), 0) as pending_commission,
-        COALESCE(SUM(commission_amount) FILTER (WHERE status = 'PAID'), 0) as paid_commission,
-        COALESCE(AVG(commission_rate), 0) as avg_commission_rate
-      FROM bank_commissions
-    `;
-
-        // Commission by bank
-        const byBankQuery = `
-      SELECT
-        b.id as bank_id,
-        b.bank_name,
-        COUNT(bc.id) as commission_count,
-        COALESCE(SUM(bc.loan_amount), 0) as total_loan_amount,
-        COALESCE(SUM(bc.commission_amount), 0) as total_commission,
-        COALESCE(SUM(bc.commission_amount) FILTER (WHERE bc.status = 'PENDING'), 0) as pending_amount,
-        COALESCE(AVG(bc.commission_rate), 0) as avg_rate
-      FROM banks b
-      LEFT JOIN bank_commissions bc ON b.id = bc.bank_id
-      WHERE b.status = 'ACTIVE'
-      GROUP BY b.id, b.bank_name
-      ORDER BY total_commission DESC
-    `;
-
-        params.push(limit, offset);
-
-        const [commissionsResult, countResult, summaryResult, byBankResult] =
-            await Promise.all([
-                db.result(commissionsQuery, params),
-                db.result(countQuery, params.slice(0, -2)),
-                db.result(summaryQuery),
-                db.result(byBankQuery),
-            ]);
-
-        const total = parseInt(countResult.rows[0].total);
-        const summary = summaryResult.rows[0];
-
+        // bank_commissions table has been dropped - return empty results
         return {
-            commissions: commissionsResult.rows.map((row) => ({
-                id: row.id,
-                loanId: row.loan_id,
-                loanCode: row.loan_code,
-                bankId: row.bank_id,
-                bankName: row.bank_name,
-                loanAmount: parseFloat(row.loan_amount),
-                commissionRate: parseFloat(row.commission_rate),
-                commissionAmount: parseFloat(row.commission_amount),
-                status: row.status,
-                paidAt: row.paid_at,
-                borrowerName: row.borrower_name,
-                borrowerPhone: row.borrower_phone,
-                createdAt: row.created_at,
-            })),
+            commissions: [],
             summary: {
-                totalCommissions: parseInt(summary.total_commissions),
-                totalLoanAmount: parseFloat(summary.total_loan_amount),
-                totalCommissionAmount: parseFloat(summary.total_commission),
-                pendingCommission: parseFloat(summary.pending_commission),
-                paidCommission: parseFloat(summary.paid_commission),
-                avgCommissionRate: parseFloat(summary.avg_commission_rate),
+                totalCommissions: 0,
+                totalLoanAmount: 0,
+                totalCommissionAmount: 0,
+                pendingCommission: 0,
+                paidCommission: 0,
+                avgCommissionRate: 0,
             },
-            byBank: byBankResult.rows.map((row) => ({
-                bankId: row.bank_id,
-                bankName: row.bank_name,
-                commissionCount: parseInt(row.commission_count),
-                totalLoanAmount: parseFloat(row.total_loan_amount),
-                totalCommission: parseFloat(row.total_commission),
-                pendingAmount: parseFloat(row.pending_amount),
-                avgRate: parseFloat(row.avg_rate),
-            })),
-            pagination: buildPaginationMeta(total, page, limit),
+            byBank: [],
+            pagination: buildPaginationMeta(0, page, limit),
         };
     }
 
@@ -669,44 +519,9 @@ class AdminRevenueService {
         let commissionCount = 0;
 
         if (type === "ALL" || type === "COMMISSION") {
-            const pendingCommissionsQuery = `
-        SELECT
-          'COMMISSION' as payment_type,
-          bc.id as reference_id,
-          bc.bank_id as entity_id,
-          b.bank_name as entity_name,
-          b.bank_email as entity_email,
-          l.loan_code as reference_code,
-          bc.commission_amount as amount_due,
-          bc.created_at as due_date,
-          CURRENT_DATE - DATE(bc.created_at) as days_pending,
-          bc.loan_amount,
-          bc.commission_rate
-        FROM bank_commissions bc
-        JOIN banks b ON bc.bank_id = b.id
-        JOIN loans l ON bc.loan_id = l.id
-        WHERE bc.status = 'PENDING'
-        ORDER BY bc.created_at ASC
-        LIMIT $1 OFFSET $2
-      `;
-
-            const commCountQuery = `
-        SELECT COUNT(*) as total
-        FROM bank_commissions
-        WHERE status = 'PENDING'
-      `;
-
-            [
-                commissionResults,
-                {
-                    rows: [{total: commissionCount}],
-                },
-            ] = await Promise.all([
-                db.result(pendingCommissionsQuery, [limit, offset]),
-                db.result(commCountQuery),
-            ]);
-
-            commissionCount = parseInt(commissionCount);
+            // bank_commissions table has been dropped - no pending commissions
+            commissionResults = {rows: []};
+            commissionCount = 0;
         }
 
         // Get summary
@@ -721,8 +536,8 @@ class AdminRevenueService {
         ), 0) FROM shop_subscriptions ss 
          JOIN subscription_plans sp ON ss.plan_id = sp.id
          WHERE ss.status = 'ACTIVE' AND ss.end_date < CURRENT_DATE) as overdue_subscription_amount,
-        (SELECT COUNT(*) FROM bank_commissions WHERE status = 'PENDING') as pending_commissions,
-        (SELECT COALESCE(SUM(commission_amount), 0) FROM bank_commissions WHERE status = 'PENDING') as pending_commission_amount
+        0 as pending_commissions,
+        0 as pending_commission_amount
     `;
 
         const summaryResult = await db.result(summaryQuery);
@@ -808,7 +623,7 @@ class AdminRevenueService {
 
         // Verify shop exists
         const shopResult = await db.result(
-            `SELECT id, shop_name, shop_code, shop_email, address_id 
+            `SELECT id, shop_name, shop_code, shop_email
        FROM shops WHERE id = $1`,
             [shopId],
         );
@@ -993,26 +808,7 @@ class AdminRevenueService {
 
                 entityName = bankResult.rows[0].bank_name;
 
-                // If payment is for commission, update commission status
-                if (paymentType === "COMMISSION" && referenceId) {
-                    const commResult = await client.query(
-                        "SELECT * FROM bank_commissions WHERE id = $1 AND bank_id = $2",
-                        [referenceId, entityId],
-                    );
-
-                    if (commResult.rows.length > 0) {
-                        oldValue = commResult.rows[0];
-
-                        await client.query(
-                            `
-              UPDATE bank_commissions 
-              SET status = 'PAID', paid_at = NOW()
-              WHERE id = $1
-            `,
-                            [referenceId],
-                        );
-                    }
-                }
+                // bank_commissions table has been dropped - commission payments no longer supported
             } else {
                 throw new ApiError(400, "Invalid entity type");
             }
@@ -1035,9 +831,7 @@ class AdminRevenueService {
                         : paymentType,
                     entityType,
                     entityId,
-                    paymentType === "SUBSCRIPTION"
-                        ? "shop_subscriptions"
-                        : "bank_commissions",
+                    "shop_subscriptions",
                     referenceId,
                     amount,
                     paymentDate || new Date(),
@@ -1464,18 +1258,9 @@ class AdminRevenueService {
       WHERE ss.status = 'ACTIVE'
     `;
 
-        // Get average commission per month
+        // bank_commissions table has been dropped - use 0 for avg commission
         const avgCommissionQuery = `
-      SELECT
-        COALESCE(AVG(monthly_commission), 0) as avg_monthly_commission
-      FROM (
-        SELECT
-          DATE_TRUNC('month', created_at) as month,
-          SUM(commission_amount) as monthly_commission
-        FROM bank_commissions
-        WHERE created_at >= CURRENT_DATE - INTERVAL '12 months'
-        GROUP BY DATE_TRUNC('month', created_at)
-      ) subq
+      SELECT 0 as avg_monthly_commission
     `;
 
         // Get growth rate
@@ -1656,23 +1441,8 @@ class AdminRevenueService {
 
         // Commissions data
         if (reportType === "COMMISSIONS" || reportType === "ALL") {
-            const commQuery = `
-        SELECT
-          bc.id, bc.loan_id, bc.bank_id,
-          bc.loan_amount, bc.commission_rate, bc.commission_amount,
-          bc.status, bc.paid_at, bc.created_at,
-          b.bank_name, 
-          l.loan_code
-        FROM bank_commissions bc
-        JOIN banks b ON bc.bank_id = b.id
-        JOIN loans l ON bc.loan_id = l.id
-        ${dateCondition}
-        ORDER BY bc.created_at DESC
-        LIMIT $${paramIndex}
-      `;
-
-            const commResult = await db.result(commQuery, [...params, limit]);
-            exportData.commissions = commResult.rows;
+            // bank_commissions table has been dropped - return empty
+            exportData.commissions = [];
         }
 
         // Format output
@@ -1764,10 +1534,10 @@ class AdminRevenueService {
 
             await db.result(
                 `
-        INSERT INTO admin_audit_logs (
-          admin_id, action_type, target_type, target_id,
-          old_value, new_value, description, ip_address
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, '0.0.0.0'::inet)
+        INSERT INTO audit_trails (
+          actor_type, actor_id, action, entity_type, entity_id,
+          old_values, new_values, reason, ip_address
+        ) VALUES ('ADMIN', $1, $2, $3, $4, $5, $6, $7, '0.0.0.0'::inet)
       `,
                 [
                     adminId,
@@ -1776,7 +1546,7 @@ class AdminRevenueService {
                     targetId,
                     oldValue ? JSON.stringify(oldValue) : null,
                     newValue ? JSON.stringify(newValue) : null,
-                    actionType, // Store original action as description
+                    actionType,
                 ],
             );
         } catch (error) {

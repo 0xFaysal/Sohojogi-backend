@@ -358,12 +358,12 @@ class ShopCustomerService {
           d.created_at,
           (
             SELECT json_agg(json_build_object(
-              'item_name', di.item_name,
-              'quantity', di.quantity,
-              'unit_price', di.unit_price,
-              'total_price', di.total_price
+              'item_name', si.product_name,
+              'quantity', si.quantity,
+              'unit_price', si.unit_price,
+              'total_price', si.total_price
             ))
-            FROM due_items di WHERE di.due_id = d.id
+            FROM sale_items si WHERE si.sale_id = d.sale_id
           ) as items
         FROM dues d
         WHERE ${duesWhere.join(" AND ")}
@@ -904,21 +904,22 @@ class ShopCustomerService {
                 !isBlocked && meetsMinScore && hasAvailableCredit;
 
             // Log verification
-            await client.query(
-                `
-        INSERT INTO score_verification_logs 
-        (user_id, verified_by_type, verified_by_id, score_at_verification, 
-         tier_at_verification, credit_limit_shown, verification_method)
-        VALUES ($1, 'SHOP', $2, $3, $4, $5, 'API')
-      `,
-                [
-                    userId,
-                    shopId,
-                    creditInfo.score || 0,
-                    creditInfo.tier || "NONE",
-                    effectiveLimit,
-                ],
-            );
+            // score_verification_logs table has been dropped — skipping INSERT
+            // await client.query(
+            //     `
+            // INSERT INTO score_verification_logs
+            // (user_id, verified_by_type, verified_by_id, score_at_verification,
+            //  tier_at_verification, credit_limit_shown, verification_method)
+            // VALUES ($1, 'SHOP', $2, $3, $4, $5, 'API')
+            //   `,
+            //     [
+            //         userId,
+            //         shopId,
+            //         creditInfo.score || 0,
+            //         creditInfo.tier || "NONE",
+            //         effectiveLimit,
+            //     ],
+            // );
 
             return {
                 user: {

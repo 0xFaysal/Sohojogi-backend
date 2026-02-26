@@ -6,7 +6,7 @@
  * Tables used:
  *   loans, loan_applications, loan_products, loan_disbursements,
  *   loan_repayments, emi_schedules, loan_application_documents,
- *   users, banks, shops, admin_audit_logs
+ *   users, banks, shops, audit_trails
  */
 
 const {db} = require("../../../config/database");
@@ -39,9 +39,9 @@ class AdminLoansService {
             ? actionType
             : "UPDATE";
         await db.none(
-            `INSERT INTO admin_audit_logs
-                (admin_id, action_type, target_type, target_id, description, ip_address, old_value, new_value)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            `INSERT INTO audit_trails
+                (actor_type, actor_id, action, entity_type, entity_id, reason, ip_address, old_values, new_values)
+             VALUES ('ADMIN', $1, $2, $3, $4, $5, $6, $7, $8)`,
             [
                 adminId,
                 mappedAction,

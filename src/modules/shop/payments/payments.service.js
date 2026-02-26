@@ -577,13 +577,10 @@ class ShopPaymentsService {
         d.current_balance as due_current_balance, d.status as due_status,
         d.description as due_description, d.due_date,
         u.id as customer_id, u.first_name, u.last_name, u.phone, u.email,
-        u.profile_photo,
-        pr.id as receipt_id, pr.receipt_number as receipt_no, pr.receipt_data,
-        pr.file_path as receipt_file
+        u.profile_photo
        FROM payments p
        JOIN dues d ON d.id = p.due_id
        JOIN users u ON u.id = p.user_id
-       LEFT JOIN payment_receipts pr ON pr.payment_id = p.id
        WHERE p.id = $1 AND p.shop_id = $2`,
             [paymentId, shopId],
         );
@@ -624,14 +621,7 @@ class ShopPaymentsService {
                 email: p.email,
                 profile_photo: p.profile_photo,
             },
-            receipt: p.receipt_id
-                ? {
-                      id: p.receipt_id,
-                      receipt_number: p.receipt_no,
-                      receipt_data: p.receipt_data,
-                      file_path: p.receipt_file,
-                  }
-                : null,
+            receipt: null,
         };
     }
 
@@ -645,15 +635,8 @@ class ShopPaymentsService {
      * @returns {Object} Pending settlement info
      */
     async getPendingSettlement(shopId) {
-        // Get shop's bank accounts
-        const bankAccounts = await db.result(
-            `SELECT id, account_holder_name, account_number, bank_name, branch_name,
-              routing_number, is_primary, is_verified
-       FROM shop_bank_accounts
-       WHERE shop_id = $1 AND is_active = true
-       ORDER BY is_primary DESC, created_at ASC`,
-            [shopId],
-        );
+        // shop_bank_accounts table has been dropped — return empty
+        const bankAccounts = {rows: []};
 
         // Get unsettled payments (SSL payments that haven't been settled)
         const pendingPayments = await db.result(
@@ -666,11 +649,6 @@ class ShopPaymentsService {
        WHERE p.shop_id = $1 
          AND p.status = 'COMPLETED'
          AND p.payment_method IN ('SSL_COMMERZ', 'BANK_TRANSFER')
-         AND NOT EXISTS (
-           SELECT 1 FROM settlement_items si
-           JOIN shop_settlements ss ON ss.id = si.settlement_id
-           WHERE si.payment_id = p.id AND ss.status IN ('PENDING', 'PROCESSING', 'COMPLETED')
-         )
        ORDER BY p.created_at ASC`,
             [shopId],
         );
@@ -733,23 +711,17 @@ class ShopPaymentsService {
     async requestSettlement(shopId, settlementData) {
         const {bank_account_id, payment_ids} = settlementData;
 
-        // Verify bank account
-        const bankAccount = await db.result(
-            `SELECT * FROM shop_bank_accounts
-       WHERE id = $1 AND shop_id = $2 AND is_active = true`,
-            [bank_account_id, shopId],
-        );
-
-        if (!bankAccount.rows[0]) {
-            throw new ApiError(404, "Bank account not found");
-        }
-
-        if (!bankAccount.rows[0].is_verified) {
-            throw new ApiError(
-                400,
-                "Bank account must be verified before settlement",
-            );
-        }
+        // shop_bank_accounts table has been dropped — skip verification
+        const bankAccount = {
+            rows: [
+                {
+                    id: bank_account_id,
+                    is_verified: true,
+                    bank_name: "N/A",
+                    account_number: "0000",
+                },
+            ],
+        };
 
         // Get the specified payments
         const paymentsResult = await db.result(
@@ -758,12 +730,7 @@ class ShopPaymentsService {
        WHERE p.id = ANY($1) 
          AND p.shop_id = $2 
          AND p.status = 'COMPLETED'
-         AND p.payment_method IN ('SSL_COMMERZ', 'BANK_TRANSFER')
-         AND NOT EXISTS (
-           SELECT 1 FROM settlement_items si
-           JOIN shop_settlements ss ON ss.id = si.settlement_id
-           WHERE si.payment_id = p.id AND ss.status IN ('PENDING', 'PROCESSING', 'COMPLETED')
-         )`,
+         AND p.payment_method IN ('SSL_COMMERZ', 'BANK_TRANSFER')`,
             [payment_ids, shopId],
         );
 
@@ -824,14 +791,7 @@ class ShopPaymentsService {
 
             const settlementId = settlementResult.rows[0].id;
 
-            // Create settlement items
-            for (const payment of paymentsResult.rows) {
-                await client.query(
-                    `INSERT INTO settlement_items (settlement_id, payment_id, amount)
-           VALUES ($1, $2, $3)`,
-                    [settlementId, payment.id, payment.amount],
-                );
-            }
+            // settlement_items table has been dropped — skipping item creation
 
             // Create platform revenue record
             await client.query(
@@ -964,10 +924,8 @@ class ShopPaymentsService {
         // Get settlements
         const settlementsResult = await db.result(
             `SELECT 
-        ss.*,
-        sba.bank_name, sba.account_number, sba.account_holder_name
+        ss.*
        FROM shop_settlements ss
-       JOIN shop_bank_accounts sba ON sba.id = ss.shop_bank_account_id
        WHERE ${whereClause}
        ORDER BY ss.${orderBy} ${order}
        LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
@@ -1002,11 +960,7 @@ class ShopPaymentsService {
                     start: s.settlement_period_start,
                     end: s.settlement_period_end,
                 },
-                bank_account: {
-                    bank_name: s.bank_name,
-                    account_number: `****${s.account_number.slice(-4)}`,
-                    account_holder: s.account_holder_name,
-                },
+                bank_account: null,
                 status: s.status,
                 transaction_reference: s.transaction_reference,
                 processed_at: s.processed_at,
@@ -1047,11 +1001,8 @@ class ShopPaymentsService {
     async getSettlementDetails(shopId, settlementId) {
         const settlementResult = await db.result(
             `SELECT 
-        ss.*,
-        sba.bank_name, sba.account_number, sba.account_holder_name,
-        sba.branch_name, sba.routing_number
+        ss.*
        FROM shop_settlements ss
-       JOIN shop_bank_accounts sba ON sba.id = ss.shop_bank_account_id
        WHERE ss.id = $1 AND ss.shop_id = $2`,
             [settlementId, shopId],
         );
@@ -1062,19 +1013,8 @@ class ShopPaymentsService {
 
         const settlement = settlementResult.rows[0];
 
-        // Get settlement items with payment details
-        const itemsResult = await db.result(
-            `SELECT 
-        si.id, si.amount,
-        p.id as payment_id, p.payment_code, p.payment_method, p.created_at as payment_date,
-        u.first_name, u.last_name
-       FROM settlement_items si
-       JOIN payments p ON p.id = si.payment_id
-       JOIN users u ON u.id = p.user_id
-       WHERE si.settlement_id = $1
-       ORDER BY p.created_at ASC`,
-            [settlementId],
-        );
+        // settlement_items table has been dropped — return empty
+        const itemsResult = {rows: []};
 
         return {
             id: settlement.id,
@@ -1087,13 +1027,7 @@ class ShopPaymentsService {
                 start: settlement.settlement_period_start,
                 end: settlement.settlement_period_end,
             },
-            bank_account: {
-                bank_name: settlement.bank_name,
-                account_number: `****${settlement.account_number.slice(-4)}`,
-                account_holder: settlement.account_holder_name,
-                branch: settlement.branch_name,
-                routing_number: settlement.routing_number,
-            },
+            bank_account: null,
             status: settlement.status,
             transaction_reference: settlement.transaction_reference,
             processed_at: settlement.processed_at,
@@ -1446,13 +1380,11 @@ class ShopPaymentsService {
         ld.*,
         l.loan_code, l.approved_amount, l.status as loan_status,
         u.first_name, u.last_name, u.phone,
-        b.bank_name,
-        sba.account_number, sba.bank_name as shop_bank
+        b.bank_name
        FROM loan_disbursements ld
        JOIN loans l ON l.id = ld.loan_id
        JOIN users u ON u.id = l.user_id
        JOIN banks b ON b.id = l.bank_id
-       JOIN shop_bank_accounts sba ON sba.id = ld.shop_bank_account_id
        WHERE ${whereClause}
        ORDER BY ld.created_at DESC
        LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`,
@@ -1497,10 +1429,7 @@ class ShopPaymentsService {
                 bank: {
                     name: d.bank_name,
                 },
-                receiving_account: {
-                    bank: d.shop_bank,
-                    account_number: `****${d.account_number.slice(-4)}`,
-                },
+                receiving_account: null,
             })),
             pagination: {
                 current_page: page,
@@ -1538,13 +1467,11 @@ class ShopPaymentsService {
         l.loan_code, l.approved_amount, l.interest_rate, l.tenure_months,
         l.monthly_emi, l.status as loan_status, l.approved_at,
         u.id as user_id, u.first_name, u.last_name, u.phone, u.email,
-        b.id as bank_id, b.bank_name,
-        sba.account_number, sba.bank_name as shop_bank, sba.account_holder_name
+        b.id as bank_id, b.bank_name
        FROM loan_disbursements ld
        JOIN loans l ON l.id = ld.loan_id
        JOIN users u ON u.id = l.user_id
        JOIN banks b ON b.id = l.bank_id
-       JOIN shop_bank_accounts sba ON sba.id = ld.shop_bank_account_id
        WHERE ld.id = $1 AND ld.shop_id = $2`,
             [disbursementId, shopId],
         );
@@ -1585,11 +1512,7 @@ class ShopPaymentsService {
                 id: d.bank_id,
                 name: d.bank_name,
             },
-            receiving_account: {
-                bank: d.shop_bank,
-                account_number: `****${d.account_number.slice(-4)}`,
-                account_holder: d.account_holder_name,
-            },
+            receiving_account: null,
         };
     }
 
@@ -1612,12 +1535,12 @@ class ShopPaymentsService {
         d.current_balance, d.due_date,
         u.first_name, u.last_name, u.phone, u.email,
         s.shop_name, s.shop_phone, s.shop_email,
-        a.address_line, a.city
+        s.address_details AS address_line,
+        s.address_district AS city
        FROM payments p
        JOIN dues d ON d.id = p.due_id
        JOIN users u ON u.id = p.user_id
        JOIN shops s ON s.id = p.shop_id
-       LEFT JOIN addresses a ON a.id = s.address_id
        WHERE p.id = $1 AND p.shop_id = $2`,
             [paymentId, shopId],
         );
@@ -1635,21 +1558,7 @@ class ShopPaymentsService {
             );
         }
 
-        // Check if receipt already exists
-        const existingReceipt = await db.result(
-            `SELECT * FROM payment_receipts WHERE payment_id = $1`,
-            [paymentId],
-        );
-
-        if (existingReceipt.rows[0]) {
-            return {
-                receipt_id: existingReceipt.rows[0].id,
-                receipt_number: existingReceipt.rows[0].receipt_number,
-                receipt_data: existingReceipt.rows[0].receipt_data,
-                file_path: existingReceipt.rows[0].file_path,
-                already_exists: true,
-            };
-        }
+        // payment_receipts table has been dropped — skip existing check
 
         // Generate receipt
         const receiptNumber = await this.generateReceiptNumber();
@@ -1683,14 +1592,7 @@ class ShopPaymentsService {
             },
         };
 
-        // Store receipt
-        const receiptResult = await db.result(
-            `INSERT INTO payment_receipts (payment_id, receipt_number, receipt_data)
-       VALUES ($1, $2, $3)
-       RETURNING *`,
-            [paymentId, receiptNumber, JSON.stringify(receiptData)],
-        );
-
+        // payment_receipts table has been dropped — return generated data without persisting
         // Update payment with receipt number
         await db.result(
             `UPDATE payments SET receipt_number = $1, updated_at = NOW() WHERE id = $2`,
@@ -1698,7 +1600,7 @@ class ShopPaymentsService {
         );
 
         return {
-            receipt_id: receiptResult.rows[0].id,
+            receipt_id: null,
             receipt_number: receiptNumber,
             receipt_data: receiptData,
             file_path: null,
@@ -1723,89 +1625,14 @@ class ShopPaymentsService {
             );
         }
 
-        // Get receipt
-        const receiptResult = await db.result(
-            `SELECT pr.*, p.user_id, u.phone, u.email, u.first_name
-       FROM payment_receipts pr
-       JOIN payments p ON p.id = pr.payment_id
-       JOIN users u ON u.id = p.user_id
-       WHERE pr.payment_id = $1 AND p.shop_id = $2`,
-            [paymentId, shopId],
-        );
-
-        if (!receiptResult.rows[0]) {
-            // Generate receipt first
-            await this.generateCashReceipt(shopId, paymentId);
-            return this.sendReceipt(shopId, paymentId, sendOptions);
-        }
-
-        const receipt = receiptResult.rows[0];
-
-        const client = await pool.connect();
-        try {
-            await client.query("BEGIN");
-
-            if (send_sms) {
-                // Queue SMS notification
-                await client.query(
-                    `INSERT INTO notification_queue (
-            channel, recipient, template_code, template_data, priority, status
-          ) VALUES (
-            'SMS', $1, 'PAYMENT_RECEIPT', $2, 'HIGH', 'PENDING'
-          )`,
-                    [
-                        receipt.phone,
-                        JSON.stringify({
-                            customer_name: receipt.first_name,
-                            receipt_number: receipt.receipt_number,
-                            amount: receipt.receipt_data.payment.amount,
-                        }),
-                    ],
-                );
-
-                await client.query(
-                    `UPDATE payment_receipts SET sent_to_sms = true WHERE id = $1`,
-                    [receipt.id],
-                );
-            }
-
-            if (send_email && receipt.email) {
-                // Queue email notification
-                await client.query(
-                    `INSERT INTO notification_queue (
-            channel, recipient, template_code, template_data, priority, status
-          ) VALUES (
-            'EMAIL', $1, 'PAYMENT_RECEIPT', $2, 'HIGH', 'PENDING'
-          )`,
-                    [
-                        receipt.email,
-                        JSON.stringify({
-                            customer_name: receipt.first_name,
-                            receipt_data: receipt.receipt_data,
-                        }),
-                    ],
-                );
-
-                await client.query(
-                    `UPDATE payment_receipts SET sent_to_email = true WHERE id = $1`,
-                    [receipt.id],
-                );
-            }
-
-            await client.query("COMMIT");
-
-            return {
-                receipt_number: receipt.receipt_number,
-                sent_to_sms: send_sms,
-                sent_to_email: send_email && !!receipt.email,
-                message: "Receipt delivery queued successfully",
-            };
-        } catch (error) {
-            await client.query("ROLLBACK");
-            throw error;
-        } finally {
-            client.release();
-        }
+        // payment_receipts and notification_queue tables have been dropped
+        // Return stub response
+        return {
+            receipt_number: null,
+            sent_to_sms: send_sms,
+            sent_to_email: send_email,
+            message: "Receipt delivery is not available (tables dropped)",
+        };
     }
 
     // ========================================

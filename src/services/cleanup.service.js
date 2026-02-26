@@ -104,13 +104,13 @@ class CleanupService {
     }
 
     /**
-     * Delete expired password reset tokens
+     * Delete expired password reset tokens (now stored in otp_verifications)
      */
     static async cleanupExpiredPasswordResets() {
         try {
             const result = await db.result(
-                `DELETE FROM password_resets 
-                 WHERE expires_at < NOW() OR is_used = TRUE`,
+                `DELETE FROM otp_verifications 
+                 WHERE purpose = 'RESET_TOKEN' AND (expires_at < NOW() OR is_used = TRUE)`,
             );
 
             if (result.rowCount > 0) {
@@ -135,7 +135,7 @@ class CleanupService {
     static async cleanupExpiredSessions() {
         try {
             const result = await db.result(
-                `DELETE FROM user_sessions 
+                `DELETE FROM sessions
                  WHERE expires_at < NOW() OR is_active = FALSE`,
             );
 
@@ -214,11 +214,13 @@ class CleanupService {
                     await db.none(
                         `INSERT INTO transaction_logs (
                             entity_type, entity_id, action, old_status, new_status,
-                            changed_by_type, description
+                            changed_by_type, shop_id, user_id, description
                          ) VALUES ('DUE', $1, 'AUTO_CANCELLED', 'PENDING_APPROVAL', 'CANCELLED', 'SYSTEM',
-                            $2)`,
+                            $2, $3, $4)`,
                         [
                             due.id,
+                            due.shop_id,
+                            due.user_id,
                             `No response within ${hours} hours. Due: ${due.due_code}, Amount: ৳${due.original_amount}`,
                         ],
                     );

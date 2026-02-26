@@ -278,13 +278,11 @@ class UserService {
                 ],
             );
 
-            // 2. Create present address
-            const presentAddr = await t.one(
-                `INSERT INTO addresses (
-                    entity_type, entity_id, division, district, thana,
-                    post_office, detailed_address
-                ) VALUES ('USER_PRESENT', $1, $2, $3, $4, $5, $6)
-                RETURNING id`,
+            // 2. Create present address in user_addresses
+            await t.none(
+                `INSERT INTO user_addresses
+                    (user_id, address_type, division, district, thana, post_office, detailed_address)
+                 VALUES ($1, 'PRESENT', $2, $3, $4, $5, $6)`,
                 [
                     newUser.id,
                     present_address.division,
@@ -295,13 +293,11 @@ class UserService {
                 ],
             );
 
-            // 3. Create permanent address
-            const permanentAddr = await t.one(
-                `INSERT INTO addresses (
-                    entity_type, entity_id, division, district, thana,
-                    post_office, detailed_address
-                ) VALUES ('USER_PERMANENT', $1, $2, $3, $4, $5, $6)
-                RETURNING id`,
+            // 3. Create permanent address in user_addresses
+            await t.none(
+                `INSERT INTO user_addresses
+                    (user_id, address_type, division, district, thana, post_office, detailed_address)
+                 VALUES ($1, 'PERMANENT', $2, $3, $4, $5, $6)`,
                 [
                     newUser.id,
                     permanentAddrData.division,
@@ -312,12 +308,6 @@ class UserService {
                 ],
             );
 
-            // 4. Update user with address IDs
-            await t.none(
-                `UPDATE users SET present_address_id = $1, permanent_address_id = $2 WHERE id = $3`,
-                [presentAddr.id, permanentAddr.id, newUser.id],
-            );
-
             // 5. Save NID documents (Cloudinary URLs)
             const nidFrontPath =
                 nidFiles.nid_front.cloudinaryUrl || nidFiles.nid_front.path;
@@ -325,8 +315,8 @@ class UserService {
                 nidFiles.nid_back.cloudinaryUrl || nidFiles.nid_back.path;
 
             await t.none(
-                `INSERT INTO user_documents (user_id, document_type, file_path, file_size, mime_type)
-                 VALUES ($1, 'NID_FRONT', $2, $3, $4)`,
+                `INSERT INTO documents (entity_type, entity_id, document_type, file_path, file_size, mime_type)
+                 VALUES ('USER', $1, 'NID_FRONT', $2, $3, $4)`,
                 [
                     newUser.id,
                     nidFrontPath,
@@ -336,8 +326,8 @@ class UserService {
             );
 
             await t.none(
-                `INSERT INTO user_documents (user_id, document_type, file_path, file_size, mime_type)
-                 VALUES ($1, 'NID_BACK', $2, $3, $4)`,
+                `INSERT INTO documents (entity_type, entity_id, document_type, file_path, file_size, mime_type)
+                 VALUES ('USER', $1, 'NID_BACK', $2, $3, $4)`,
                 [
                     newUser.id,
                     nidBackPath,
@@ -533,13 +523,12 @@ class UserService {
             };
         }
 
-        // For PASSWORD_RESET: generate a fresh reset token so the frontend
-        // can proceed to the reset-password page without needing the email link
+        // For PASSWORD_RESET: generate a fresh short-lived reset token stored in otp_verifications
         if (purpose === "PASSWORD_RESET") {
             // Invalidate any existing unused reset tokens
             await db.none(
-                `UPDATE password_resets SET is_used = TRUE 
-                 WHERE entity_id = $1 AND is_used = FALSE`,
+                `UPDATE otp_verifications SET is_used = TRUE 
+                 WHERE entity_id = $1 AND purpose = 'RESET_TOKEN' AND is_used = FALSE`,
                 [resolvedEntityId],
             );
 
@@ -549,8 +538,8 @@ class UserService {
             const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
             await db.none(
-                `INSERT INTO password_resets (entity_type, entity_id, token, expires_at)
-                 VALUES ($1, $2, $3, $4)`,
+                `INSERT INTO otp_verifications (entity_type, entity_id, code, expires_at, purpose, channel)
+                 VALUES ($1, $2, $3, $4, 'RESET_TOKEN', 'EMAIL')`,
                 [entity_type, resolvedEntityId, resetTokenHash, expiresAt],
             );
 
@@ -655,10 +644,11 @@ class UserService {
     ) {
         // Find user by email, phone, or username
         const user = await db.oneOrNone(
-            `SELECT id, first_name, last_name, email, phone, username, password_hash, status, 
-                    failed_login_attempts, lockout_until, profile_photo
-             FROM users 
-             WHERE email = $1 OR phone = $1 OR username = $1`,
+            `SELECT u.id, u.first_name, u.last_name, u.email, u.phone, u.username, u.password_hash, u.status,
+                    al.failed_attempts, al.locked_until, u.profile_photo
+             FROM users u
+             LEFT JOIN account_lockouts al ON al.entity_type = 'USER' AND al.entity_id = u.id
+             WHERE u.email = $1 OR u.phone = $1 OR u.username = $1`,
             [identifier.toLowerCase()],
         );
 
@@ -676,7 +666,7 @@ class UserService {
         }
 
         // Check if account is locked
-        if (user.lockout_until && new Date() < new Date(user.lockout_until)) {
+        if (user.locked_until && new Date() < new Date(user.locked_until)) {
             throw ApiError.forbidden(
                 "Account is temporarily locked. Please try again later.",
             );
@@ -712,18 +702,22 @@ class UserService {
         );
 
         if (!isPasswordValid) {
-            // Increment failed attempts
-            const failedAttempts = (user.failed_login_attempts || 0) + 1;
-            let lockoutUntil = null;
-
-            // Lock account after 5 failed attempts for 30 minutes
-            if (failedAttempts >= 5) {
-                lockoutUntil = new Date(Date.now() + 30 * 60 * 1000);
-            }
-
-            await db.none(
-                "UPDATE users SET failed_login_attempts = $1, lockout_until = $2 WHERE id = $3",
-                [failedAttempts, lockoutUntil, user.id],
+            const lockoutResult = await db.one(
+                `INSERT INTO account_lockouts (entity_type, entity_id, failed_attempts, locked_until, last_failed_at, updated_at)
+                 VALUES ('USER', $1, 1,
+                   CASE WHEN 1 >= 5 THEN NOW() + INTERVAL '30 minutes' ELSE NULL END,
+                   NOW(), NOW())
+                 ON CONFLICT (entity_type, entity_id) DO UPDATE SET
+                   failed_attempts = account_lockouts.failed_attempts + 1,
+                   locked_until    = CASE
+                     WHEN account_lockouts.failed_attempts + 1 >= 5
+                     THEN NOW() + INTERVAL '30 minutes'
+                     ELSE account_lockouts.locked_until
+                   END,
+                   last_failed_at  = NOW(),
+                   updated_at      = NOW()
+                 RETURNING failed_attempts, locked_until`,
+                [user.id],
             );
 
             // Log failed attempt
@@ -737,7 +731,7 @@ class UserService {
                 failureReason: "INVALID_PASSWORD",
             });
 
-            if (lockoutUntil) {
+            if (lockoutResult.locked_until) {
                 throw ApiError.forbidden(
                     "Too many failed attempts. Account locked for 30 minutes.",
                 );
@@ -748,9 +742,7 @@ class UserService {
 
         // Reset failed attempts upon successful password check
         await db.none(
-            `UPDATE users 
-             SET failed_login_attempts = 0, lockout_until = NULL
-             WHERE id = $1`,
+            "DELETE FROM account_lockouts WHERE entity_type = 'USER' AND entity_id = $1",
             [user.id],
         );
 
@@ -809,9 +801,9 @@ class UserService {
         );
 
         const session = await db.one(
-            `INSERT INTO user_sessions (
-                id, user_id, device_info, ip_address, user_agent, remember_me, expires_at
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+            `INSERT INTO sessions (
+                id, actor_type, actor_id, device_info, ip_address, user_agent, remember_me, expires_at
+            ) VALUES ($1, 'USER', $2, $3, $4, $5, $6, $7)
             RETURNING id, created_at`,
             [
                 tokenHash.substring(0, 255),
@@ -868,64 +860,10 @@ class UserService {
      * We track by device_token or push_token when available.
      */
     static async upsertDevice(userId, deviceInfo, ipAddress = null) {
-        try {
-            const deviceToken = deviceInfo.device_token || null;
-            const pushToken = deviceInfo.push_token || null;
-
-            // If we have a device_token or push_token, try to update existing record
-            if (deviceToken || pushToken) {
-                const token = deviceToken || pushToken;
-
-                // Try to update existing device with this token
-                const result = await db.result(
-                    `UPDATE user_devices 
-                     SET last_active_at = NOW(),
-                         updated_at = NOW(),
-                         device_name = COALESCE($2, device_name),
-                         device_os = COALESCE($3, device_os),
-                         browser = COALESCE($4, browser),
-                         ip_address = COALESCE($5, ip_address)
-                     WHERE user_id = $1 AND (device_token = $6 OR push_token = $6)`,
-                    [
-                        userId,
-                        deviceInfo.device_name,
-                        deviceInfo.device_os || deviceInfo.os,
-                        deviceInfo.browser,
-                        ipAddress,
-                        token,
-                    ],
-                );
-
-                if (result.rowCount > 0) return;
-            }
-
-            // Insert new device record - schema columns validated
-            await db.none(
-                `INSERT INTO user_devices (
-                    user_id, device_name, device_type, device_os, 
-                    device_token, push_token, browser, ip_address, 
-                    is_trusted, last_active_at, is_active
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, NOW(), true)`,
-                [
-                    userId,
-                    deviceInfo.device_name || "Unknown Device",
-                    deviceInfo.device_type || "OTHER",
-                    deviceInfo.device_os || deviceInfo.os || null,
-                    deviceToken,
-                    pushToken,
-                    deviceInfo.browser || null,
-                    ipAddress,
-                ],
-            );
-
-            logger.info(
-                `Device registered for user ${userId}: ${
-                    deviceInfo.device_name || "Unknown"
-                }`,
-            );
-        } catch (error) {
-            logger.error("Failed to upsert device:", error);
-        }
+        // user_devices table has been dropped — skip device tracking
+        logger.debug(
+            `Device tracking skipped for user ${userId} (user_devices table removed)`,
+        );
     }
 
     /**
@@ -956,8 +894,8 @@ class UserService {
         // Check if session exists
         const tokenHash = TokenService.hashToken(refreshToken);
         const session = await db.oneOrNone(
-            `SELECT id FROM user_sessions 
-             WHERE id = $1 AND user_id = $2 AND is_active = TRUE AND expires_at > NOW()`,
+            `SELECT id FROM sessions
+             WHERE id = $1 AND actor_type = 'USER' AND actor_id = $2 AND is_active = TRUE AND expires_at > NOW()`,
             [tokenHash.substring(0, 255), user.id],
         );
 
@@ -974,7 +912,7 @@ class UserService {
 
         // Update session activity
         await db.none(
-            "UPDATE user_sessions SET last_activity = NOW() WHERE id = $1",
+            "UPDATE sessions SET last_activity = NOW() WHERE id = $1",
             [session.id],
         );
 
@@ -1003,7 +941,7 @@ class UserService {
         if (logoutAllDevices) {
             // Invalidate all sessions
             await db.none(
-                "UPDATE user_sessions SET is_active = FALSE WHERE user_id = $1",
+                "UPDATE sessions SET is_active = FALSE WHERE actor_type = 'USER' AND actor_id = $1",
                 [userId],
             );
             logger.info(`User logged out from all devices: ${userId}`);
@@ -1012,7 +950,7 @@ class UserService {
             const tokenHash = TokenService.hashToken(refreshToken);
 
             await db.none(
-                "UPDATE user_sessions SET is_active = FALSE WHERE id = $1 AND user_id = $2",
+                "UPDATE sessions SET is_active = FALSE WHERE id = $1 AND actor_type = 'USER' AND actor_id = $2",
                 [tokenHash.substring(0, 255), userId],
             );
             logger.info(`User logged out: ${userId}`);
@@ -1047,8 +985,8 @@ class UserService {
 
         // Check for recent password reset requests (prevent spam)
         const recentReset = await db.oneOrNone(
-            `SELECT id FROM password_resets 
-             WHERE entity_id = $1 AND created_at > NOW() - INTERVAL '5 minutes'`,
+            `SELECT id FROM otp_verifications 
+             WHERE entity_id = $1 AND purpose = 'RESET_TOKEN' AND created_at > NOW() - INTERVAL '5 minutes'`,
             [user.id],
         );
 
@@ -1063,8 +1001,8 @@ class UserService {
 
         // Invalidate any existing unused reset tokens for this user
         await db.none(
-            `UPDATE password_resets SET is_used = TRUE 
-             WHERE entity_id = $1 AND is_used = FALSE`,
+            `UPDATE otp_verifications SET is_used = TRUE 
+             WHERE entity_id = $1 AND purpose = 'RESET_TOKEN' AND is_used = FALSE`,
             [user.id],
         );
 
@@ -1075,8 +1013,8 @@ class UserService {
 
         // Store reset token
         await db.none(
-            `INSERT INTO password_resets (entity_type, entity_id, token, expires_at)
-             VALUES ('USER', $1, $2, $3)`,
+            `INSERT INTO otp_verifications (entity_type, entity_id, code, expires_at, purpose, channel)
+             VALUES ('USER', $1, $2, $3, 'RESET_TOKEN', 'EMAIL')`,
             [user.id, resetTokenHash, expiresAt],
         );
 
@@ -1134,8 +1072,8 @@ class UserService {
 
         // Find valid reset token for this specific user
         const resetRecord = await db.oneOrNone(
-            `SELECT id, entity_id FROM password_resets
-             WHERE token = $1 AND entity_id = $2 AND is_used = FALSE AND expires_at > NOW()`,
+            `SELECT id, entity_id FROM otp_verifications
+             WHERE code = $1 AND entity_id = $2 AND purpose = 'RESET_TOKEN' AND is_used = FALSE AND expires_at > NOW()`,
             [tokenHash, user.id],
         );
 
@@ -1154,13 +1092,13 @@ class UserService {
 
         // Mark token as used
         await db.none(
-            "UPDATE password_resets SET is_used = TRUE WHERE id = $1",
+            "UPDATE otp_verifications SET is_used = TRUE WHERE id = $1",
             [resetRecord.id],
         );
 
         // Invalidate all sessions (security measure)
         await db.none(
-            "UPDATE user_sessions SET is_active = FALSE WHERE user_id = $1",
+            "UPDATE sessions SET is_active = FALSE WHERE actor_type = 'USER' AND actor_id = $1",
             [resetRecord.entity_id],
         );
 

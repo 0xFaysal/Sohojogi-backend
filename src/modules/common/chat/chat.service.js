@@ -568,7 +568,7 @@ class ChatService {
                 throw ApiError.notFound("Conversation not found");
             }
 
-            // Add to blocked list (store in user_preferences for USER, shop_settings for SHOP, etc.)
+            // Add to blocked list (store in users table for USER, shop_settings for SHOP, etc.)
             await this._addToBlockList(
                 blockerType,
                 blockerId,
@@ -939,15 +939,15 @@ class ChatService {
     _getPreferencesTable(type) {
         switch (type) {
             case "USER":
-                return "user_preferences";
+                return "users"; // user_preferences table dropped
             case "SHOP":
                 return "shop_settings";
             case "BANK":
-                return "bank_settings";
+                return "banks";
             case "ADMIN":
                 return "admin_preferences";
             default:
-                return "user_preferences";
+                return "users"; // user_preferences table dropped
         }
     }
 
@@ -961,7 +961,7 @@ class ChatService {
             case "SHOP":
                 return "shop_id";
             case "BANK":
-                return "bank_id";
+                return "id";
             case "ADMIN":
                 return "admin_id";
             default:

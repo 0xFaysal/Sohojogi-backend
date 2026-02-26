@@ -19,23 +19,6 @@ class OtpService {
     }
 
     /**
-     * Map purpose to otp_type for database compatibility
-     */
-    static purposeToOtpType(purpose) {
-        const mapping = {
-            REGISTRATION: "EMAIL_VERIFY", // Defaulting registration to email verify
-            LOGIN: "LOGIN_2FA",
-            PASSWORD_RESET: "PASSWORD_RESET",
-            PHONE_CHANGE: "PHONE_VERIFY",
-            EMAIL_CHANGE: "EMAIL_VERIFY",
-            ACCOUNT_DELETION: "EMAIL_VERIFY",
-            "2FA": "LOGIN_2FA",
-            LOGIN_2FA: "LOGIN_2FA",
-        };
-        return mapping[purpose] || "EMAIL_VERIFY";
-    }
-
-    /**
      * Create OTP record in database (supports transaction)
      */
     static async createOtp({
@@ -48,7 +31,6 @@ class OtpService {
         expiryMinutes,
     }) {
         const dbConn = t || db; // Use existing transaction or global db
-        const otpType = this.purposeToOtpType(purpose);
 
         // 1. Invalidate previous OTPs for this purpose
         await dbConn.none(
@@ -69,16 +51,14 @@ class OtpService {
         }
 
         // 3. Insert new OTP
-        // Fixed: Added purpose column insert and fixed parameter count
         await dbConn.none(
             `INSERT INTO otp_verifications (
-                entity_type, entity_id, otp_code, otp_type, sent_to, expires_at, purpose, channel
-            ) VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '${finalExpiry} minutes', $6, $7)`,
+                entity_type, entity_id, code, sent_to, expires_at, purpose, channel
+            ) VALUES ($1, $2, $3, $4, NOW() + INTERVAL '${finalExpiry} minutes', $5, $6)`,
             [
                 entityType,
                 entityId,
                 otpCode,
-                otpType,
                 sentTo,
                 purpose,
                 channel || "EMAIL",
@@ -102,16 +82,14 @@ class OtpService {
         t,
         expiryMinutes,
     }) {
-        const otpType = this.purposeToOtpType(purpose);
-
-        // Rate limiting check (3 OTPs per hour)
+        // Rate limiting check
         // Only run this check if not inside a registration transaction (new users don't have history)
         if (purpose !== "REGISTRATION") {
             const recentOtps = await db.one(
                 `SELECT COUNT(*) as count FROM otp_verifications
-                 WHERE entity_type = $1 AND entity_id = $2 AND otp_type = $3
+                 WHERE entity_type = $1 AND entity_id = $2 AND purpose = $3
                  AND created_at > NOW() - INTERVAL '1 hour'`,
-                [entityType, entityId, otpType],
+                [entityType, entityId, purpose],
             );
 
             if (
@@ -164,13 +142,12 @@ class OtpService {
             }
         }
 
-        // TODO: Add SMS integration here
-
         return {
             sent: true,
-            channel,
-            message: `OTP sent to your ${channel === "SMS" ? "phone" : "email"}`,
-            expires_in: (otpType === "LOGIN_2FA" ? 5 : 10) * 60,
+            channel: "EMAIL",
+            message: "OTP sent to your email",
+            expires_in:
+                (purpose === "LOGIN" || purpose === "2FA" ? 5 : 10) * 60,
         };
     }
 
@@ -178,21 +155,18 @@ class OtpService {
      * Verify OTP Code
      */
     static async verifyOtp({entityType, entityId, otpCode, purpose}) {
-        const otpType = this.purposeToOtpType(purpose);
-
         // Find valid OTP
-        // Fixed: SELECT id instead of otp_id
         const otpRecord = await db.oneOrNone(
-            `SELECT id, otp_code, attempts, expires_at, otp_type,
+            `SELECT id, code, attempts, expires_at,
                     (expires_at < NOW()) as is_expired
              FROM otp_verifications
              WHERE entity_type = $1 
                AND entity_id = $2 
-               AND (purpose = $3 OR otp_type = $4) -- Flexible check
+               AND purpose = $3
                AND is_used = FALSE
              ORDER BY created_at DESC
              LIMIT 1`,
-            [entityType, entityId, purpose, otpType],
+            [entityType, entityId, purpose],
         );
 
         if (!otpRecord) {
@@ -209,9 +183,9 @@ class OtpService {
         const totalFailedAttempts = await db.one(
             `SELECT COALESCE(SUM(attempts), 0) as total_attempts 
              FROM otp_verifications 
-             WHERE entity_id = $1 AND otp_type = $2 
+             WHERE entity_id = $1 AND purpose = $2 
                AND created_at > NOW() - INTERVAL '1 hour'`,
-            [entityId, otpType],
+            [entityId, purpose],
         );
 
         const maxTotalAttempts =
@@ -232,7 +206,7 @@ class OtpService {
 
         // Verify code (Time-safe)
         const otpMatches = crypto.timingSafeEqual(
-            Buffer.from(otpRecord.otp_code.toString()),
+            Buffer.from(otpRecord.code.toString()),
             Buffer.from(otpCode.toString()),
         );
 

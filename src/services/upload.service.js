@@ -322,10 +322,10 @@ class UploadService {
         const filePath = file.cloudinaryUrl || file.path;
 
         const document = await db.one(
-            `INSERT INTO user_documents (
-                user_id, document_type, file_path, file_size, mime_type
-            ) VALUES ($1, $2, $3, $4, $5)
-            RETURNING id, user_id, document_type, file_path, verification_status, created_at`,
+            `INSERT INTO documents (
+                entity_type, entity_id, document_type, file_path, file_size, mime_type
+            ) VALUES ('USER', $1, $2, $3, $4, $5)
+            RETURNING id, entity_id, document_type, file_path, verification_status, created_at`,
             [userId, documentType, filePath, file.size, file.mimetype],
         );
 
@@ -340,8 +340,8 @@ class UploadService {
         let query = `
             SELECT id, document_type, file_path, file_size, mime_type,
                    verification_status, verified_at, rejection_reason, created_at
-            FROM user_documents
-            WHERE user_id = $1
+            FROM documents
+            WHERE entity_type = 'USER' AND entity_id = $1
         `;
         const params = [userId];
 
@@ -365,7 +365,7 @@ class UploadService {
         rejectionReason = null,
     ) {
         const document = await db.oneOrNone(
-            `UPDATE user_documents SET
+            `UPDATE documents SET
                 verification_status = $1,
                 verified_by = $2,
                 verified_at = CASE WHEN $1 = 'VERIFIED' THEN NOW() ELSE NULL END,
@@ -387,7 +387,7 @@ class UploadService {
      */
     static async deleteDocument(documentId) {
         const document = await db.oneOrNone(
-            "SELECT id, file_path FROM user_documents WHERE id = $1",
+            "SELECT id, file_path FROM documents WHERE id = $1",
             [documentId],
         );
 
@@ -399,7 +399,7 @@ class UploadService {
         await deleteFromCloudinary(document.file_path);
 
         // Delete database record
-        await db.none("DELETE FROM user_documents WHERE id = $1", [documentId]);
+        await db.none("DELETE FROM documents WHERE id = $1", [documentId]);
 
         logger.info(`Document deleted: ${documentId}`);
         return {deleted: true};

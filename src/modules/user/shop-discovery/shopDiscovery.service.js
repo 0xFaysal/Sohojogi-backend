@@ -64,17 +64,17 @@ class ShopDiscoveryService {
             }
 
             if (divisionId) {
-                conditions.push(`a.division = $${paramIndex++}`);
+                conditions.push(`s.address_division = $${paramIndex++}`);
                 params.push(divisionId);
             }
 
             if (districtId) {
-                conditions.push(`a.district = $${paramIndex++}`);
+                conditions.push(`s.address_district = $${paramIndex++}`);
                 params.push(districtId);
             }
 
             if (thanaId) {
-                conditions.push(`a.thana = $${paramIndex++}`);
+                conditions.push(`s.address_thana = $${paramIndex++}`);
                 params.push(thanaId);
             }
 
@@ -142,12 +142,12 @@ class ShopDiscoveryService {
           st.id as shop_type_id,
           st.type_name as shop_type,
           st.icon as shop_type_icon,
-          a.detailed_address,
-          a.division as division_name,
-          a.district as district_name,
-          a.thana as thana_name,
-          a.latitude,
-          a.longitude,
+          s.address_details  AS detailed_address,
+          s.address_division AS division_name,
+          s.address_district AS district_name,
+          s.address_thana    AS thana_name,
+          s.shop_latitude    AS latitude,
+          s.shop_longitude   AS longitude,
           COALESCE((
             SELECT AVG(r.rating) 
             FROM reviews r 
@@ -166,7 +166,6 @@ class ShopDiscoveryService {
           ${favoriteSelect}
         FROM shops s
         INNER JOIN shop_types st ON s.shop_type_id = st.id
-        INNER JOIN addresses a ON s.address_id = a.id
         ${favoriteJoin}
         WHERE ${conditions.join(" AND ")}
         ORDER BY ${sortColumn} ${order}
@@ -178,7 +177,6 @@ class ShopDiscoveryService {
         SELECT COUNT(*) as total
         FROM shops s
         INNER JOIN shop_types st ON s.shop_type_id = st.id
-        INNER JOIN addresses a ON s.address_id = a.id
         WHERE ${conditions.join(" AND ")}
       `;
 
@@ -257,13 +255,13 @@ class ShopDiscoveryService {
           st.type_name as shop_type,
           st.description as shop_type_description,
           st.icon as shop_type_icon,
-          a.detailed_address,
-          a.latitude,
-          a.longitude,
-          a.division as division_name,
-          a.district as district_name,
-          a.thana as thana_name,
-          a.post_office as post_office_name,
+          s.address_details  AS detailed_address,
+          s.shop_latitude    AS latitude,
+          s.shop_longitude   AS longitude,
+          s.address_division AS division_name,
+          s.address_district AS district_name,
+          s.address_thana    AS thana_name,
+          s.address_post_office AS post_office_name,
           COALESCE((
             SELECT AVG(r.rating) 
             FROM reviews r 
@@ -299,7 +297,6 @@ class ShopDiscoveryService {
           ${favoriteSelect}
         FROM shops s
         INNER JOIN shop_types st ON s.shop_type_id = st.id
-        INNER JOIN addresses a ON s.address_id = a.id
         LEFT JOIN customer_stats ON s.id = customer_stats.shop_id
         ${favoriteJoin}
         WHERE s.id = $1 AND s.status IN ('APPROVED', 'ACTIVE', 'EMAIL_VERIFIED')
@@ -311,28 +308,8 @@ class ShopDiscoveryService {
                 throw ApiError.notFound("Shop not found");
             }
 
-            // Fetch working hours
-            const workingHours = await db.manyOrNone(
-                `SELECT 
-          day_of_week,
-          is_open,
-          open_time,
-          close_time,
-          break_start,
-          break_end
-        FROM shop_working_hours
-        WHERE shop_id = $1
-        ORDER BY CASE day_of_week
-          WHEN 'SUNDAY' THEN 1
-          WHEN 'MONDAY' THEN 2
-          WHEN 'TUESDAY' THEN 3
-          WHEN 'WEDNESDAY' THEN 4
-          WHEN 'THURSDAY' THEN 5
-          WHEN 'FRIDAY' THEN 6
-          WHEN 'SATURDAY' THEN 7
-        END`,
-                [shopId],
-            );
+            // Working hours table has been dropped
+            const workingHours = [];
 
             return {
                 ...shop,
@@ -533,9 +510,9 @@ class ShopDiscoveryService {
           s.shop_phone,
           s.shop_logo,
           st.type_name as shop_type,
-          a.detailed_address,
-          a.district as district_name,
-          a.thana as thana_name,
+          s.address_details  AS detailed_address,
+          s.address_district AS district_name,
+          s.address_thana    AS thana_name,
           COALESCE((
             SELECT AVG(r.rating) 
             FROM reviews r 
@@ -553,7 +530,6 @@ class ShopDiscoveryService {
         FROM saved_shops ss
         INNER JOIN shops s ON ss.shop_id = s.id
         INNER JOIN shop_types st ON s.shop_type_id = st.id
-        INNER JOIN addresses a ON s.address_id = a.id
         WHERE ss.user_id = $1 AND s.status IN ('APPROVED', 'ACTIVE', 'EMAIL_VERIFIED')
         ORDER BY ss.created_at DESC
         LIMIT $2 OFFSET $3
@@ -878,8 +854,8 @@ class ShopDiscoveryService {
             // Build conditions
             const conditions = [
                 `s.status IN ('APPROVED', 'ACTIVE', 'EMAIL_VERIFIED')`,
-                `a.latitude IS NOT NULL`,
-                `a.longitude IS NOT NULL`,
+                `s.shop_latitude IS NOT NULL`,
+                `s.shop_longitude IS NOT NULL`,
             ];
             const params = [latitude, longitude];
             let paramIndex = 3;
@@ -929,11 +905,11 @@ class ShopDiscoveryService {
           s.shop_logo,
           st.type_name as shop_type,
           st.icon as shop_type_icon,
-          a.detailed_address,
-          a.latitude,
-          a.longitude,
-          a.district as district_name,
-          a.thana as thana_name,
+          s.address_details  AS detailed_address,
+          s.shop_latitude    AS latitude,
+          s.shop_longitude   AS longitude,
+          s.address_district AS district_name,
+          s.address_thana    AS thana_name,
           COALESCE((
             SELECT AVG(r.rating) 
             FROM reviews r 
@@ -950,22 +926,21 @@ class ShopDiscoveryService {
           ), 0) as review_count,
           (
             6371 * acos(
-              cos(radians($1)) * cos(radians(a.latitude)) *
-              cos(radians(a.longitude) - radians($2)) +
-              sin(radians($1)) * sin(radians(a.latitude))
+              cos(radians($1)) * cos(radians(s.shop_latitude)) *
+              cos(radians(s.shop_longitude) - radians($2)) +
+              sin(radians($1)) * sin(radians(s.shop_latitude))
             )
           ) AS distance_km
           ${favoriteSelect}
         FROM shops s
         INNER JOIN shop_types st ON s.shop_type_id = st.id
-        INNER JOIN addresses a ON s.address_id = a.id
         ${favoriteJoin}
         WHERE ${conditions.join(" AND ")}
         AND (
           6371 * acos(
-            cos(radians($1)) * cos(radians(a.latitude)) *
-            cos(radians(a.longitude) - radians($2)) +
-            sin(radians($1)) * sin(radians(a.latitude))
+            cos(radians($1)) * cos(radians(s.shop_latitude)) *
+            cos(radians(s.shop_longitude) - radians($2)) +
+            sin(radians($1)) * sin(radians(s.shop_latitude))
           )
         ) <= $${radiusParam}
         ORDER BY distance_km ASC

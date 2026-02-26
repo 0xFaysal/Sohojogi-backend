@@ -130,10 +130,10 @@ async function seed() {
             ],
         );
 
-        // 6. Log the creation in admin_audit_logs
+        // 6. Log the creation in audit_trails
         await db.none(
-            `INSERT INTO admin_audit_logs (admin_id, action_type, target_type, target_id, description, ip_address)
-             VALUES ($1, 'CREATE', 'ADMIN', $1, $2, '127.0.0.1')`,
+            `INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, entity_id, reason, ip_address)
+             VALUES ('ADMIN', $1, 'CREATE', 'ADMIN', $1, $2, '127.0.0.1')`,
             [admin.id, "Initial SUPER_ADMIN created via seed script"],
         );
 

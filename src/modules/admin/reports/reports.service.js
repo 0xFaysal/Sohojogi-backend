@@ -327,8 +327,8 @@ class AdminReportsService {
       SELECT
         (SELECT COUNT(*) FROM users WHERE created_at >= NOW() - INTERVAL '7 days') as new_7d,
         (SELECT COUNT(*) FROM users WHERE created_at >= NOW() - INTERVAL '30 days') as new_30d,
-        (SELECT COUNT(DISTINCT user_id) FROM user_sessions WHERE last_activity >= NOW() - INTERVAL '7 days') as active_7d,
-        (SELECT COUNT(DISTINCT user_id) FROM user_sessions WHERE last_activity >= NOW() - INTERVAL '30 days') as active_30d
+        (SELECT COUNT(DISTINCT actor_id) FROM sessions WHERE actor_type = 'USER' AND last_activity >= NOW() - INTERVAL '7 days') as active_7d,
+        (SELECT COUNT(DISTINCT actor_id) FROM sessions WHERE actor_type = 'USER' AND last_activity >= NOW() - INTERVAL '30 days') as active_30d
     `);
 
         // Summary
@@ -454,7 +454,7 @@ class AdminReportsService {
       SELECT 
         COUNT(*) as total_shops,
         COUNT(*) FILTER (WHERE s.status = 'ACTIVE') as active_shops,
-        COUNT(DISTINCT CASE WHEN sp.plan_code IN ('PRO', 'ENTERPRISE') THEN s.id END) as paid_shops
+        COUNT(DISTINCT CASE WHEN sp.plan_code = 'PRO' THEN s.id END) as paid_shops
       FROM shops s
       LEFT JOIN shop_subscriptions ss ON s.id = ss.shop_id AND ss.status = 'ACTIVE'
       LEFT JOIN subscription_plans sp ON ss.plan_id = sp.id

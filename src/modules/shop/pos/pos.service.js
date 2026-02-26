@@ -120,8 +120,8 @@ class ShopPOSService {
         COUNT(*) as total_sales,
         COALESCE(SUM(total_amount), 0) as total_revenue,
         COALESCE(SUM(total_amount) FILTER (WHERE payment_status = 'PAID'), 0) as cash_collected
-       FROM pos_sales
-       WHERE shop_id = $1 AND DATE(created_at) = CURRENT_DATE`,
+       FROM sales
+       WHERE shop_id = $1 AND DATE(created_at) = CURRENT_DATE AND sale_type = 'POS'`,
             [shopId],
         );
 
@@ -656,11 +656,11 @@ class ShopPOSService {
 
             // Create sale record
             const saleResult = await client.query(
-                `INSERT INTO pos_sales (
+                `INSERT INTO sales (
           sale_code, shop_id, user_id, customer_name, customer_phone,
           subtotal, discount_amount, discount_type, tax_amount, total_amount,
-          payment_status, sale_status, notes
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10, 'COMPLETED', $11)
+          payment_status, sale_status, notes, sale_type
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10, 'COMPLETED', $11, 'POS')
         RETURNING *`,
                 [
                     saleCode,
@@ -683,7 +683,7 @@ class ShopPOSService {
             // Create sale items and deduct inventory
             for (const item of processedItems) {
                 await client.query(
-                    `INSERT INTO pos_sale_items (
+                    `INSERT INTO sale_items (
             sale_id, product_id, variant_id, product_name, quantity,
             unit_price, discount_amount, tax_amount, total_price
           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
@@ -823,31 +823,8 @@ class ShopPOSService {
 
                 dueId = dueResult.rows[0].id;
 
-                // Insert due_items — scale proportionally if partial payment
-                const dueRatio = totalDueOrSSL / totalAmount;
-                for (const item of processedItems) {
-                    const itemDuePrice =
-                        dueRatio < 1
-                            ? Math.round(item.total_price * dueRatio * 100) /
-                              100
-                            : item.total_price;
-                    const itemDueUnitPrice =
-                        dueRatio < 1
-                            ? Math.round(item.unit_price * dueRatio * 100) / 100
-                            : item.unit_price;
-                    await client.query(
-                        `INSERT INTO due_items (due_id, product_id, item_name, quantity, unit_price, total_price)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-                        [
-                            dueId,
-                            item.product_id,
-                            item.product_name,
-                            item.quantity,
-                            itemDueUnitPrice,
-                            itemDuePrice,
-                        ],
-                    );
-                }
+                // Items are already recorded in sale_items for this sale.
+                // dues.sale_id links back to the sale so no separate due_items needed.
 
                 // For SSL: update shop_customers balance immediately (auto-approved)
                 if (isSSLPayment) {
@@ -961,22 +938,26 @@ class ShopPOSService {
             }
 
             // Create payment records
+            // Skip method='DUE' — no cash collected; tracked via dues table
             for (const payment of processedPayments) {
-                const paymentRecordStatus =
+                if (payment.method === "DUE") continue;
+                const paymentStatus =
                     payment.method === "SSL_COMMERZ" ? "PENDING" : "COMPLETED";
                 await client.query(
-                    `INSERT INTO pos_payments (sale_id, payment_method, amount, transaction_id, due_id, status)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
+                    `INSERT INTO payments (
+             sale_id, due_id, user_id, shop_id,
+             payment_method, payment_type,
+             amount, transaction_id, marked_by, status
+           ) VALUES ($1, $2, $3, $4, $5, 'SALE_PAYMENT', $6, $7, 'SHOP', $8)`,
                     [
                         saleId,
+                        payment.method === "SSL_COMMERZ" ? dueId : null,
+                        customer_id,
+                        shopId,
                         payment.method,
                         payment.amount,
                         payment.transaction_id,
-                        payment.method === "DUE" ||
-                        payment.method === "SSL_COMMERZ"
-                            ? dueId
-                            : null,
-                        paymentRecordStatus,
+                        paymentStatus,
                     ],
                 );
             }
@@ -989,16 +970,9 @@ class ShopPOSService {
                 );
 
                 await client.query(
-                    `INSERT INTO coupon_usages (coupon_id, user_id, sale_id, discount_amount, original_amount, final_amount)
-           VALUES ($1, $2, $3, $4, $5, $6)`,
-                    [
-                        coupon_id,
-                        customer_id,
-                        saleId,
-                        couponDiscount,
-                        subtotal,
-                        totalAmount,
-                    ],
+                    `INSERT INTO coupon_usages (coupon_id, user_id, sale_id, discount_amount, original_amount)
+           VALUES ($1, $2, $3, $4, $5)`,
+                    [coupon_id, customer_id, saleId, couponDiscount, subtotal],
                 );
             }
 
@@ -1007,12 +981,15 @@ class ShopPOSService {
                 await client.query(
                     `INSERT INTO transaction_logs (
                         entity_type, entity_id, action, new_status,
-                        changed_by_type, changed_by_id, description
-                     ) VALUES ('POS_SALE', $1, 'SALE_COMPLETED', $2, 'SHOP', $3, $4)`,
+                        changed_by_type, changed_by_id,
+                        shop_id, user_id, description
+                     ) VALUES ('POS_SALE', $1, 'SALE_COMPLETED', $2, 'SHOP', $3, $4, $5, $6)`,
                     [
                         saleId,
                         paymentStatus,
                         shopId,
+                        shopId,
+                        customer_id,
                         `POS Sale ${saleCode}: ৳${totalAmount} (${paymentStatus}). Items: ${processedItems.length}` +
                             (dueId ? `. Due: ${dueCode}` : ""),
                     ],
@@ -1135,7 +1112,7 @@ class ShopPOSService {
 
         // Get total count
         const countResult = await db.result(
-            `SELECT COUNT(*) as total FROM pos_sales ps WHERE ${whereClause}`,
+            `SELECT COUNT(*) as total FROM sales ps WHERE ${whereClause}`,
             params,
         );
 
@@ -1146,13 +1123,13 @@ class ShopPOSService {
         ps.payment_status, ps.sale_status, ps.customer_name, ps.customer_phone,
         ps.notes, ps.created_at,
         u.id as customer_id, u.first_name, u.last_name,
-        (SELECT COUNT(*) FROM pos_sale_items WHERE sale_id = ps.id) as item_count,
-        (SELECT COALESCE(SUM(pp.amount), 0) FROM pos_payments pp WHERE pp.sale_id = ps.id AND pp.payment_method = 'CASH' AND pp.status = 'COMPLETED') as cash_paid,
-        (SELECT COALESCE(SUM(pp.amount), 0) FROM pos_payments pp WHERE pp.sale_id = ps.id AND pp.payment_method = 'DUE') as due_amount,
-        (SELECT COALESCE(SUM(pp.amount), 0) FROM pos_payments pp WHERE pp.sale_id = ps.id AND pp.payment_method = 'SSL_COMMERZ') as ssl_amount,
-        (SELECT d.due_code FROM dues d WHERE d.pos_sale_id = ps.id LIMIT 1) as due_code,
-        (SELECT d.status FROM dues d WHERE d.pos_sale_id = ps.id LIMIT 1) as due_status
-       FROM pos_sales ps
+        (SELECT COUNT(*) FROM sale_items WHERE sale_id = ps.id) as item_count,
+        (SELECT COALESCE(SUM(pp.amount), 0) FROM payments pp WHERE pp.sale_id = ps.id AND pp.payment_method = 'CASH' AND pp.status = 'COMPLETED') as cash_paid,
+        (SELECT COALESCE(SUM(d.original_amount), 0) FROM dues d WHERE d.sale_id = ps.id) as due_amount,
+        (SELECT COALESCE(SUM(pp.amount), 0) FROM payments pp WHERE pp.sale_id = ps.id AND pp.payment_method = 'SSL_COMMERZ') as ssl_amount,
+        (SELECT d.due_code FROM dues d WHERE d.sale_id = ps.id LIMIT 1) as due_code,
+        (SELECT d.status FROM dues d WHERE d.sale_id = ps.id LIMIT 1) as due_status
+       FROM sales ps
        LEFT JOIN users u ON u.id = ps.user_id
        WHERE ${whereClause}
        ORDER BY ps.${orderBy} ${order}
@@ -1211,7 +1188,7 @@ class ShopPOSService {
             `SELECT 
         ps.*,
         u.id as customer_id, u.first_name, u.last_name, u.phone as user_phone
-       FROM pos_sales ps
+       FROM sales ps
        LEFT JOIN users u ON u.id = ps.user_id
        WHERE ps.id = $1 AND ps.shop_id = $2`,
             [saleId, shopId],
@@ -1227,7 +1204,7 @@ class ShopPOSService {
         const itemsResult = await db.result(
             `SELECT 
         psi.*, p.sku, p.barcode
-       FROM pos_sale_items psi
+       FROM sale_items psi
        LEFT JOIN products p ON p.id = psi.product_id
        WHERE psi.sale_id = $1
        ORDER BY psi.id`,
@@ -1237,9 +1214,9 @@ class ShopPOSService {
         // Get payments
         const paymentsResult = await db.result(
             `SELECT pp.*, d.due_code
-       FROM pos_payments pp
+       FROM payments pp
        LEFT JOIN dues d ON d.id = pp.due_id
-       WHERE pp.sale_id = $1`,
+       WHERE pp.sale_id = $1 AND pp.payment_type = 'SALE_PAYMENT'`,
             [saleId],
         );
 
@@ -1301,7 +1278,7 @@ class ShopPOSService {
     async voidSale(shopId, saleId, reason) {
         const saleResult = await db.result(
             `SELECT ps.*, u.id as customer_id
-       FROM pos_sales ps
+       FROM sales ps
        LEFT JOIN users u ON u.id = ps.user_id
        WHERE ps.id = $1 AND ps.shop_id = $2`,
             [saleId, shopId],
@@ -1331,7 +1308,7 @@ class ShopPOSService {
 
             // Update sale status
             await client.query(
-                `UPDATE pos_sales SET
+                `UPDATE sales SET
           sale_status = 'VOIDED',
           notes = COALESCE(notes, '') || ' | VOID REASON: ' || $1,
           updated_at = NOW()
@@ -1341,7 +1318,7 @@ class ShopPOSService {
 
             // Restore inventory
             const itemsResult = await client.query(
-                `SELECT product_id, variant_id, quantity FROM pos_sale_items WHERE sale_id = $1`,
+                `SELECT product_id, variant_id, quantity FROM sale_items WHERE sale_id = $1`,
                 [saleId],
             );
 
@@ -1385,7 +1362,7 @@ class ShopPOSService {
 
             // Cancel associated due if exists
             const dueResult = await client.query(
-                `SELECT pp.due_id FROM pos_payments pp WHERE pp.sale_id = $1 AND pp.due_id IS NOT NULL`,
+                `SELECT due_id FROM dues WHERE sale_id = $1 AND status NOT IN ('CANCELLED', 'PAID')`,
                 [saleId],
             );
 
@@ -1403,6 +1380,32 @@ class ShopPOSService {
                         );
 
                         // Revert shop_customers balance
+                        await client.query(
+                            `UPDATE shop_customers SET
+                current_due_balance = current_due_balance - $1,
+                total_due_given = total_due_given - $1,
+                updated_at = NOW()
+              WHERE shop_id = $2 AND user_id = $3`,
+                            [
+                                dueInfo.rows[0].original_amount,
+                                shopId,
+                                dueInfo.rows[0].user_id,
+                            ],
+                        );
+                    }
+                } else if (row.id) {
+                    // Direct due_id from dues table query
+                    const dueInfo = await client.query(
+                        `SELECT id, original_amount, user_id FROM dues WHERE id = $1`,
+                        [row.id],
+                    );
+
+                    if (dueInfo.rows[0]) {
+                        await client.query(
+                            `UPDATE dues SET status = 'CANCELLED', updated_at = NOW() WHERE id = $1`,
+                            [dueInfo.rows[0].id],
+                        );
+
                         await client.query(
                             `UPDATE shop_customers SET
                 current_due_balance = current_due_balance - $1,
@@ -1465,8 +1468,8 @@ class ShopPOSService {
         COALESCE(SUM(total_amount) FILTER (WHERE sale_status = 'COMPLETED'), 0) as gross_revenue,
         COALESCE(SUM(discount_amount) FILTER (WHERE sale_status = 'COMPLETED'), 0) as total_discounts,
         COALESCE(SUM(subtotal) FILTER (WHERE sale_status = 'COMPLETED'), 0) as subtotal
-       FROM pos_sales
-       WHERE shop_id = $1 AND DATE(created_at) = $2`,
+       FROM sales
+       WHERE shop_id = $1 AND DATE(created_at) = $2 AND sale_type = 'POS'`,
             [shopId, targetDate],
         );
 
@@ -1476,9 +1479,10 @@ class ShopPOSService {
         pp.payment_method,
         COUNT(*) as count,
         SUM(pp.amount) as total
-       FROM pos_payments pp
-       JOIN pos_sales ps ON ps.id = pp.sale_id
+       FROM payments pp
+       JOIN sales ps ON ps.id = pp.sale_id
        WHERE ps.shop_id = $1 AND DATE(ps.created_at) = $2 AND ps.sale_status = 'COMPLETED'
+         AND pp.payment_type = 'SALE_PAYMENT' AND pp.status = 'COMPLETED'
        GROUP BY pp.payment_method`,
             [shopId, targetDate],
         );
@@ -1489,8 +1493,8 @@ class ShopPOSService {
         psi.product_name,
         SUM(psi.quantity) as total_quantity,
         SUM(psi.total_price) as total_revenue
-       FROM pos_sale_items psi
-       JOIN pos_sales ps ON ps.id = psi.sale_id
+       FROM sale_items psi
+       JOIN sales ps ON ps.id = psi.sale_id
        WHERE ps.shop_id = $1 AND DATE(ps.created_at) = $2 AND ps.sale_status = 'COMPLETED'
        GROUP BY psi.product_name
        ORDER BY total_quantity DESC
@@ -1504,8 +1508,8 @@ class ShopPOSService {
         EXTRACT(HOUR FROM created_at) as hour,
         COUNT(*) as sales_count,
         SUM(total_amount) as revenue
-       FROM pos_sales
-       WHERE shop_id = $1 AND DATE(created_at) = $2 AND sale_status = 'COMPLETED'
+       FROM sales
+       WHERE shop_id = $1 AND DATE(created_at) = $2 AND sale_status = 'COMPLETED' AND sale_type = 'POS'
        GROUP BY EXTRACT(HOUR FROM created_at)
        ORDER BY hour`,
             [shopId, targetDate],
@@ -1560,7 +1564,7 @@ class ShopPOSService {
         expiresAt.setHours(expiresAt.getHours() + 24);
 
         const result = await db.result(
-            `INSERT INTO pos_held_transactions (
+            `INSERT INTO held_carts (
         shop_id, hold_name, cart_data, customer_id, customer_name, notes, expires_at
       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING *`,
@@ -1594,7 +1598,7 @@ class ShopPOSService {
     async getHeldTransactions(shopId) {
         const result = await db.result(
             `SELECT pht.*, u.first_name, u.last_name
-       FROM pos_held_transactions pht
+       FROM held_carts pht
        LEFT JOIN users u ON u.id = pht.customer_id
        WHERE pht.shop_id = $1 AND pht.is_active = true AND pht.expires_at > NOW()
        ORDER BY pht.created_at DESC`,
@@ -1628,7 +1632,7 @@ class ShopPOSService {
     async resumeTransaction(shopId, holdId) {
         const result = await db.result(
             `SELECT pht.*, u.first_name, u.last_name, u.phone
-       FROM pos_held_transactions pht
+       FROM held_carts pht
        LEFT JOIN users u ON u.id = pht.customer_id
        WHERE pht.id = $1 AND pht.shop_id = $2 AND pht.is_active = true`,
             [holdId, shopId],
@@ -1642,7 +1646,7 @@ class ShopPOSService {
 
         // Deactivate the hold
         await db.result(
-            `UPDATE pos_held_transactions SET is_active = false WHERE id = $1`,
+            `UPDATE held_carts SET is_active = false WHERE id = $1`,
             [holdId],
         );
 
@@ -1671,7 +1675,7 @@ class ShopPOSService {
      */
     async deleteHeldTransaction(shopId, holdId) {
         const result = await db.result(
-            `DELETE FROM pos_held_transactions WHERE id = $1 AND shop_id = $2 RETURNING id`,
+            `DELETE FROM held_carts WHERE id = $1 AND shop_id = $2 RETURNING id`,
             [holdId, shopId],
         );
 
@@ -1698,9 +1702,9 @@ class ShopPOSService {
         // Get shop info for receipt header
         const shopResult = await db.result(
             `SELECT s.shop_name, s.shop_phone, s.shop_email, s.shop_logo,
-              a.address_line, a.city
+              s.address_details  AS address_line,
+              s.address_district AS city
        FROM shops s
-       LEFT JOIN addresses a ON a.id = s.address_id
        WHERE s.id = $1`,
             [shopId],
         );

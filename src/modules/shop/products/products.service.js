@@ -1090,9 +1090,9 @@ class ShopProductsService {
     async deleteProduct(shopId, productId) {
         // Check for active dues using this product
         const dueCheck = await db.result(
-            `SELECT COUNT(*) FROM due_items di
-       JOIN dues d ON d.id = di.due_id
-       WHERE di.product_id = $1 AND d.status NOT IN ('PAID', 'CANCELLED')`,
+            `SELECT COUNT(*) FROM sale_items si
+       JOIN dues d ON d.sale_id = si.sale_id
+       WHERE si.product_id = $1 AND d.status NOT IN ('PAID', 'CANCELLED')`,
             [productId],
         );
 
@@ -1450,15 +1450,15 @@ class ShopProductsService {
             [shopId],
         );
 
-        // Top selling products (from due_items)
+        // Top selling products (from sale_items via dues)
         const topProducts = await db.result(
             `SELECT 
         p.id, p.product_name, p.selling_price,
-        SUM(di.quantity) as total_sold,
-        SUM(di.total_price) as total_revenue
+        SUM(si.quantity) as total_sold,
+        SUM(si.total_price) as total_revenue
       FROM products p
-      JOIN due_items di ON di.product_id = p.id
-      JOIN dues d ON d.id = di.due_id AND d.shop_id = $1
+      JOIN sale_items si ON si.product_id = p.id
+      JOIN dues d ON d.sale_id = si.sale_id AND d.shop_id = $1
       WHERE d.created_at >= CURRENT_DATE - INTERVAL '30 days'
       GROUP BY p.id
       ORDER BY total_sold DESC

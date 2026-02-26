@@ -6,7 +6,7 @@
  * Features:
  * - 7 weighted factor-based score calculation (from database config)
  * - Score range 0-1000 (configurable from database)
- * - Dynamic tiers from credit_tier_benefits table
+ * - Dynamic tiers from credit_tiers table
  * - Historical tracking and trend analysis
  * - Dispute management with audit trail
  * - Admin controls for manual adjustments
@@ -51,14 +51,14 @@ class CreditScoreService {
 
     /**
      * Get score range configuration from credit_score_config table
-     * Falls back to credit_tier_benefits min/max, then to hardcoded defaults
+     * Falls back to credit_tiers min/max, then to hardcoded defaults
      */
     async getScoreConfig() {
         try {
             // Primary: Read from credit_score_config table
             const configResult = await db.manyOrNone(
                 `SELECT config_key, config_value 
-         FROM credit_score_config 
+         FROM app_config 
          WHERE config_key IN ('score_min', 'score_max', 'score_new_user', 'score_significant_change_threshold', 'admin_max_adjustment_points')`,
             );
 
@@ -86,10 +86,10 @@ class CreditScoreService {
                 };
             }
 
-            // Fallback: Read from credit_tier_benefits min/max
+            // Fallback: Read from credit_tiers min/max
             const tierResult = await db.oneOrNone(
                 `SELECT MIN(min_score) as min_score, MAX(max_score) as max_score 
-         FROM credit_tier_benefits WHERE tier_name IS NOT NULL`,
+         FROM credit_tiers WHERE tier_name IS NOT NULL`,
             );
 
             if (tierResult && tierResult.min_score !== null) {
@@ -130,7 +130,7 @@ class CreditScoreService {
            id, config_key, config_value, value_type, description,
            min_allowed, max_allowed, is_editable, requires_recalculation,
            last_modified_by, last_modified_at
-         FROM credit_score_config
+         FROM app_config
          ORDER BY config_key`,
             );
             return result;
@@ -156,7 +156,7 @@ class CreditScoreService {
                 // Get current config
                 const config = await t.oneOrNone(
                     `SELECT id, config_value, is_editable, min_allowed, max_allowed, value_type, requires_recalculation
-         FROM credit_score_config WHERE config_key = $1`,
+         FROM app_config WHERE config_key = $1`,
                     [configKey],
                 );
 
@@ -206,18 +206,24 @@ class CreditScoreService {
                     );
                 }
 
-                // Log to history
+                // Log to audit_trails
                 await t.none(
-                    `INSERT INTO credit_score_config_history 
-         (config_id, config_key, old_value, new_value, change_reason, changed_by, ip_address, user_agent)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+                    `INSERT INTO audit_trails
+         (actor_type, actor_id, action, entity_type, old_values, new_values, reason, ip_address, user_agent)
+         VALUES ('ADMIN', $1, 'UPDATE', 'CREDIT_CONFIG', $2, $3, $4, $5, $6)`,
                     [
-                        config.id,
-                        configKey,
-                        config.config_value,
-                        newValue,
-                        reason,
                         adminId,
+                        JSON.stringify({
+                            config_id: config.id,
+                            config_key: configKey,
+                            value: config.config_value,
+                        }),
+                        JSON.stringify({
+                            config_id: config.id,
+                            config_key: configKey,
+                            value: newValue,
+                        }),
+                        reason,
                         ipAddress,
                         userAgent,
                     ],
@@ -225,7 +231,7 @@ class CreditScoreService {
 
                 // Update config
                 await t.none(
-                    `UPDATE credit_score_config 
+                    `UPDATE app_config 
          SET config_value = $1, last_modified_by = $2, last_modified_at = NOW()
          WHERE config_key = $3`,
                     [newValue, adminId, configKey],
@@ -258,44 +264,44 @@ class CreditScoreService {
     async getConfigHistory(filters = {}, limit = 50, offset = 0) {
         let query = `
       SELECT 
-        csch.id,
-        csch.config_key,
-        csch.old_value,
-        csch.new_value,
-        csch.change_reason,
-        csch.changed_by,
+        at.id,
+        at.new_values->>'config_key' as config_key,
+        at.old_values->>'value' as old_value,
+        at.new_values->>'value' as new_value,
+        at.reason as change_reason,
+        at.actor_id as changed_by,
         a.username as admin_username,
         a.email as admin_email,
-        csch.ip_address,
-        csch.changed_at
-      FROM credit_score_config_history csch
-      LEFT JOIN admins a ON csch.changed_by = a.id
-      WHERE 1=1
+        at.ip_address,
+        at.created_at as changed_at
+      FROM audit_trails at
+      LEFT JOIN admins a ON at.actor_id = a.id
+      WHERE at.actor_type = 'ADMIN' AND at.entity_type = 'CREDIT_CONFIG'
     `;
 
         const params = [];
 
         if (filters.config_key) {
-            query += ` AND csch.config_key = $${params.length + 1}`;
+            query += ` AND at.new_values->>'config_key' = $${params.length + 1}`;
             params.push(filters.config_key);
         }
 
         if (filters.changed_by) {
-            query += ` AND csch.changed_by = $${params.length + 1}`;
+            query += ` AND at.actor_id = $${params.length + 1}`;
             params.push(filters.changed_by);
         }
 
         if (filters.date_from) {
-            query += ` AND csch.changed_at >= $${params.length + 1}`;
+            query += ` AND at.created_at >= $${params.length + 1}`;
             params.push(filters.date_from);
         }
 
         if (filters.date_to) {
-            query += ` AND csch.changed_at <= $${params.length + 1}`;
+            query += ` AND at.created_at <= $${params.length + 1}`;
             params.push(filters.date_to);
         }
 
-        query += ` ORDER BY csch.changed_at DESC`;
+        query += ` ORDER BY at.created_at DESC`;
         query += ` LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
         params.push(limit, offset);
 
@@ -308,7 +314,7 @@ class CreditScoreService {
     async isMaintenanceMode() {
         try {
             const result = await db.oneOrNone(
-                `SELECT config_value FROM credit_score_config WHERE config_key = 'system_maintenance_mode'`,
+                `SELECT config_value FROM app_config WHERE config_key = 'system_maintenance_mode'`,
             );
             return result?.config_value === "true";
         } catch (error) {
@@ -322,7 +328,7 @@ class CreditScoreService {
     async isScoreCalculationEnabled() {
         try {
             const result = await db.oneOrNone(
-                `SELECT config_value FROM credit_score_config WHERE config_key = 'system_score_calculation_enabled'`,
+                `SELECT config_value FROM app_config WHERE config_key = 'system_score_calculation_enabled'`,
             );
             return result?.config_value !== "false";
         } catch (error) {
@@ -376,7 +382,7 @@ class CreditScoreService {
            max_due_amount,
            max_loan_amount,
            benefits
-         FROM credit_tier_benefits
+         FROM credit_tiers
          ORDER BY min_score ASC`,
             );
 
@@ -480,16 +486,15 @@ class CreditScoreService {
                 await t.none(
                     `INSERT INTO credit_scores (
            user_id, current_score, previous_score, score_tier, 
-           credit_limit, available_credit, total_transactions,
+           credit_limit, total_transactions,
            on_time_payments, late_payments, defaults,
            last_calculated_at, next_calculation_at
-         ) VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, $9, NOW(), NOW() + INTERVAL '24 hours')
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW() + INTERVAL '24 hours')
          ON CONFLICT (user_id) DO UPDATE SET
            previous_score = credit_scores.current_score,
            current_score = $2,
            score_tier = $4,
            credit_limit = $5,
-           available_credit = $5 - credit_scores.used_credit,
            total_transactions = $6,
            on_time_payments = $7,
            late_payments = $8,
@@ -817,7 +822,7 @@ class CreditScoreService {
          max_due_amount,
          max_loan_amount,
          benefits
-       FROM credit_tier_benefits 
+       FROM credit_tiers 
        WHERE tier_name = $1`,
             [tierName],
         );
@@ -864,7 +869,7 @@ class CreditScoreService {
          ctb.interest_rate_discount,
          ctb.benefits
        FROM credit_scores cs
-       LEFT JOIN credit_tier_benefits ctb ON cs.score_tier = ctb.tier_name
+       LEFT JOIN credit_tiers ctb ON cs.score_tier = ctb.tier_name
        WHERE cs.user_id = $1`,
             [userId],
         );
@@ -1073,7 +1078,6 @@ class CreditScoreService {
              current_score = $1, 
              score_tier = $2,
              credit_limit = $3,
-             available_credit = $3 - used_credit,
              updated_at = NOW()
          WHERE user_id = $4`,
                     [

@@ -234,9 +234,9 @@ class AdminTransactionService {
         di.total_price,
         p.sku,
         p.barcode
-      FROM due_items di
+      FROM sale_items di
       LEFT JOIN products p ON di.product_id = p.id
-      WHERE di.due_id = $1
+      WHERE di.sale_id = (SELECT sale_id FROM dues WHERE id = $1)
     `,
             [transactionId],
         );

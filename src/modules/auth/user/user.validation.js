@@ -338,7 +338,7 @@ const userValidation = {
             "any.required": "Email or phone number is required",
         }),
 
-        channel: Joi.string().valid("SMS", "EMAIL").default("EMAIL").optional(),
+        channel: Joi.string().valid("EMAIL").default("EMAIL").optional(),
     }),
 
     // ==================================

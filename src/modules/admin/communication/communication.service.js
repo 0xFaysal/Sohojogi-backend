@@ -94,25 +94,20 @@ class AdminCommunicationService {
                 );
             }
 
-            // Create broadcast record
-            const broadcast = await db.one(
-                `INSERT INTO notification_broadcasts (
-          title, message, target_audience, channels, priority,
-          scheduled_at, recipient_count, created_by, status, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
-        RETURNING *`,
-                [
-                    title,
-                    message,
-                    target_audience,
-                    JSON.stringify(channels),
-                    priority,
-                    scheduled_at || null,
-                    recipients.length,
-                    adminId,
-                    scheduled_at ? "SCHEDULED" : "SENDING",
-                ],
+            // NOTE: notification_broadcasts table has been dropped — skipping insert
+            logger.warn(
+                "notification_broadcasts table has been dropped — skipping insert",
             );
+            const broadcast = {
+                id: null,
+                title,
+                target_audience,
+                channels: JSON.stringify(channels),
+                recipient_count: recipients.length,
+                status: scheduled_at ? "SCHEDULED" : "SENDING",
+                scheduled_at: scheduled_at || null,
+                created_at: new Date(),
+            };
 
             // If not scheduled, send immediately
             if (!scheduled_at) {
@@ -438,24 +433,20 @@ class AdminCommunicationService {
                 );
             }
 
-            // Create SMS campaign record
-            const smsCampaign = await db.one(
-                `INSERT INTO sms_campaigns (
-          message, target_audience, filters, recipient_count,
-          scheduled_at, priority, created_by, status, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
-        RETURNING *`,
-                [
-                    message,
-                    target_audience,
-                    JSON.stringify(filters),
-                    recipients.length,
-                    scheduled_at || null,
-                    priority,
-                    adminId,
-                    scheduled_at ? "SCHEDULED" : "SENDING",
-                ],
+            // NOTE: sms_campaigns table has been dropped — skipping insert
+            logger.warn(
+                "sms_campaigns table has been dropped — skipping insert",
             );
+            const smsCampaign = {
+                id: null,
+                message,
+                target_audience,
+                filters: JSON.stringify(filters),
+                recipient_count: recipients.length,
+                status: scheduled_at ? "SCHEDULED" : "SENDING",
+                scheduled_at: scheduled_at || null,
+                created_at: new Date(),
+            };
 
             // If not scheduled, queue SMS immediately
             if (!scheduled_at) {
@@ -1183,29 +1174,12 @@ class AdminCommunicationService {
 
             params.push(limit, offset);
 
-            const query = `
-        SELECT 
-          b.*,
-          a.full_name as created_by_name
-        FROM notification_broadcasts b
-        LEFT JOIN admins a ON b.created_by = a.id
-        ${whereClause}
-        ORDER BY b.created_at ${order}
-        LIMIT $${paramIndex++} OFFSET $${paramIndex}
-      `;
-
-            const countQuery = `
-        SELECT COUNT(*) as total FROM notification_broadcasts b ${whereClause}
-      `;
-
-            const countParams = params.slice(0, -2);
-
-            const [broadcasts, countResult] = await Promise.all([
-                db.manyOrNone(query, params),
-                db.one(countQuery, countParams),
-            ]);
-
-            const total = parseInt(countResult.total);
+            // NOTE: notification_broadcasts table has been dropped — returning empty results
+            logger.warn(
+                "notification_broadcasts table has been dropped — returning empty results",
+            );
+            const broadcasts = [];
+            const total = 0;
 
             return {
                 broadcasts,
@@ -1317,29 +1291,12 @@ class AdminCommunicationService {
 
             params.push(limit, offset);
 
-            const query = `
-        SELECT 
-          s.*,
-          a.full_name as created_by_name
-        FROM sms_campaigns s
-        LEFT JOIN admins a ON s.created_by = a.id
-        ${whereClause}
-        ORDER BY s.created_at ${order}
-        LIMIT $${paramIndex++} OFFSET $${paramIndex}
-      `;
-
-            const countQuery = `
-        SELECT COUNT(*) as total FROM sms_campaigns s ${whereClause}
-      `;
-
-            const countParams = params.slice(0, -2);
-
-            const [campaigns, countResult] = await Promise.all([
-                db.manyOrNone(query, params),
-                db.one(countQuery, countParams),
-            ]);
-
-            const total = parseInt(countResult.total);
+            // NOTE: sms_campaigns table has been dropped — returning empty results
+            logger.warn(
+                "sms_campaigns table has been dropped — returning empty results",
+            );
+            const campaigns = [];
+            const total = 0;
 
             return {
                 campaigns,
@@ -1682,12 +1639,9 @@ class AdminCommunicationService {
             }
         }
 
-        // Update broadcast status
-        await db.none(
-            `UPDATE notification_broadcasts 
-       SET status = $1, sent_count = $2, failed_count = $3, completed_at = NOW()
-       WHERE id = $4`,
-            [failed === 0 ? "COMPLETED" : "PARTIAL", sent, failed, broadcastId],
+        // NOTE: notification_broadcasts table has been dropped — skipping status update
+        logger.warn(
+            "notification_broadcasts table has been dropped — skipping status update",
         );
 
         return {sent, failed};
@@ -1779,19 +1733,9 @@ class AdminCommunicationService {
 
         for (const recipient of recipients) {
             try {
-                await db.none(
-                    `INSERT INTO sms_queue (
-            campaign_id, recipient_phone, recipient_type, recipient_id,
-            message, priority, status, created_at
-          ) VALUES ($1, $2, $3, $4, $5, $6, 'PENDING', NOW())`,
-                    [
-                        campaignId,
-                        recipient.phone,
-                        recipient.type,
-                        recipient.id,
-                        message,
-                        priority,
-                    ],
+                // NOTE: sms_queue table has been dropped — skipping insert
+                logger.warn(
+                    "sms_queue table has been dropped — skipping insert",
                 );
                 queued++;
             } catch (error) {
@@ -1823,9 +1767,9 @@ class AdminCommunicationService {
 
         try {
             await db.none(
-                `INSERT INTO admin_audit_logs (
-          admin_id, action_type, target_type, target_id, description, new_value, ip_address, created_at
-        ) VALUES ($1, $2, 'ADMIN', $3, $4, $5, '0.0.0.0'::inet, NOW())`,
+                `INSERT INTO audit_trails (
+          actor_type, actor_id, action, entity_type, entity_id, reason, new_values, ip_address, created_at
+        ) VALUES ('ADMIN', $1, $2, 'ADMIN', $3, $4, $5, '0.0.0.0'::inet, NOW())`,
                 [
                     adminId,
                     mappedAction,

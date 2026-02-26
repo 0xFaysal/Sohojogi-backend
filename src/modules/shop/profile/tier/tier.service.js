@@ -19,7 +19,7 @@ const {db, pool} = require("../../../../config/database");
 const ApiError = require("../../../../utils/ApiError");
 
 // Plan codes in order of tier level
-const PLAN_ORDER = ["FREE", "PRO", "ENTERPRISE"];
+const PLAN_ORDER = ["FREE", "PRO"];
 
 // Feature keys that have usage limits
 const USAGE_LIMITED_FEATURES = {
@@ -46,13 +46,6 @@ class TierService {
         max_products,
         max_staff_accounts,
         max_sms_per_month,
-        has_advanced_analytics,
-        has_api_access,
-        has_export_feature,
-        has_multi_branch,
-        has_bulk_operations,
-        has_custom_reports,
-        has_dedicated_support,
         priority_level,
         description,
         popular,
@@ -125,13 +118,6 @@ class TierService {
         sp.max_staff_accounts,
         sp.max_sms_per_month,
         sp.features,
-        sp.has_advanced_analytics,
-        sp.has_api_access,
-        sp.has_export_feature,
-        sp.has_multi_branch,
-        sp.has_bulk_operations,
-        sp.has_custom_reports,
-        sp.has_dedicated_support,
         sp.badge_color,
         sp.badge_text,
         CASE 
@@ -215,7 +201,7 @@ class TierService {
             // Log the initial subscription
             await client.query(
                 `
-        INSERT INTO tier_upgrade_history (shop_id, to_plan_id, change_type, effective_date, initiated_by)
+        INSERT INTO plan_change_history (shop_id, to_plan_id, change_type, effective_date, initiated_by)
         VALUES ($1, $2, 'INITIAL', CURRENT_DATE, 'SYSTEM')
       `,
                 [shopId, freePlan.id],
@@ -260,7 +246,7 @@ class TierService {
             // Check if shop has used a trial before
             const trialCheckQuery = `
         SELECT COUNT(*) as trial_count
-        FROM tier_upgrade_history
+        FROM plan_change_history
         WHERE shop_id = $1 AND change_type = 'TRIAL_START'
       `;
             const trialCheck = await client.query(trialCheckQuery, [shopId]);
@@ -314,7 +300,7 @@ class TierService {
             // Log the trial start
             await client.query(
                 `
-        INSERT INTO tier_upgrade_history (
+        INSERT INTO plan_change_history (
           shop_id, to_plan_id, change_type, effective_date, reason, initiated_by
         )
         VALUES ($1, $2, 'TRIAL_START', CURRENT_DATE, $3, 'SHOP')
@@ -475,7 +461,7 @@ class TierService {
                 // Log the change
                 await client.query(
                     `
-          INSERT INTO tier_upgrade_history (
+          INSERT INTO plan_change_history (
             shop_id, from_plan_id, to_plan_id, change_type, prorate_amount,
             effective_date, reason, initiated_by
           )
@@ -532,7 +518,7 @@ class TierService {
                 // Log the scheduled change
                 await client.query(
                     `
-          INSERT INTO tier_upgrade_history (
+          INSERT INTO plan_change_history (
             shop_id, from_plan_id, to_plan_id, change_type,
             effective_date, reason, initiated_by
           )
@@ -626,7 +612,7 @@ class TierService {
             // Log the cancellation
             await client.query(
                 `
-        INSERT INTO tier_upgrade_history (
+        INSERT INTO plan_change_history (
           shop_id, from_plan_id, to_plan_id, change_type,
           effective_date, reason, initiated_by
         )
@@ -730,11 +716,11 @@ class TierService {
      */
     async incrementFeatureUsage(shopId, featureKey, amount = 1) {
         const query = `
-      INSERT INTO tier_feature_usage (shop_id, feature_key, usage_count, usage_limit)
+      INSERT INTO plan_feature_usage (shop_id, feature_key, usage_count, usage_limit)
       VALUES ($1, $2, $3, NULL)
       ON CONFLICT (shop_id, feature_key)
       DO UPDATE SET 
-        usage_count = tier_feature_usage.usage_count + $3,
+        usage_count = plan_feature_usage.usage_count + $3,
         updated_at = NOW()
       RETURNING *
     `;
@@ -754,7 +740,7 @@ class TierService {
         await this.resetUsageIfNeeded(shopId, featureKey);
 
         const query = `
-      SELECT usage_count FROM tier_feature_usage
+      SELECT usage_count FROM plan_feature_usage
       WHERE shop_id = $1 AND feature_key = $2
     `;
 
@@ -770,7 +756,7 @@ class TierService {
     async getFeatureUsage(shopId) {
         const query = `
       SELECT feature_key, usage_count, usage_limit, last_reset_at
-      FROM tier_feature_usage
+      FROM plan_feature_usage
       WHERE shop_id = $1
     `;
 
@@ -795,7 +781,7 @@ class TierService {
      */
     async resetUsageIfNeeded(shopId, featureKey) {
         const query = `
-      UPDATE tier_feature_usage
+      UPDATE plan_feature_usage
       SET usage_count = 0, last_reset_at = NOW()
       WHERE shop_id = $1 
         AND feature_key = $2
@@ -861,7 +847,7 @@ class TierService {
         sp_from.plan_code as from_plan_code,
         sp_to.plan_name as to_plan_name,
         sp_to.plan_code as to_plan_code
-      FROM tier_upgrade_history th
+      FROM plan_change_history th
       LEFT JOIN subscription_plans sp_from ON th.from_plan_id = sp_from.id
       JOIN subscription_plans sp_to ON th.to_plan_id = sp_to.id
       WHERE th.shop_id = $1
@@ -1061,7 +1047,7 @@ class TierService {
                 // Log the trial end
                 await client.query(
                     `
-          INSERT INTO tier_upgrade_history (
+          INSERT INTO plan_change_history (
             shop_id, from_plan_id, to_plan_id, change_type, effective_date, reason, initiated_by
           )
           VALUES ($1, $2, $3, 'TRIAL_END', CURRENT_DATE, 'Trial period ended', 'SYSTEM')

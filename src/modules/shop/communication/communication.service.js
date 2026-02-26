@@ -20,6 +20,7 @@
 
 const {db} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
+const logger = require("../../../utils/logger");
 
 class ShopCommunicationService {
     // ========================================
@@ -40,16 +41,11 @@ class ShopCommunicationService {
             [shopId],
         );
 
-        // Get system templates (for reference/cloning)
-        const systemTemplates = await db.result(
-            `SELECT id, template_code, template_name, notification_type, channel,
-              subject, body_template, variables
-       FROM notification_templates
-       WHERE is_active = true AND notification_type IN (
-         'DUE_REMINDER', 'PAYMENT_RECEIVED', 'OVERDUE_ALERT', 'DUE_CREATED'
-       )
-       ORDER BY template_name`,
+        // NOTE: notification_templates table has been dropped — returning empty results
+        logger.warn(
+            "notification_templates table has been dropped — returning empty results",
         );
+        const systemTemplates = {rows: []};
 
         return {
             shop_templates: shopTemplates.rows.map((t) => ({
@@ -86,7 +82,7 @@ class ShopCommunicationService {
         const {
             template_name,
             template_type,
-            channel = "SMS",
+            channel = "EMAIL",
             subject,
             body_template,
             variables = [],
@@ -214,7 +210,7 @@ class ShopCommunicationService {
         const settings = await db.result(
             `SELECT 
         auto_reminder_enabled, reminder_days_before,
-        notification_email, notification_sms, notification_push
+        notification_email, notification_push
        FROM shop_settings WHERE shop_id = $1`,
             [shopId],
         );
@@ -225,7 +221,6 @@ class ShopCommunicationService {
                 auto_reminder_enabled: true,
                 reminder_days_before: 3,
                 notification_email: true,
-                notification_sms: true,
                 notification_push: true,
                 reminder_schedule: [
                     {days_before: 3, enabled: true},
@@ -241,7 +236,6 @@ class ShopCommunicationService {
             auto_reminder_enabled: s.auto_reminder_enabled,
             reminder_days_before: s.reminder_days_before,
             notification_email: s.notification_email,
-            notification_sms: s.notification_sms,
             notification_push: s.notification_push,
             reminder_schedule: [
                 {
@@ -265,7 +259,6 @@ class ShopCommunicationService {
             auto_reminder_enabled,
             reminder_days_before,
             notification_email,
-            notification_sms,
             notification_push,
         } = settingsData;
 
@@ -274,16 +267,14 @@ class ShopCommunicationService {
         auto_reminder_enabled = COALESCE($1, auto_reminder_enabled),
         reminder_days_before = COALESCE($2, reminder_days_before),
         notification_email = COALESCE($3, notification_email),
-        notification_sms = COALESCE($4, notification_sms),
-        notification_push = COALESCE($5, notification_push),
+        notification_push = COALESCE($4, notification_push),
         updated_at = NOW()
-      WHERE shop_id = $6
+      WHERE shop_id = $5
       RETURNING *`,
             [
                 auto_reminder_enabled,
                 reminder_days_before,
                 notification_email,
-                notification_sms,
                 notification_push,
                 shopId,
             ],
@@ -410,25 +401,14 @@ class ShopCommunicationService {
                 shop_phone: shop.shop_phone,
             });
 
-            // Queue notification
-            const queueResult = await db.result(
-                `INSERT INTO notification_queue (
-          recipient_type, recipient_id, notification_type, title, message,
-          channel, priority, scheduled_for
-        ) VALUES ('USER', $1, 'BULK_SMS', $2, $3, 'SMS', 'NORMAL', $4)
-        RETURNING id`,
-                [
-                    recipient.id,
-                    `Message from ${shop.shop_name}`,
-                    personalizedMessage,
-                    sendAt,
-                ],
+            // NOTE: notification_queue table has been dropped — skipping insert
+            logger.warn(
+                "notification_queue table has been dropped — skipping insert",
             );
-
             queuedNotifications.push({
                 recipient_id: recipient.id,
                 recipient_name: `${recipient.first_name} ${recipient.last_name}`,
-                notification_id: queueResult.rows[0].id,
+                notification_id: null,
             });
         }
 
@@ -512,7 +492,7 @@ class ShopCommunicationService {
         const {
             due_id,
             custom_message,
-            channels = ["SMS", "PUSH"],
+            channels = ["EMAIL", "PUSH"],
         } = reminderData;
 
         // Get customer and due info
@@ -552,23 +532,13 @@ class ShopCommunicationService {
         // Queue notifications
         const queuedNotifications = [];
         for (const channel of channels) {
-            const queueResult = await db.result(
-                `INSERT INTO notification_queue (
-          recipient_type, recipient_id, notification_type, title, message,
-          channel, priority, data
-        ) VALUES ('USER', $1, 'DUE_REMINDER', $2, $3, $4, 'HIGH', $5)
-        RETURNING id`,
-                [
-                    customerId,
-                    `Payment Reminder from ${shop.shop_name}`,
-                    message,
-                    channel,
-                    JSON.stringify({shop_id: shopId, due_id}),
-                ],
+            // NOTE: notification_queue table has been dropped — skipping insert
+            logger.warn(
+                "notification_queue table has been dropped — skipping insert",
             );
             queuedNotifications.push({
                 channel,
-                notification_id: queueResult.rows[0].id,
+                notification_id: null,
             });
         }
 

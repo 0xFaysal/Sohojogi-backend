@@ -18,8 +18,8 @@
  * - A-BNK-012: View Bank Activity [M]
  *
  * Tables Used:
- * - banks, bank_settings, bank_sessions, bank_commissions
- * - loans, loan_products, admin_audit_logs
+ * - banks (includes inlined settings)
+ * - loans, loan_products, audit_trails
  */
 
 const {db} = require("../../../config/database");
@@ -64,7 +64,7 @@ class AdminBankService {
         (SELECT COUNT(*) FROM loan_products WHERE bank_id = b.id AND is_active = true) as active_products,
         (SELECT COUNT(*) FROM loans WHERE bank_id = b.id AND status = 'ACTIVE') as active_loans,
         (SELECT COALESCE(SUM(outstanding_amount), 0) FROM loans WHERE bank_id = b.id AND status = 'ACTIVE') as total_outstanding,
-        (SELECT COALESCE(SUM(commission_amount), 0) FROM bank_commissions WHERE bank_id = b.id) as total_commission
+        0 as total_commission
       FROM banks b
       WHERE b.status != 'INACTIVE'
       LIMIT 1
@@ -127,15 +127,18 @@ class AdminBankService {
                 ],
             );
 
-            // Create default settings
+            // Apply custom settings if provided (column defaults handle the rest)
             const bankSettings = settings || {};
             await t.none(
                 `
-        INSERT INTO bank_settings (
-          bank_id, default_min_loan, default_max_loan, 
-          default_interest_rate, default_tenure_months,
-          default_min_credit_score, auto_approve_enabled
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+        UPDATE banks SET
+          default_min_loan         = $2,
+          default_max_loan         = $3,
+          default_interest_rate    = $4,
+          default_tenure_months    = $5,
+          default_min_credit_score = $6,
+          auto_approve_enabled     = $7
+        WHERE id = $1
       `,
                 [
                     bank.id,
@@ -151,10 +154,10 @@ class AdminBankService {
             // Log admin action
             await t.none(
                 `
-        INSERT INTO admin_audit_logs (
-          admin_id, action_type, target_type, target_id,
-          new_value, description, ip_address
-        ) VALUES ($1, 'CREATE', 'BANK', $2, $3, $4, $5)
+        INSERT INTO audit_trails (
+          actor_type, actor_id, action, entity_type, entity_id,
+          new_values, reason, ip_address
+        ) VALUES ('ADMIN', $1, 'CREATE', 'BANK', $2, $3, $4, $5)
       `,
                 [
                     adminId,
@@ -221,9 +224,13 @@ class AdminBankService {
             throw ApiError.notFound("Bank not found");
         }
 
-        // Get bank settings
+        // Get bank settings (now inlined into banks table)
         const settings = await db.oneOrNone(
-            "SELECT * FROM bank_settings WHERE bank_id = $1",
+            `SELECT default_min_loan, default_max_loan, default_interest_rate,
+                    default_tenure_months, default_min_credit_score, auto_approve_enabled,
+                    auto_approve_max_amount, auto_approve_min_score, notification_email,
+                    blocked_chats
+             FROM banks WHERE id = $1`,
             [bankId],
         );
 
@@ -253,7 +260,7 @@ class AdminBankService {
         (SELECT COALESCE(SUM(principal_amount), 0) FROM loans WHERE bank_id = $1) as total_disbursed,
         (SELECT COALESCE(SUM(outstanding_amount), 0) FROM loans WHERE bank_id = $1 AND status = 'ACTIVE') as total_outstanding,
         (SELECT COALESCE(SUM(total_paid), 0) FROM loans WHERE bank_id = $1) as total_collected,
-        (SELECT COALESCE(SUM(commission_amount), 0) FROM bank_commissions WHERE bank_id = $1) as total_commission,
+        0 as total_commission,
         (SELECT COUNT(*) FROM loan_applications WHERE bank_id = $1 AND status = 'SUBMITTED') as pending_applications
     `,
             [bankId],
@@ -263,8 +270,8 @@ class AdminBankService {
         const activeSessions = await db.one(
             `
       SELECT COUNT(*) as count
-      FROM bank_sessions
-      WHERE bank_id = $1 AND is_active = true AND expires_at > NOW()
+      FROM sessions
+      WHERE actor_type = 'BANK' AND actor_id = $1 AND is_active = true AND expires_at > NOW()
     `,
             [bankId],
         );
@@ -362,7 +369,6 @@ class AdminBankService {
                     autoApproveMaxAmount: "auto_approve_max_amount",
                     autoApproveMinScore: "auto_approve_min_score",
                     notificationEmail: "notification_email",
-                    notificationSms: "notification_sms",
                 };
 
                 const settingsUpdates = [];
@@ -385,9 +391,9 @@ class AdminBankService {
 
                     await t.none(
                         `
-            UPDATE bank_settings 
+            UPDATE banks 
             SET ${settingsUpdates.join(", ")}
-            WHERE bank_id = $${sParamIndex}
+            WHERE id = $${sParamIndex}
           `,
                         settingsValues,
                     );
@@ -397,10 +403,10 @@ class AdminBankService {
             // Log admin action
             await t.none(
                 `
-        INSERT INTO admin_audit_logs (
-          admin_id, action_type, target_type, target_id,
-          old_value, new_value, description, ip_address
-        ) VALUES ($1, 'UPDATE', 'BANK', $2, $3, $4, $5, $6)
+        INSERT INTO audit_trails (
+          actor_type, actor_id, action, entity_type, entity_id,
+          old_values, new_values, reason, ip_address
+        ) VALUES ('ADMIN', $1, 'UPDATE', 'BANK', $2, $3, $4, $5, $6)
       `,
                 [
                     adminId,
@@ -555,9 +561,7 @@ class AdminBankService {
      * ==========================================
      */
     async getBankCommission(bankId, options = {}) {
-        const {page = 1, limit = 20, status, dateFrom, dateTo} = options;
-
-        const offset = (page - 1) * limit;
+        const {page = 1, limit = 20} = options;
 
         const bank = await db.oneOrNone(
             "SELECT id, bank_name FROM banks WHERE id = $1",
@@ -567,76 +571,18 @@ class AdminBankService {
             throw ApiError.notFound("Bank not found");
         }
 
-        const params = [bankId];
-        const conditions = ["bc.bank_id = $1"];
-        let paramIndex = 2;
-
-        if (status) {
-            conditions.push(`bc.status = $${paramIndex}`);
-            params.push(status);
-            paramIndex++;
-        }
-
-        if (dateFrom) {
-            conditions.push(`bc.created_at >= $${paramIndex}`);
-            params.push(dateFrom);
-            paramIndex++;
-        }
-
-        if (dateTo) {
-            conditions.push(`bc.created_at <= $${paramIndex}`);
-            params.push(dateTo);
-            paramIndex++;
-        }
-
-        const whereClause = `WHERE ${conditions.join(" AND ")}`;
-
-        const commissions = await db.manyOrNone(
-            `
-      SELECT 
-        bc.*,
-        l.loan_code,
-        l.principal_amount as loan_principal,
-        u.first_name || ' ' || u.last_name as user_name,
-        s.shop_name
-      FROM bank_commissions bc
-      JOIN loans l ON bc.loan_id = l.id
-      JOIN users u ON l.user_id = u.id
-      JOIN shops s ON l.shop_id = s.id
-      ${whereClause}
-      ORDER BY bc.created_at DESC
-      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
-    `,
-            [...params, limit, offset],
-        );
-
-        const countResult = await db.one(
-            `
-      SELECT COUNT(*) as total FROM bank_commissions bc ${whereClause}
-    `,
-            params,
-        );
-
-        const total = parseInt(countResult.total);
-
-        const summary = await db.one(
-            `
-      SELECT 
-        COUNT(*) as total_commissions,
-        COALESCE(SUM(commission_amount), 0) as total_amount,
-        COALESCE(SUM(commission_amount) FILTER (WHERE status = 'PAID'), 0) as paid_amount,
-        COALESCE(SUM(commission_amount) FILTER (WHERE status = 'PENDING'), 0) as pending_amount,
-        COALESCE(AVG(commission_rate), 0) as avg_commission_rate
-      FROM bank_commissions WHERE bank_id = $1
-    `,
-            [bankId],
-        );
-
+        // bank_commissions table has been dropped - return empty results
         return {
             bank: {id: bank.id, name: bank.bank_name},
-            commissions,
-            summary,
-            pagination: buildPaginationMeta(total, page, limit),
+            commissions: [],
+            summary: {
+                total_commissions: 0,
+                total_amount: 0,
+                paid_amount: 0,
+                pending_amount: 0,
+                avg_commission_rate: 0,
+            },
+            pagination: buildPaginationMeta(0, page, limit),
         };
     }
 
@@ -672,17 +618,17 @@ class AdminBankService {
 
             // Invalidate all active sessions
             await t.none(
-                "UPDATE bank_sessions SET is_active = false WHERE bank_id = $1 AND is_active = true",
+                "UPDATE sessions SET is_active = false WHERE actor_type = 'BANK' AND actor_id = $1 AND is_active = true",
                 [bankId],
             );
 
             // Log admin action
             await t.none(
                 `
-        INSERT INTO admin_audit_logs (
-          admin_id, action_type, target_type, target_id,
-          old_value, new_value, description, ip_address
-        ) VALUES ($1, 'SUSPEND', 'BANK', $2, $3, $4, $5, $6)
+        INSERT INTO audit_trails (
+          actor_type, actor_id, action, entity_type, entity_id,
+          old_values, new_values, reason, ip_address
+        ) VALUES ('ADMIN', $1, 'SUSPEND', 'BANK', $2, $3, $4, $5, $6)
       `,
                 [
                     adminId,
@@ -756,10 +702,10 @@ class AdminBankService {
 
             await t.none(
                 `
-        INSERT INTO admin_audit_logs (
-          admin_id, action_type, target_type, target_id,
-          old_value, new_value, description, ip_address
-        ) VALUES ($1, 'APPROVE', 'BANK', $2, $3, $4, $5, $6)
+        INSERT INTO audit_trails (
+          actor_type, actor_id, action, entity_type, entity_id,
+          old_values, new_values, reason, ip_address
+        ) VALUES ('ADMIN', $1, 'APPROVE', 'BANK', $2, $3, $4, $5, $6)
       `,
                 [
                     adminId,
@@ -838,7 +784,7 @@ class AdminBankService {
 
             // Invalidate sessions
             await t.none(
-                "UPDATE bank_sessions SET is_active = false WHERE bank_id = $1",
+                "UPDATE sessions SET is_active = false WHERE actor_type = 'BANK' AND actor_id = $1",
                 [bankId],
             );
 
@@ -851,10 +797,10 @@ class AdminBankService {
             // Log admin action
             await t.none(
                 `
-        INSERT INTO admin_audit_logs (
-          admin_id, action_type, target_type, target_id,
-          old_value, description, ip_address
-        ) VALUES ($1, 'DELETE', 'BANK', $2, $3, $4, $5)
+        INSERT INTO audit_trails (
+          actor_type, actor_id, action, entity_type, entity_id,
+          old_values, reason, ip_address
+        ) VALUES ('ADMIN', $1, 'DELETE', 'BANK', $2, $3, $4, $5)
       `,
                 [
                     adminId,
@@ -895,8 +841,8 @@ class AdminBankService {
             `
       SELECT id, device_info, ip_address, user_agent, is_active,
              created_at, last_activity, expires_at
-      FROM bank_sessions
-      WHERE bank_id = $1
+      FROM sessions
+      WHERE actor_type = 'BANK' AND actor_id = $1
       ORDER BY created_at DESC
       LIMIT 20
     `,
@@ -925,13 +871,13 @@ class AdminBankService {
         const adminActions = await db.manyOrNone(
             `
       SELECT 
-        aal.action_type, aal.description, aal.old_value,
-        aal.new_value, aal.created_at,
+        at.action as action_type, at.reason as description, at.old_values as old_value,
+        at.new_values as new_value, at.created_at,
         a.full_name as admin_name, a.role as admin_role
-      FROM admin_audit_logs aal
-      JOIN admins a ON aal.admin_id = a.id
-      WHERE aal.target_type = 'BANK' AND aal.target_id = $1
-      ORDER BY aal.created_at DESC
+      FROM audit_trails at
+      JOIN admins a ON at.actor_id = a.id
+      WHERE at.actor_type = 'ADMIN' AND at.entity_type = 'BANK' AND at.entity_id = $1
+      ORDER BY at.created_at DESC
       LIMIT 30
     `,
             [bankId],
@@ -973,16 +919,12 @@ class AdminBankService {
             [bankInfo.id],
         );
 
-        const commissionStats = await db.one(
-            `
-      SELECT 
-        COALESCE(SUM(commission_amount), 0) as total_commission,
-        COALESCE(SUM(commission_amount) FILTER (WHERE status = 'PENDING'), 0) as pending_commission,
-        COALESCE(SUM(commission_amount) FILTER (WHERE status = 'PAID'), 0) as paid_commission
-      FROM bank_commissions WHERE bank_id = $1
-    `,
-            [bankInfo.id],
-        );
+        // bank_commissions table has been dropped - return zeroed stats
+        const commissionStats = {
+            total_commission: 0,
+            pending_commission: 0,
+            paid_commission: 0,
+        };
 
         return {
             bank: bankInfo,
@@ -998,15 +940,15 @@ class AdminBankService {
      */
     async forceLogoutBank(bankId, adminId) {
         const result = await db.result(
-            "UPDATE bank_sessions SET is_active = false WHERE bank_id = $1 AND is_active = true",
+            "UPDATE sessions SET is_active = false WHERE actor_type = 'BANK' AND actor_id = $1 AND is_active = true",
             [bankId],
         );
 
         await db.none(
             `
-      INSERT INTO admin_audit_logs (
-        admin_id, action_type, target_type, target_id, description, ip_address
-      ) VALUES ($1, 'UPDATE', 'BANK', $2, $3, $4)
+      INSERT INTO audit_trails (
+        actor_type, actor_id, action, entity_type, entity_id, reason, ip_address
+      ) VALUES ('ADMIN', $1, 'UPDATE', 'BANK', $2, $3, $4)
     `,
             [
                 adminId,

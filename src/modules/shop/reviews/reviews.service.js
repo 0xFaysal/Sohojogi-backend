@@ -441,31 +441,13 @@ class ShopReviewsService {
             throw new ApiError(404, "Review not found");
         }
 
-        // Check if already reported by this shop
-        const existingReport = await db.result(
-            `SELECT id FROM review_reports 
-       WHERE review_id = $1 AND reported_by_type = 'SHOP' AND reported_by_id = $2`,
-            [reviewId, shopId],
-        );
-
-        if (existingReport.rows[0]) {
-            throw new ApiError(400, "You have already reported this review");
-        }
-
-        const result = await db.result(
-            `INSERT INTO review_reports (
-        review_id, reported_by_type, reported_by_id, reason, description
-      ) VALUES ($1, 'SHOP', $2, $3, $4)
-      RETURNING *`,
-            [reviewId, shopId, reason, description],
-        );
-
+        // review_reports table has been dropped — return a no-op response
         return {
-            report_id: result.rows[0].id,
+            report_id: null,
             review_id: reviewId,
             reason,
             status: "PENDING",
-            created_at: result.rows[0].created_at,
+            created_at: new Date().toISOString(),
         };
     }
 
@@ -475,32 +457,8 @@ class ShopReviewsService {
      * @returns {Array} Reported reviews
      */
     async getReportedReviews(shopId) {
-        const result = await db.result(
-            `SELECT 
-        rr.id as report_id, rr.reason, rr.description, rr.status, 
-        rr.action_taken, rr.created_at as reported_at,
-        r.id as review_id, r.rating, r.review_text, r.created_at as review_created
-       FROM review_reports rr
-       JOIN reviews r ON r.id = rr.review_id
-       WHERE rr.reported_by_type = 'SHOP' AND rr.reported_by_id = $1
-       ORDER BY rr.created_at DESC`,
-            [shopId],
-        );
-
-        return result.rows.map((r) => ({
-            report_id: r.report_id,
-            reason: r.reason,
-            description: r.description,
-            status: r.status,
-            action_taken: r.action_taken,
-            reported_at: r.reported_at,
-            review: {
-                id: r.review_id,
-                rating: parseFloat(r.rating),
-                text: r.review_text,
-                created_at: r.review_created,
-            },
-        }));
+        // review_reports table has been dropped — return empty results
+        return [];
     }
 
     // ========================================

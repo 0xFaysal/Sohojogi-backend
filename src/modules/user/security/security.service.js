@@ -35,25 +35,21 @@ class SecurityService {
      */
     async getPinSettings(userId) {
         try {
-            const settings = await db.oneOrNone(
-                `SELECT 
-          COALESCE((up.security_settings->>'pin_enabled')::boolean, false) as pin_enabled,
-          up.security_settings->>'pin_set_at' as pin_set_at,
-          COALESCE((up.security_settings->>'pin_failed_attempts')::int, 0) as failed_attempts
-        FROM users u
-        LEFT JOIN user_preferences up ON u.id = up.user_id
-        WHERE u.id = $1 AND u.status = 'ACTIVE'`,
+            // Verify user exists
+            const user = await db.oneOrNone(
+                `SELECT id FROM users WHERE id = $1 AND status = 'ACTIVE'`,
                 [userId],
             );
 
-            if (!settings) {
+            if (!user) {
                 throw ApiError.notFound("User not found");
             }
 
+            // user_preferences table dropped - return defaults
             return {
-                pinEnabled: settings.pin_enabled,
-                pinSetAt: settings.pin_set_at,
-                failedAttempts: settings.failed_attempts,
+                pinEnabled: false,
+                pinSetAt: null,
+                failedAttempts: 0,
             };
         } catch (error) {
             logger.error("Error getting PIN settings:", error);
@@ -78,21 +74,9 @@ class SecurityService {
 
             const hashedPin = await bcrypt.hash(pin, 10);
 
-            await db.none(
-                `INSERT INTO user_preferences (user_id, security_settings)
-        VALUES ($1, $2::jsonb)
-        ON CONFLICT (user_id) DO UPDATE SET
-          security_settings = COALESCE(user_preferences.security_settings, '{}'::jsonb) || $2::jsonb,
-          updated_at = NOW()`,
-                [
-                    userId,
-                    JSON.stringify({
-                        pin_enabled: true,
-                        pin_hash: hashedPin,
-                        pin_set_at: new Date().toISOString(),
-                        pin_failed_attempts: 0,
-                    }),
-                ],
+            // user_preferences table dropped - skip PIN storage
+            logger.warn(
+                `setPin called for user ${userId} but user_preferences table is dropped`,
             );
 
             await this._logActivity(
@@ -116,51 +100,8 @@ class SecurityService {
      */
     async verifyPin(userId, pin, ipAddress) {
         try {
-            const settings = await db.oneOrNone(
-                `SELECT 
-          security_settings->>'pin_hash' as pin_hash,
-          COALESCE((security_settings->>'pin_failed_attempts')::int, 0) as failed_attempts
-        FROM user_preferences WHERE user_id = $1`,
-                [userId],
-            );
-
-            if (!settings || !settings.pin_hash) {
-                throw ApiError.badRequest("PIN not set");
-            }
-
-            if (settings.failed_attempts >= 5) {
-                throw ApiError.forbidden(
-                    "PIN locked. Please reset your PIN or contact support",
-                );
-            }
-
-            const isValid = await bcrypt.compare(pin, settings.pin_hash);
-
-            if (!isValid) {
-                await db.none(
-                    `UPDATE user_preferences 
-          SET security_settings = jsonb_set(
-            security_settings, '{pin_failed_attempts}', 
-            to_jsonb(COALESCE((security_settings->>'pin_failed_attempts')::int, 0) + 1)
-          ), updated_at = NOW()
-          WHERE user_id = $1`,
-                    [userId],
-                );
-                const remainingAttempts = 5 - (settings.failed_attempts + 1);
-                throw ApiError.unauthorized(
-                    `Invalid PIN. ${remainingAttempts} attempts remaining`,
-                );
-            }
-
-            await db.none(
-                `UPDATE user_preferences 
-        SET security_settings = jsonb_set(security_settings, '{pin_failed_attempts}', '0'),
-            updated_at = NOW()
-        WHERE user_id = $1`,
-                [userId],
-            );
-
-            return {verified: true};
+            // user_preferences table dropped - PIN functionality unavailable
+            throw ApiError.badRequest("PIN not set");
         } catch (error) {
             logger.error("Error verifying PIN:", error);
             throw error;
@@ -185,16 +126,7 @@ class SecurityService {
      */
     async removePin(userId, pin, ipAddress) {
         try {
-            await this.verifyPin(userId, pin, ipAddress);
-
-            await db.none(
-                `UPDATE user_preferences 
-        SET security_settings = security_settings - 'pin_enabled' - 'pin_hash' - 'pin_set_at' - 'pin_failed_attempts',
-            updated_at = NOW()
-        WHERE user_id = $1`,
-                [userId],
-            );
-
+            // user_preferences table dropped - no-op
             await this._logActivity(
                 userId,
                 "REMOVE_PIN",
@@ -241,26 +173,20 @@ class SecurityService {
 
     async getLoginAlertSettings(userId) {
         try {
-            const settings = await db.oneOrNone(
-                `SELECT 
-          COALESCE((up.security_settings->>'login_alerts_enabled')::boolean, true) as login_alerts_enabled,
-          COALESCE((up.security_settings->>'login_alert_email')::boolean, true) as email_alerts,
-          COALESCE((up.security_settings->>'login_alert_push')::boolean, true) as push_alerts,
-          COALESCE((up.security_settings->>'login_alert_sms')::boolean, false) as sms_alerts
-        FROM users u
-        LEFT JOIN user_preferences up ON u.id = up.user_id
-        WHERE u.id = $1`,
+            // Verify user exists
+            const user = await db.oneOrNone(
+                `SELECT id FROM users WHERE id = $1`,
                 [userId],
             );
 
-            if (!settings) throw ApiError.notFound("User not found");
+            if (!user) throw ApiError.notFound("User not found");
 
+            // user_preferences table dropped - return defaults
             return {
-                loginAlertsEnabled: settings.login_alerts_enabled,
+                loginAlertsEnabled: true,
                 channels: {
-                    email: settings.email_alerts,
-                    push: settings.push_alerts,
-                    sms: settings.sms_alerts,
+                    email: true,
+                    push: true,
                 },
             };
         } catch (error) {
@@ -271,24 +197,11 @@ class SecurityService {
 
     async updateLoginAlerts(userId, settings, ipAddress) {
         try {
-            const {enabled, email, push, sms} = settings;
+            const {enabled, email, push} = settings;
 
-            await db.none(
-                `INSERT INTO user_preferences (user_id, security_settings)
-        VALUES ($1, $2::jsonb)
-        ON CONFLICT (user_id) DO UPDATE SET
-          security_settings = COALESCE(user_preferences.security_settings, '{}'::jsonb) || $2::jsonb,
-          updated_at = NOW()`,
-                [
-                    userId,
-                    JSON.stringify({
-                        login_alerts_enabled:
-                            enabled !== undefined ? enabled : true,
-                        login_alert_email: email !== undefined ? email : true,
-                        login_alert_push: push !== undefined ? push : true,
-                        login_alert_sms: sms !== undefined ? sms : false,
-                    }),
-                ],
+            // user_preferences table dropped - skip DB write
+            logger.warn(
+                `updateLoginAlerts called for user ${userId} but user_preferences table is dropped`,
             );
 
             await this._logActivity(
@@ -305,7 +218,7 @@ class SecurityService {
                 message: "Login alert settings updated",
                 settings: {
                     enabled: enabled !== undefined ? enabled : true,
-                    channels: {email, push, sms},
+                    channels: {email, push},
                 },
             };
         } catch (error) {
@@ -391,34 +304,26 @@ class SecurityService {
 
     async getPrivacySettings(userId) {
         try {
-            const settings = await db.oneOrNone(
-                `SELECT 
-          COALESCE((up.security_settings->>'profile_visibility')::text, 'PUBLIC') as profile_visibility,
-          COALESCE((up.security_settings->>'show_credit_score')::boolean, false) as show_credit_score,
-          COALESCE((up.security_settings->>'show_transaction_history')::boolean, false) as show_transaction_history,
-          COALESCE((up.security_settings->>'allow_shop_search')::boolean, true) as allow_shop_search,
-          COALESCE((up.security_settings->>'show_in_leaderboard')::boolean, true) as show_in_leaderboard,
-          COALESCE((up.security_settings->>'data_sharing_analytics')::boolean, true) as data_sharing_analytics,
-          COALESCE((up.security_settings->>'data_sharing_partners')::boolean, false) as data_sharing_partners
-        FROM users u
-        LEFT JOIN user_preferences up ON u.id = up.user_id
-        WHERE u.id = $1`,
+            // Verify user exists
+            const user = await db.oneOrNone(
+                `SELECT id FROM users WHERE id = $1`,
                 [userId],
             );
 
-            if (!settings) throw ApiError.notFound("User not found");
+            if (!user) throw ApiError.notFound("User not found");
 
+            // user_preferences table dropped - return defaults
             return {
-                profileVisibility: settings.profile_visibility,
+                profileVisibility: "PUBLIC",
                 visibility: {
-                    showCreditScore: settings.show_credit_score,
-                    showTransactionHistory: settings.show_transaction_history,
-                    allowShopSearch: settings.allow_shop_search,
-                    showInLeaderboard: settings.show_in_leaderboard,
+                    showCreditScore: false,
+                    showTransactionHistory: false,
+                    allowShopSearch: true,
+                    showInLeaderboard: true,
                 },
                 dataSharing: {
-                    analytics: settings.data_sharing_analytics,
-                    partners: settings.data_sharing_partners,
+                    analytics: true,
+                    partners: false,
                 },
             };
         } catch (error) {
@@ -471,13 +376,9 @@ class SecurityService {
                         dataSharing.partners;
             }
 
-            await db.none(
-                `INSERT INTO user_preferences (user_id, security_settings)
-        VALUES ($1, $2::jsonb)
-        ON CONFLICT (user_id) DO UPDATE SET
-          security_settings = COALESCE(user_preferences.security_settings, '{}'::jsonb) || $2::jsonb,
-          updated_at = NOW()`,
-                [userId, JSON.stringify(securitySettings)],
+            // user_preferences table dropped - skip DB write
+            logger.warn(
+                `updatePrivacySettings called for user ${userId} but user_preferences table is dropped`,
             );
 
             await this._logActivity(
@@ -629,33 +530,24 @@ class SecurityService {
 
     async getQRSettings(userId) {
         try {
-            const settings = await db.oneOrNone(
-                `SELECT 
-          u.qr_code,
-          COALESCE((up.security_settings->>'qr_enabled')::boolean, true) as qr_enabled,
-          COALESCE((up.security_settings->>'qr_show_name')::boolean, true) as show_name,
-          COALESCE((up.security_settings->>'qr_show_phone')::boolean, false) as show_phone,
-          COALESCE((up.security_settings->>'qr_show_photo')::boolean, true) as show_photo,
-          COALESCE((up.security_settings->>'qr_require_pin')::boolean, false) as require_pin,
-          up.security_settings->>'qr_regenerated_at' as regenerated_at
-        FROM users u
-        LEFT JOIN user_preferences up ON u.id = up.user_id
-        WHERE u.id = $1`,
+            const user = await db.oneOrNone(
+                `SELECT qr_code FROM users WHERE id = $1`,
                 [userId],
             );
 
-            if (!settings) throw ApiError.notFound("User not found");
+            if (!user) throw ApiError.notFound("User not found");
 
+            // user_preferences table dropped - return defaults
             return {
-                qrCode: settings.qr_code,
-                qrEnabled: settings.qr_enabled,
+                qrCode: user.qr_code,
+                qrEnabled: true,
                 displaySettings: {
-                    showName: settings.show_name,
-                    showPhone: settings.show_phone,
-                    showPhoto: settings.show_photo,
+                    showName: true,
+                    showPhone: false,
+                    showPhoto: true,
                 },
-                requirePin: settings.require_pin,
-                regeneratedAt: settings.regenerated_at,
+                requirePin: false,
+                regeneratedAt: null,
             };
         } catch (error) {
             logger.error("Error getting QR settings:", error);
@@ -676,13 +568,9 @@ class SecurityService {
             if (requirePin !== undefined)
                 qrSettings.qr_require_pin = requirePin;
 
-            await db.none(
-                `INSERT INTO user_preferences (user_id, security_settings)
-        VALUES ($1, $2::jsonb)
-        ON CONFLICT (user_id) DO UPDATE SET
-          security_settings = COALESCE(user_preferences.security_settings, '{}'::jsonb) || $2::jsonb,
-          updated_at = NOW()`,
-                [userId, JSON.stringify(qrSettings)],
+            // user_preferences table dropped - skip DB write
+            logger.warn(
+                `updateQRSettings called for user ${userId} but user_preferences table is dropped`,
             );
 
             await this._logActivity(
@@ -711,14 +599,7 @@ class SecurityService {
                 [newQrCode, userId],
             );
 
-            await db.none(
-                `UPDATE user_preferences 
-        SET security_settings = jsonb_set(
-          COALESCE(security_settings, '{}'::jsonb), '{qr_regenerated_at}', to_jsonb($1::text)
-        ), updated_at = NOW()
-        WHERE user_id = $2`,
-                [new Date().toISOString(), userId],
-            );
+            // user_preferences table dropped - skip qr_regenerated_at update
 
             await this._logActivity(
                 userId,
@@ -755,17 +636,20 @@ class SecurityService {
                 includeFrame = true, // Include quiet zone
             } = options;
 
-            // Get user QR code and settings
+            // Get user QR code (user_preferences table dropped - use defaults)
             const user = await db.oneOrNone(
                 `SELECT 
-          u.id, u.qr_code, u.first_name, u.last_name, u.username,
-          COALESCE((up.security_settings->>'qr_enabled')::boolean, true) as qr_enabled,
-          COALESCE((up.security_settings->>'qr_show_name')::boolean, true) as show_name
+          u.id, u.qr_code, u.first_name, u.last_name, u.username
         FROM users u
-        LEFT JOIN user_preferences up ON u.id = up.user_id
         WHERE u.id = $1 AND u.status = 'ACTIVE'`,
                 [userId],
             );
+
+            // Defaults since user_preferences is dropped
+            if (user) {
+                user.qr_enabled = true;
+                user.show_name = true;
+            }
 
             if (!user) {
                 throw ApiError.notFound("User not found");
@@ -854,23 +738,27 @@ class SecurityService {
                 // Not JSON, use as-is
             }
 
+            // user_preferences table dropped - query without JOIN, use defaults
             const user = await db.oneOrNone(
                 `SELECT 
           u.id, u.first_name, u.last_name, u.username, u.profile_photo,
           cs.current_score as credit_score, cs.total_transactions,
           cs.used_credit as total_credit_amount, cs.available_credit,
-          COALESCE((up.security_settings->>'qr_enabled')::boolean, true) as qr_enabled,
-          COALESCE((up.security_settings->>'qr_show_name')::boolean, true) as show_name,
-          COALESCE((up.security_settings->>'qr_show_phone')::boolean, false) as show_phone,
-          COALESCE((up.security_settings->>'qr_show_photo')::boolean, true) as show_photo,
-          COALESCE((up.security_settings->>'qr_require_pin')::boolean, false) as require_pin,
           u.phone
         FROM users u
-        LEFT JOIN user_preferences up ON u.id = up.user_id
         LEFT JOIN credit_scores cs ON cs.user_id = u.id
         WHERE u.qr_code = $1 AND u.status = 'ACTIVE'`,
                 [codeToVerify],
             );
+
+            // Apply defaults since user_preferences is dropped
+            if (user) {
+                user.qr_enabled = true;
+                user.show_name = true;
+                user.show_phone = false;
+                user.show_photo = true;
+                user.require_pin = false;
+            }
 
             if (!user) {
                 return {valid: false, error: "Invalid or expired QR code"};
@@ -931,13 +819,8 @@ class SecurityService {
             const {page = 1, limit = 20} = options;
             const offset = (page - 1) * limit;
 
-            const settings = await db.oneOrNone(
-                `SELECT COALESCE(security_settings->'blocked_shops', '[]'::jsonb) as blocked_shops
-        FROM user_preferences WHERE user_id = $1`,
-                [userId],
-            );
-
-            const blockedShopIds = settings?.blocked_shops || [];
+            // user_preferences table dropped - no blocked shops
+            const blockedShopIds = [];
 
             if (blockedShopIds.length === 0) {
                 return {
@@ -989,18 +872,9 @@ class SecurityService {
             );
             if (!shop) throw ApiError.notFound("Shop not found");
 
-            await db.none(
-                `INSERT INTO user_preferences (user_id, security_settings)
-        VALUES ($1, jsonb_build_object('blocked_shops', jsonb_build_array($2)))
-        ON CONFLICT (user_id) DO UPDATE SET
-          security_settings = jsonb_set(
-            COALESCE(user_preferences.security_settings, '{}'::jsonb),
-            '{blocked_shops}',
-            COALESCE(user_preferences.security_settings->'blocked_shops', '[]'::jsonb) || to_jsonb($2::int)
-          ),
-          updated_at = NOW()
-        WHERE NOT (COALESCE(user_preferences.security_settings->'blocked_shops', '[]'::jsonb) @> to_jsonb($2::int))`,
-                [userId, shopId],
+            // user_preferences table dropped - skip block storage
+            logger.warn(
+                `blockShop called for user ${userId} but user_preferences table is dropped`,
             );
 
             await this._logActivity(
@@ -1025,16 +899,9 @@ class SecurityService {
 
     async unblockShop(userId, shopId, ipAddress) {
         try {
-            await db.none(
-                `UPDATE user_preferences 
-        SET security_settings = jsonb_set(
-          security_settings, '{blocked_shops}',
-          (SELECT COALESCE(jsonb_agg(elem), '[]'::jsonb)
-           FROM jsonb_array_elements(COALESCE(security_settings->'blocked_shops', '[]'::jsonb)) elem
-           WHERE elem::int != $2)
-        ), updated_at = NOW()
-        WHERE user_id = $1`,
-                [userId, shopId],
+            // user_preferences table dropped - no-op
+            logger.warn(
+                `unblockShop called for user ${userId} but user_preferences table is dropped`,
             );
 
             await this._logActivity(

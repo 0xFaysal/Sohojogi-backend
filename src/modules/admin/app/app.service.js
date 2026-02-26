@@ -420,27 +420,27 @@ class AdminAppService {
 
         try {
             const offset = (page - 1) * limit;
-            const conditions = [`setting_key LIKE 'help_article.%'`];
+            const conditions = [`config_key LIKE 'help_article.%'`];
             const params = [];
             let paramIndex = 1;
 
             if (category) {
                 conditions.push(
-                    `setting_value::jsonb->>'category' = $${paramIndex++}`,
+                    `config_value::jsonb->>'category' = $${paramIndex++}`,
                 );
                 params.push(category);
             }
 
             if (typeof is_published === "boolean") {
                 conditions.push(
-                    `(setting_value::jsonb->>'is_published')::boolean = $${paramIndex++}`,
+                    `(config_value::jsonb->>'is_published')::boolean = $${paramIndex++}`,
                 );
                 params.push(is_published);
             }
 
             if (search) {
                 conditions.push(
-                    `(setting_value::jsonb->>'title' ILIKE $${paramIndex} OR setting_value::jsonb->>'content' ILIKE $${paramIndex})`,
+                    `(config_value::jsonb->>'title' ILIKE $${paramIndex} OR config_value::jsonb->>'content' ILIKE $${paramIndex})`,
                 );
                 params.push(`%${search}%`);
                 paramIndex++;
@@ -451,14 +451,14 @@ class AdminAppService {
             params.push(limit, offset);
 
             const query = `
-        SELECT setting_key, setting_value, created_at, updated_at
-        FROM system_settings
+        SELECT config_key, config_value, created_at, last_modified_at
+        FROM app_config
         ${whereClause}
-        ORDER BY (setting_value::jsonb->>'sort_order')::int ASC, created_at DESC
+        ORDER BY (config_value::jsonb->>'sort_order')::int ASC, created_at DESC
         LIMIT $${paramIndex++} OFFSET $${paramIndex}
       `;
 
-            const countQuery = `SELECT COUNT(*) as total FROM system_settings ${whereClause}`;
+            const countQuery = `SELECT COUNT(*) as total FROM app_config ${whereClause}`;
             const countParams = params.slice(0, -2);
 
             const [articles, countResult] = await Promise.all([
@@ -470,13 +470,13 @@ class AdminAppService {
 
             return {
                 articles: articles.map((article) => {
-                    const data = JSON.parse(article.setting_value);
+                    const data = JSON.parse(article.config_value);
                     return {
-                        id: article.setting_key.replace("help_article.", ""),
-                        key: article.setting_key,
+                        id: article.config_key.replace("help_article.", ""),
+                        key: article.config_key,
                         ...data,
                         created_at: article.created_at,
-                        updated_at: article.updated_at,
+                        updated_at: article.last_modified_at,
                     };
                 }),
                 pagination: {
@@ -513,7 +513,7 @@ class AdminAppService {
 
             // Check if slug already exists
             const existing = await db.oneOrNone(
-                `SELECT setting_key FROM system_settings WHERE setting_key = $1`,
+                `SELECT config_key FROM app_config WHERE config_key = $1`,
                 [settingKey],
             );
 
@@ -535,9 +535,9 @@ class AdminAppService {
             });
 
             await db.none(
-                `INSERT INTO system_settings (
-          setting_key, setting_value, setting_type, category, description, is_public, updated_by, created_at, updated_at
-        ) VALUES ($1, $2, 'JSON', 'help_articles', $3, true, $4, NOW(), NOW())`,
+                `INSERT INTO app_config (
+          config_key, config_value, value_type, category, description, is_public, last_modified_by, created_at
+        ) VALUES ($1, $2, 'json', 'help_articles', $3, true, $4, NOW())`,
                 [settingKey, articleValue, `Help article: ${title}`, adminId],
             );
 
@@ -574,7 +574,7 @@ class AdminAppService {
             const settingKey = `help_article.${articleId}`;
 
             const existing = await db.oneOrNone(
-                `SELECT setting_value FROM system_settings WHERE setting_key = $1`,
+                `SELECT config_value FROM app_config WHERE config_key = $1`,
                 [settingKey],
             );
 
@@ -582,14 +582,14 @@ class AdminAppService {
                 throw new ApiError(404, "Help article not found");
             }
 
-            const currentData = JSON.parse(existing.setting_value);
+            const currentData = JSON.parse(existing.config_value);
             const updatedData = {...currentData, ...updateData};
             const articleValue = JSON.stringify(updatedData);
 
             await db.none(
-                `UPDATE system_settings 
-         SET setting_value = $1, updated_by = $2, updated_at = NOW()
-         WHERE setting_key = $3`,
+                `UPDATE app_config 
+         SET config_value = $1, last_modified_by = $2, last_modified_at = NOW()
+         WHERE config_key = $3`,
                 [articleValue, adminId, settingKey],
             );
 
@@ -620,7 +620,7 @@ class AdminAppService {
             const settingKey = `help_article.${articleId}`;
 
             const existing = await db.oneOrNone(
-                `SELECT setting_key FROM system_settings WHERE setting_key = $1`,
+                `SELECT config_key FROM app_config WHERE config_key = $1`,
                 [settingKey],
             );
 
@@ -628,10 +628,9 @@ class AdminAppService {
                 throw new ApiError(404, "Help article not found");
             }
 
-            await db.none(
-                `DELETE FROM system_settings WHERE setting_key = $1`,
-                [settingKey],
-            );
+            await db.none(`DELETE FROM app_config WHERE config_key = $1`, [
+                settingKey,
+            ]);
 
             await this._createAuditLog(adminId, "DELETE_HELP_ARTICLE", {
                 article_key: settingKey,
@@ -674,7 +673,7 @@ class AdminAppService {
             const settingKey = `legal.${documentType}`;
 
             const document = await db.oneOrNone(
-                `SELECT setting_value, updated_at FROM system_settings WHERE setting_key = $1`,
+                `SELECT config_value, last_modified_at FROM app_config WHERE config_key = $1`,
                 [settingKey],
             );
 
@@ -689,13 +688,13 @@ class AdminAppService {
                 };
             }
 
-            const data = JSON.parse(document.setting_value);
+            const data = JSON.parse(document.config_value);
 
             return {
                 document: {
                     type: documentType,
                     ...data,
-                    updated_at: document.updated_at,
+                    updated_at: document.last_modified_at,
                 },
             };
         } catch (error) {
@@ -725,7 +724,7 @@ class AdminAppService {
 
             // Get current version for history
             const current = await db.oneOrNone(
-                `SELECT setting_value FROM system_settings WHERE setting_key = $1`,
+                `SELECT config_value FROM app_config WHERE config_key = $1`,
                 [settingKey],
             );
 
@@ -737,16 +736,16 @@ class AdminAppService {
 
             if (current) {
                 await db.none(
-                    `UPDATE system_settings 
-           SET setting_value = $1, updated_by = $2, updated_at = NOW()
-           WHERE setting_key = $3`,
+                    `UPDATE app_config 
+           SET config_value = $1, last_modified_by = $2, last_modified_at = NOW()
+           WHERE config_key = $3`,
                     [documentValue, adminId, settingKey],
                 );
             } else {
                 await db.none(
-                    `INSERT INTO system_settings (
-            setting_key, setting_value, setting_type, category, description, is_public, updated_by, created_at, updated_at
-          ) VALUES ($1, $2, 'JSON', 'legal', $3, true, $4, NOW(), NOW())`,
+                    `INSERT INTO app_config (
+            config_key, config_value, value_type, category, description, is_public, last_modified_by, created_at
+          ) VALUES ($1, $2, 'json', 'legal', $3, true, $4, NOW())`,
                     [
                         settingKey,
                         documentValue,
@@ -760,7 +759,7 @@ class AdminAppService {
                 document_type: documentType,
                 version,
                 previous_version: current
-                    ? JSON.parse(current.setting_value).version
+                    ? JSON.parse(current.config_value).version
                     : null,
             });
 
@@ -798,20 +797,20 @@ class AdminAppService {
 
         try {
             const offset = (page - 1) * limit;
-            const conditions = [`setting_key LIKE 'banner.%'`];
+            const conditions = [`config_key LIKE 'banner.%'`];
             const params = [];
             let paramIndex = 1;
 
             if (placement) {
                 conditions.push(
-                    `setting_value::jsonb->>'placement' = $${paramIndex++}`,
+                    `config_value::jsonb->>'placement' = $${paramIndex++}`,
                 );
                 params.push(placement);
             }
 
             if (typeof is_active === "boolean") {
                 conditions.push(
-                    `(setting_value::jsonb->>'is_active')::boolean = $${paramIndex++}`,
+                    `(config_value::jsonb->>'is_active')::boolean = $${paramIndex++}`,
                 );
                 params.push(is_active);
             }
@@ -821,14 +820,14 @@ class AdminAppService {
             params.push(limit, offset);
 
             const query = `
-        SELECT setting_key, setting_value, created_at, updated_at
-        FROM system_settings
+        SELECT config_key, config_value, created_at, last_modified_at
+        FROM app_config
         ${whereClause}
-        ORDER BY (setting_value::jsonb->>'sort_order')::int ASC, created_at DESC
+        ORDER BY (config_value::jsonb->>'sort_order')::int ASC, created_at DESC
         LIMIT $${paramIndex++} OFFSET $${paramIndex}
       `;
 
-            const countQuery = `SELECT COUNT(*) as total FROM system_settings ${whereClause}`;
+            const countQuery = `SELECT COUNT(*) as total FROM app_config ${whereClause}`;
             const countParams = params.slice(0, -2);
 
             const [banners, countResult] = await Promise.all([
@@ -840,13 +839,13 @@ class AdminAppService {
 
             return {
                 banners: banners.map((banner) => {
-                    const data = JSON.parse(banner.setting_value);
+                    const data = JSON.parse(banner.config_value);
                     return {
-                        id: banner.setting_key.replace("banner.", ""),
-                        key: banner.setting_key,
+                        id: banner.config_key.replace("banner.", ""),
+                        key: banner.config_key,
                         ...data,
                         created_at: banner.created_at,
-                        updated_at: banner.updated_at,
+                        updated_at: banner.last_modified_at,
                     };
                 }),
                 pagination: {
@@ -899,9 +898,9 @@ class AdminAppService {
             });
 
             await db.none(
-                `INSERT INTO system_settings (
-          setting_key, setting_value, setting_type, category, description, is_public, updated_by, created_at, updated_at
-        ) VALUES ($1, $2, 'JSON', 'banners', $3, true, $4, NOW(), NOW())`,
+                `INSERT INTO app_config (
+          config_key, config_value, value_type, category, description, is_public, last_modified_by, created_at
+        ) VALUES ($1, $2, 'json', 'banners', $3, true, $4, NOW())`,
                 [settingKey, bannerValue, `Banner: ${name}`, adminId],
             );
 
@@ -937,7 +936,7 @@ class AdminAppService {
             const settingKey = `banner.${bannerId}`;
 
             const existing = await db.oneOrNone(
-                `SELECT setting_value FROM system_settings WHERE setting_key = $1`,
+                `SELECT config_value FROM app_config WHERE config_key = $1`,
                 [settingKey],
             );
 
@@ -945,14 +944,14 @@ class AdminAppService {
                 throw new ApiError(404, "Banner not found");
             }
 
-            const currentData = JSON.parse(existing.setting_value);
+            const currentData = JSON.parse(existing.config_value);
             const updatedData = {...currentData, ...updateData};
             const bannerValue = JSON.stringify(updatedData);
 
             await db.none(
-                `UPDATE system_settings 
-         SET setting_value = $1, updated_by = $2, updated_at = NOW()
-         WHERE setting_key = $3`,
+                `UPDATE app_config 
+         SET config_value = $1, last_modified_by = $2, last_modified_at = NOW()
+         WHERE config_key = $3`,
                 [bannerValue, adminId, settingKey],
             );
 
@@ -981,7 +980,7 @@ class AdminAppService {
             const settingKey = `banner.${bannerId}`;
 
             const existing = await db.oneOrNone(
-                `SELECT setting_key FROM system_settings WHERE setting_key = $1`,
+                `SELECT config_key FROM app_config WHERE config_key = $1`,
                 [settingKey],
             );
 
@@ -989,10 +988,9 @@ class AdminAppService {
                 throw new ApiError(404, "Banner not found");
             }
 
-            await db.none(
-                `DELETE FROM system_settings WHERE setting_key = $1`,
-                [settingKey],
-            );
+            await db.none(`DELETE FROM app_config WHERE config_key = $1`, [
+                settingKey,
+            ]);
 
             await this._createAuditLog(adminId, "DELETE_BANNER", {
                 banner_key: settingKey,
@@ -1349,21 +1347,21 @@ class AdminAppService {
     async getPushNotificationConfig() {
         try {
             const settings = await db.manyOrNone(
-                `SELECT setting_key, setting_value, setting_type, description
-         FROM system_settings
-         WHERE setting_key LIKE 'push_notification.%'
-         ORDER BY setting_key`,
+                `SELECT config_key, config_value, value_type, description
+         FROM app_config
+         WHERE config_key LIKE 'push_notification.%'
+         ORDER BY config_key`,
             );
 
             const config = {};
             for (const setting of settings) {
-                const key = setting.setting_key.replace(
+                const key = setting.config_key.replace(
                     "push_notification.",
                     "",
                 );
                 config[key] = this._parseSettingValue(
-                    setting.setting_value,
-                    setting.setting_type,
+                    setting.config_value,
+                    setting.value_type,
                 );
             }
 
@@ -1399,31 +1397,31 @@ class AdminAppService {
                     const settingKey = `push_notification.${key}`;
                     const settingType =
                         typeof value === "object"
-                            ? "JSON"
+                            ? "json"
                             : typeof value === "boolean"
-                              ? "BOOLEAN"
+                              ? "boolean"
                               : typeof value === "number"
-                                ? "NUMBER"
-                                : "STRING";
+                                ? "number"
+                                : "string";
                     const settingValue =
-                        settingType === "JSON"
+                        settingType === "json"
                             ? JSON.stringify(value)
                             : String(value);
 
                     const exists = await t.oneOrNone(
-                        `SELECT id FROM system_settings WHERE setting_key = $1`,
+                        `SELECT id FROM app_config WHERE config_key = $1`,
                         [settingKey],
                     );
 
                     if (exists) {
                         await t.none(
-                            `UPDATE system_settings SET setting_value = $1, updated_by = $2, updated_at = NOW() WHERE setting_key = $3`,
+                            `UPDATE app_config SET config_value = $1, last_modified_by = $2, last_modified_at = NOW() WHERE config_key = $3`,
                             [settingValue, adminId, settingKey],
                         );
                     } else {
                         await t.none(
-                            `INSERT INTO system_settings (setting_key, setting_value, setting_type, category, description, is_public, updated_by, created_at, updated_at)
-               VALUES ($1, $2, $3, 'push_notification', $4, false, $5, NOW(), NOW())`,
+                            `INSERT INTO app_config (config_key, config_value, value_type, category, description, is_public, last_modified_by, created_at)
+               VALUES ($1, $2, $3, 'push_notification', $4, false, $5, NOW())`,
                             [
                                 settingKey,
                                 settingValue,
@@ -1454,508 +1452,57 @@ class AdminAppService {
 
     /**
      * ==========================================
-     * A-APP-009: FEATURE FLAGS
-     * Enable/disable features
-     * Super Admin only
+     * A-APP-009: FEATURE FLAGS (REMOVED - table dropped)
      * ==========================================
      */
 
-    /**
-     * Get all feature flags
-     */
-    async getFeatureFlags(options = {}) {
-        const {is_enabled, search, page = 1, limit = 50} = options;
-
-        try {
-            const offset = (page - 1) * limit;
-            const conditions = [];
-            const params = [];
-            let paramIndex = 1;
-
-            if (typeof is_enabled === "boolean") {
-                conditions.push(`ff.is_enabled = $${paramIndex++}`);
-                params.push(is_enabled);
-            }
-
-            if (search) {
-                conditions.push(
-                    `(ff.flag_name ILIKE $${paramIndex} OR ff.description ILIKE $${paramIndex})`,
-                );
-                params.push(`%${search}%`);
-                paramIndex++;
-            }
-
-            const whereClause =
-                conditions.length > 0
-                    ? `WHERE ${conditions.join(" AND ")}`
-                    : "";
-
-            params.push(limit, offset);
-
-            const query = `
-        SELECT 
-          ff.*,
-          a.full_name as created_by_name
-        FROM feature_flags ff
-        LEFT JOIN admins a ON a.id = ff.created_by
-        ${whereClause}
-        ORDER BY ff.flag_name ASC
-        LIMIT $${paramIndex++} OFFSET $${paramIndex}
-      `;
-
-            const countQuery = `SELECT COUNT(*) as total FROM feature_flags ff ${whereClause}`;
-            const countParams = params.slice(0, -2);
-
-            const [flags, countResult] = await Promise.all([
-                db.manyOrNone(query, params),
-                db.one(countQuery, countParams),
-            ]);
-
-            const total = parseInt(countResult.total);
-
-            return {
-                feature_flags: flags.map((ff) => ({
-                    id: ff.id,
-                    flag_name: ff.flag_name,
-                    description: ff.description,
-                    is_enabled: ff.is_enabled,
-                    rollout_percentage: ff.rollout_percentage,
-                    target_audience: ff.target_audience,
-                    conditions: ff.conditions,
-                    expires_at: ff.expires_at,
-                    created_by: ff.created_by
-                        ? {id: ff.created_by, name: ff.created_by_name}
-                        : null,
-                    created_at: ff.created_at,
-                    updated_at: ff.updated_at,
-                })),
-                pagination: {
-                    current_page: page,
-                    per_page: limit,
-                    total_items: total,
-                    total_pages: Math.ceil(total / limit),
-                    has_next: page * limit < total,
-                    has_prev: page > 1,
-                },
-            };
-        } catch (error) {
-            logger.error("Error fetching feature flags:", error);
-            throw error;
-        }
+    async getFeatureFlags() {
+        return {
+            feature_flags: [],
+            pagination: {
+                current_page: 1,
+                per_page: 50,
+                total_items: 0,
+                total_pages: 0,
+            },
+        };
     }
 
-    /**
-     * Create feature flag
-     */
-    async createFeatureFlag(flagData, adminId) {
-        const {
-            flag_name,
-            description,
-            is_enabled = false,
-            rollout_percentage = 100,
-            target_audience,
-            conditions,
-            expires_at,
-        } = flagData;
-
-        try {
-            // Check for duplicate
-            const existing = await db.oneOrNone(
-                `SELECT id FROM feature_flags WHERE flag_name = $1`,
-                [flag_name],
-            );
-
-            if (existing) {
-                throw new ApiError(
-                    400,
-                    "Feature flag with this name already exists",
-                );
-            }
-
-            const flag = await db.one(
-                `INSERT INTO feature_flags (
-          flag_name, description, is_enabled, rollout_percentage,
-          target_audience, conditions, expires_at, created_by, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
-        RETURNING *`,
-                [
-                    flag_name,
-                    description,
-                    is_enabled,
-                    rollout_percentage,
-                    target_audience ? JSON.stringify(target_audience) : null,
-                    conditions ? JSON.stringify(conditions) : null,
-                    expires_at || null,
-                    adminId,
-                ],
-            );
-
-            await this._createAuditLog(adminId, "CREATE_FEATURE_FLAG", {
-                flag_id: flag.id,
-                flag_name,
-                is_enabled,
-            });
-
-            logger.info(`Feature flag created: ${flag.id} by admin ${adminId}`);
-
-            return {
-                feature_flag: {
-                    id: flag.id,
-                    flag_name: flag.flag_name,
-                    description: flag.description,
-                    is_enabled: flag.is_enabled,
-                    rollout_percentage: flag.rollout_percentage,
-                    created_at: flag.created_at,
-                },
-                message: "Feature flag created successfully",
-            };
-        } catch (error) {
-            logger.error("Error creating feature flag:", error);
-            throw error;
-        }
+    async createFeatureFlag() {
+        throw new ApiError(410, "Feature flags functionality has been removed");
     }
 
-    /**
-     * Update feature flag
-     */
-    async updateFeatureFlag(flagId, updateData, adminId) {
-        try {
-            const existing = await db.oneOrNone(
-                `SELECT * FROM feature_flags WHERE id = $1`,
-                [flagId],
-            );
-
-            if (!existing) {
-                throw new ApiError(404, "Feature flag not found");
-            }
-
-            const allowedFields = [
-                "flag_name",
-                "description",
-                "is_enabled",
-                "rollout_percentage",
-                "target_audience",
-                "conditions",
-                "expires_at",
-            ];
-
-            const updates = [];
-            const params = [];
-            let paramIndex = 1;
-
-            for (const field of allowedFields) {
-                if (updateData[field] !== undefined) {
-                    if (field === "target_audience" || field === "conditions") {
-                        updates.push(`${field} = $${paramIndex++}`);
-                        params.push(JSON.stringify(updateData[field]));
-                    } else {
-                        updates.push(`${field} = $${paramIndex++}`);
-                        params.push(updateData[field]);
-                    }
-                }
-            }
-
-            if (updates.length === 0) {
-                throw new ApiError(400, "No valid fields to update");
-            }
-
-            updates.push(`updated_at = NOW()`);
-            params.push(flagId);
-
-            const flag = await db.one(
-                `UPDATE feature_flags SET ${updates.join(", ")} WHERE id = $${paramIndex} RETURNING *`,
-                params,
-            );
-
-            await this._createAuditLog(adminId, "UPDATE_FEATURE_FLAG", {
-                flag_id: flagId,
-                flag_name: flag.flag_name,
-                updated_fields: Object.keys(updateData),
-                previous_enabled: existing.is_enabled,
-                new_enabled: flag.is_enabled,
-            });
-
-            logger.info(`Feature flag updated: ${flagId} by admin ${adminId}`);
-
-            return {
-                feature_flag: {
-                    id: flag.id,
-                    flag_name: flag.flag_name,
-                    description: flag.description,
-                    is_enabled: flag.is_enabled,
-                    rollout_percentage: flag.rollout_percentage,
-                    updated_at: flag.updated_at,
-                },
-                message: "Feature flag updated successfully",
-            };
-        } catch (error) {
-            logger.error("Error updating feature flag:", error);
-            throw error;
-        }
+    async updateFeatureFlag() {
+        throw new ApiError(410, "Feature flags functionality has been removed");
     }
 
-    /**
-     * Toggle feature flag
-     */
-    async toggleFeatureFlag(flagId, adminId) {
-        try {
-            const existing = await db.oneOrNone(
-                `SELECT * FROM feature_flags WHERE id = $1`,
-                [flagId],
-            );
-
-            if (!existing) {
-                throw new ApiError(404, "Feature flag not found");
-            }
-
-            const newStatus = !existing.is_enabled;
-
-            const flag = await db.one(
-                `UPDATE feature_flags SET is_enabled = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
-                [newStatus, flagId],
-            );
-
-            await this._createAuditLog(adminId, "TOGGLE_FEATURE_FLAG", {
-                flag_id: flagId,
-                flag_name: flag.flag_name,
-                previous_enabled: existing.is_enabled,
-                new_enabled: newStatus,
-            });
-
-            logger.info(
-                `Feature flag toggled: ${flagId} to ${newStatus} by admin ${adminId}`,
-            );
-
-            return {
-                feature_flag: {
-                    id: flag.id,
-                    flag_name: flag.flag_name,
-                    is_enabled: flag.is_enabled,
-                },
-                message: `Feature flag ${newStatus ? "enabled" : "disabled"} successfully`,
-            };
-        } catch (error) {
-            logger.error("Error toggling feature flag:", error);
-            throw error;
-        }
+    async toggleFeatureFlag() {
+        throw new ApiError(410, "Feature flags functionality has been removed");
     }
 
-    /**
-     * Delete feature flag
-     */
-    async deleteFeatureFlag(flagId, adminId) {
-        try {
-            const existing = await db.oneOrNone(
-                `SELECT * FROM feature_flags WHERE id = $1`,
-                [flagId],
-            );
-
-            if (!existing) {
-                throw new ApiError(404, "Feature flag not found");
-            }
-
-            await db.none(`DELETE FROM feature_flags WHERE id = $1`, [flagId]);
-
-            await this._createAuditLog(adminId, "DELETE_FEATURE_FLAG", {
-                flag_id: flagId,
-                flag_name: existing.flag_name,
-            });
-
-            logger.info(`Feature flag deleted: ${flagId} by admin ${adminId}`);
-
-            return {message: "Feature flag deleted successfully"};
-        } catch (error) {
-            logger.error("Error deleting feature flag:", error);
-            throw error;
-        }
+    async deleteFeatureFlag() {
+        throw new ApiError(410, "Feature flags functionality has been removed");
     }
 
     /**
      * ==========================================
-     * APP VERSION MANAGEMENT
+     * APP VERSION MANAGEMENT (REMOVED - table dropped)
      * ==========================================
      */
 
-    /**
-     * Get app versions
-     */
-    async getAppVersions(options = {}) {
-        const {platform, app_type, is_active} = options;
+    async getAppVersions() {
+        return {app_versions: [], total: 0};
+    }
 
-        try {
-            const conditions = [];
-            const params = [];
-            let paramIndex = 1;
+    async createAppVersion() {
+        throw new ApiError(410, "App versions functionality has been removed");
+    }
 
-            if (platform) {
-                conditions.push(`platform = $${paramIndex++}`);
-                params.push(platform);
-            }
-
-            if (app_type) {
-                conditions.push(`app_type = $${paramIndex++}`);
-                params.push(app_type);
-            }
-
-            if (typeof is_active === "boolean") {
-                conditions.push(`is_active = $${paramIndex++}`);
-                params.push(is_active);
-            }
-
-            const whereClause =
-                conditions.length > 0
-                    ? `WHERE ${conditions.join(" AND ")}`
-                    : "";
-
-            const versions = await db.manyOrNone(
-                `SELECT * FROM app_versions ${whereClause} ORDER BY platform, app_type, version_code DESC`,
-                params,
-            );
-
-            return {
-                app_versions: versions.map((v) => ({
-                    id: v.id,
-                    platform: v.platform,
-                    app_type: v.app_type,
-                    version_number: v.version_number,
-                    version_code: v.version_code,
-                    release_notes: v.release_notes,
-                    download_url: v.download_url,
-                    min_os_version: v.min_os_version,
-                    is_mandatory: v.is_mandatory,
-                    is_active: v.is_active,
-                    release_date: v.release_date,
-                    created_at: v.created_at,
-                })),
-                total: versions.length,
-            };
-        } catch (error) {
-            logger.error("Error fetching app versions:", error);
-            throw error;
-        }
+    async updateAppVersion() {
+        throw new ApiError(410, "App versions functionality has been removed");
     }
 
     /**
-     * Create app version
-     */
-    async createAppVersion(versionData, adminId) {
-        const {
-            platform,
-            app_type,
-            version_number,
-            version_code,
-            release_notes,
-            download_url,
-            min_os_version,
-            is_mandatory = false,
-            is_active = true,
-            release_date,
-        } = versionData;
-
-        try {
-            const version = await db.one(
-                `INSERT INTO app_versions (
-          platform, app_type, version_number, version_code, release_notes,
-          download_url, min_os_version, is_mandatory, is_active, release_date, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())
-        RETURNING *`,
-                [
-                    platform,
-                    app_type,
-                    version_number,
-                    version_code,
-                    release_notes,
-                    download_url,
-                    min_os_version,
-                    is_mandatory,
-                    is_active,
-                    release_date || new Date(),
-                ],
-            );
-
-            await this._createAuditLog(adminId, "CREATE_APP_VERSION", {
-                version_id: version.id,
-                platform,
-                app_type,
-                version_number,
-            });
-
-            logger.info(
-                `App version created: ${version.id} by admin ${adminId}`,
-            );
-
-            return {
-                app_version: version,
-                message: "App version created successfully",
-            };
-        } catch (error) {
-            logger.error("Error creating app version:", error);
-            throw error;
-        }
-    }
-
-    /**
-     * Update app version
-     */
-    async updateAppVersion(versionId, updateData, adminId) {
-        try {
-            const existing = await db.oneOrNone(
-                `SELECT * FROM app_versions WHERE id = $1`,
-                [versionId],
-            );
-
-            if (!existing) {
-                throw new ApiError(404, "App version not found");
-            }
-
-            const allowedFields = [
-                "version_number",
-                "version_code",
-                "release_notes",
-                "download_url",
-                "min_os_version",
-                "is_mandatory",
-                "is_active",
-                "release_date",
-            ];
-
-            const updates = [];
-            const params = [];
-            let paramIndex = 1;
-
-            for (const field of allowedFields) {
-                if (updateData[field] !== undefined) {
-                    updates.push(`${field} = $${paramIndex++}`);
-                    params.push(updateData[field]);
-                }
-            }
-
-            if (updates.length === 0) {
-                throw new ApiError(400, "No valid fields to update");
-            }
-
-            params.push(versionId);
-
-            const version = await db.one(
-                `UPDATE app_versions SET ${updates.join(", ")} WHERE id = $${paramIndex} RETURNING *`,
-                params,
-            );
-
-            await this._createAuditLog(adminId, "UPDATE_APP_VERSION", {
-                version_id: versionId,
-                updated_fields: Object.keys(updateData),
-            });
-
-            return {
-                app_version: version,
-                message: "App version updated successfully",
-            };
-        } catch (error) {
-            logger.error("Error updating app version:", error);
-            throw error;
-        }
-    }
-
     /**
      * ==========================================
      * PRIVATE HELPER METHODS
@@ -1967,11 +1514,11 @@ class AdminAppService {
      */
     _parseSettingValue(value, type) {
         switch (type) {
-            case "NUMBER":
+            case "number":
                 return parseFloat(value);
-            case "BOOLEAN":
+            case "boolean":
                 return value === "true";
-            case "JSON":
+            case "json":
                 try {
                     return JSON.parse(value);
                 } catch {
@@ -1995,9 +1542,9 @@ class AdminAppService {
                   : "UPDATE"; // UPDATE, TOGGLE, REORDER all map to UPDATE
 
             await db.none(
-                `INSERT INTO admin_audit_logs (
-          admin_id, action_type, target_type, new_value, description, ip_address
-        ) VALUES ($1, $2, 'SETTING', $3, $4, '0.0.0.0'::inet)`,
+                `INSERT INTO audit_trails (
+          actor_type, actor_id, action, entity_type, new_values, reason, ip_address
+        ) VALUES ('ADMIN', $1, $2, 'SETTING', $3, $4, '0.0.0.0'::inet)`,
                 [adminId, baseAction, JSON.stringify(details), action],
             );
         } catch (error) {

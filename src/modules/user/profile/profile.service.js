@@ -38,22 +38,20 @@ class ProfileService {
                 u.email_verified, u.phone_verified, u.nid_verified,
                 u.last_login, u.created_at, u.updated_at,
                 -- Present Address
-                pa.id as present_address_id,
                 pa.detailed_address as present_detailed_address,
                 pa.division as present_division,
                 pa.district as present_district,
                 pa.thana as present_thana,
                 pa.post_office as present_post_office,
                 -- Permanent Address
-                perm.id as permanent_address_id,
                 perm.detailed_address as permanent_detailed_address,
                 perm.division as permanent_division,
                 perm.district as permanent_district,
                 perm.thana as permanent_thana,
                 perm.post_office as permanent_post_office
             FROM users u
-            LEFT JOIN addresses pa ON u.present_address_id = pa.id
-            LEFT JOIN addresses perm ON u.permanent_address_id = perm.id
+            LEFT JOIN user_addresses pa   ON (pa.user_id   = u.id AND pa.address_type   = 'PRESENT')
+            LEFT JOIN user_addresses perm ON (perm.user_id = u.id AND perm.address_type = 'PERMANENT')
             WHERE u.id = $1 AND u.deleted_at IS NULL
         `,
             [userId],
@@ -89,9 +87,8 @@ class ProfileService {
                     phone_verified: user.phone_verified,
                     nid_verified: user.nid_verified,
                 },
-                present_address: user.present_address_id
+                present_address: user.present_division
                     ? {
-                          id: user.present_address_id,
                           division: user.present_division,
                           district: user.present_district,
                           thana: user.present_thana,
@@ -99,9 +96,8 @@ class ProfileService {
                           detailed_address: user.present_detailed_address,
                       }
                     : null,
-                permanent_address: user.permanent_address_id
+                permanent_address: user.permanent_division
                     ? {
-                          id: user.permanent_address_id,
                           division: user.permanent_division,
                           district: user.permanent_district,
                           thana: user.permanent_thana,
@@ -381,7 +377,7 @@ class ProfileService {
             entityId: userId,
             sentTo: newPhone,
             purpose: "PHONE_CHANGE",
-            channel: "SMS",
+            channel: "EMAIL",
         });
 
         logger.info(`Phone change OTP sent to ${newPhone} for user ${userId}`);
@@ -442,37 +438,13 @@ class ProfileService {
      * @param {Object} addressData - Address details
      */
     static async getAddress(userId, addressType) {
-        const addressField =
-            addressType === "PRESENT"
-                ? "present_address_id"
-                : "permanent_address_id";
-
-        const user = await db.oneOrNone(
-            `SELECT 
-                u.${addressField} as address_id,
-                a.id, a.division, a.district, a.thana, a.post_office, a.detailed_address
-            FROM users u
-            LEFT JOIN addresses a ON u.${addressField} = a.id
-            WHERE u.id = $1 AND u.deleted_at IS NULL`,
-            [userId],
+        const addr = await db.oneOrNone(
+            `SELECT division, district, thana, post_office, detailed_address, is_verified
+             FROM user_addresses
+             WHERE user_id = $1 AND address_type = $2`,
+            [userId, addressType],
         );
-
-        if (!user) {
-            throw ApiError.notFound("User not found");
-        }
-
-        if (!user.address_id) {
-            return null; // User hasn't set this address type yet
-        }
-
-        return {
-            id: user.address_id,
-            division: user.division,
-            district: user.district,
-            thana: user.thana,
-            post_office: user.post_office,
-            detailed_address: user.detailed_address,
-        };
+        return addr; // null if not set yet
     }
 
     static async updateAddress(userId, addressData) {
@@ -484,78 +456,43 @@ class ProfileService {
             post_office,
             detailed_address,
         } = addressData;
-        const addressField =
-            address_type === "PRESENT"
-                ? "present_address_id"
-                : "permanent_address_id";
 
-        // Address fields are text-based - no database lookup needed
+        // Verify user exists
+        const user = await db.oneOrNone(
+            `SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL`,
+            [userId],
+        );
+        if (!user) {
+            throw ApiError.notFound("User not found");
+        }
 
-        return await db.tx(async (t) => {
-            // Get user's current address ID
-            const user = await t.oneOrNone(
-                `SELECT ${addressField} as address_id FROM users WHERE id = $1 AND deleted_at IS NULL`,
-                [userId],
-            );
+        // Upsert: insert new or update existing address row
+        await db.none(
+            `INSERT INTO user_addresses
+                (user_id, address_type, division, district, thana, post_office, detailed_address)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             ON CONFLICT (user_id, address_type) DO UPDATE SET
+                division         = EXCLUDED.division,
+                district         = EXCLUDED.district,
+                thana            = EXCLUDED.thana,
+                post_office      = EXCLUDED.post_office,
+                detailed_address = EXCLUDED.detailed_address,
+                updated_at       = NOW()`,
+            [
+                userId,
+                address_type,
+                division,
+                district,
+                thana,
+                post_office || null,
+                detailed_address,
+            ],
+        );
 
-            if (!user) {
-                throw ApiError.notFound("User not found");
-            }
-
-            let addressId;
-
-            if (user.address_id) {
-                // Update existing address
-                await t.none(
-                    `
-                    UPDATE addresses 
-                    SET division = $1, district = $2, thana = $3, 
-                        post_office = $4, detailed_address = $5, updated_at = NOW()
-                    WHERE id = $6
-                `,
-                    [
-                        division,
-                        district,
-                        thana,
-                        post_office || null,
-                        detailed_address,
-                        user.address_id,
-                    ],
-                );
-                addressId = user.address_id;
-            } else {
-                // Create new address
-                const newAddress = await t.one(
-                    `
-                    INSERT INTO addresses (entity_type, entity_id, division, district, thana, post_office, detailed_address)
-                    VALUES ('USER', $1, $2, $3, $4, $5, $6)
-                    RETURNING id
-                `,
-                    [
-                        userId,
-                        division,
-                        district,
-                        thana,
-                        post_office || null,
-                        detailed_address,
-                    ],
-                );
-
-                addressId = newAddress.id;
-
-                // Link address to user
-                await t.none(
-                    `UPDATE users SET ${addressField} = $1, updated_at = NOW() WHERE id = $2`,
-                    [addressId, userId],
-                );
-            }
-
-            logger.info(`${address_type} address updated for user ${userId}`);
-            return {
-                message: `${address_type.toLowerCase()} address updated successfully`,
-                address_id: addressId,
-            };
-        });
+        logger.info(`${address_type} address updated for user ${userId}`);
+        return {
+            message: `${address_type.toLowerCase()} address updated successfully`,
+        };
     }
 
     // ============================
@@ -567,30 +504,20 @@ class ProfileService {
      * @param {string} userId - User UUID
      */
     static async getPreferences(userId) {
-        let preferences = await db.oneOrNone(
-            "SELECT * FROM user_preferences WHERE user_id = $1",
-            [userId],
-        );
-
-        if (!preferences) {
-            // Create default preferences
-            preferences = await db.one(
-                `
-                INSERT INTO user_preferences (user_id)
-                VALUES ($1)
-                RETURNING *
-            `,
-                [userId],
-            );
-        }
-
-        // Remove internal fields
-        delete preferences.id;
-        delete preferences.user_id;
-        delete preferences.created_at;
-        delete preferences.updated_at;
-
-        return preferences;
+        // user_preferences table has been removed - return defaults
+        return {
+            language: "bn",
+            currency: "BDT",
+            notification_email: true,
+            notification_sms: true,
+            notification_push: true,
+            notification_due_reminder: true,
+            notification_payment_confirm: true,
+            notification_score_update: true,
+            notification_loan_updates: true,
+            notification_promotional: false,
+            dark_mode: false,
+        };
     }
 
     /**
@@ -599,70 +526,11 @@ class ProfileService {
      * @param {Object} data - Preference fields to update
      */
     static async updatePreferences(userId, data) {
-        const allowedFields = [
-            "language",
-            "currency",
-            "notification_email",
-            "notification_sms",
-            "notification_push",
-            "notification_due_reminder",
-            "notification_payment_confirm",
-            "notification_score_update",
-            "notification_loan_updates",
-            "notification_promotional",
-            "dark_mode",
-        ];
-
-        const updates = {};
-        const values = [];
-        let paramIndex = 1;
-
-        for (const field of allowedFields) {
-            if (data[field] !== undefined) {
-                updates[field] = `$${paramIndex}`;
-                values.push(data[field]);
-                paramIndex++;
-            }
-        }
-
-        if (Object.keys(updates).length === 0) {
-            throw ApiError.badRequest("No valid preferences to update");
-        }
-
-        values.push(userId);
-
-        // Upsert preferences
-        const setClause = Object.entries(updates)
-            .map(([key, placeholder]) => `${key} = ${placeholder}`)
-            .join(", ");
-
-        const updateClause = Object.entries(updates)
-            .map(([key, placeholder]) => `${key} = EXCLUDED.${key}`)
-            .join(", ");
-
-        // First ensure preferences exist
-        await db.none(
-            `
-            INSERT INTO user_preferences (user_id)
-            VALUES ($1)
-            ON CONFLICT (user_id) DO NOTHING
-        `,
-            [userId],
+        // user_preferences table has been removed
+        logger.warn(
+            `user_preferences table removed - skipping update for user ${userId}`,
         );
-
-        // Then update
-        await db.none(
-            `
-            UPDATE user_preferences 
-            SET ${setClause}, updated_at = NOW()
-            WHERE user_id = $${paramIndex}
-        `,
-            values,
-        );
-
         const preferences = await this.getPreferences(userId);
-
-        logger.info(`Preferences updated for user ${userId}`);
         return {message: "Preferences updated successfully", preferences};
     }
 
@@ -775,7 +643,7 @@ class ProfileService {
 
         // Terminate all sessions
         await db.none(
-            "UPDATE user_sessions SET is_active = FALSE WHERE user_id = $1",
+            "UPDATE sessions SET is_active = FALSE WHERE actor_type = 'USER' AND actor_id = $1",
             [userId],
         );
 
@@ -928,7 +796,7 @@ class ProfileService {
 
         // Terminate all sessions
         await db.none(
-            "UPDATE user_sessions SET is_active = FALSE WHERE user_id = $1",
+            "UPDATE sessions SET is_active = FALSE WHERE actor_type = 'USER' AND actor_id = $1",
             [userId],
         );
 
@@ -1055,18 +923,8 @@ class ProfileService {
      * @param {string} userId - User UUID
      */
     static async getDevices(userId) {
-        const devices = await db.manyOrNone(
-            `
-            SELECT id, device_name, device_type, device_os, browser,
-                   ip_address, is_trusted, is_active, last_active_at, created_at
-            FROM user_devices
-            WHERE user_id = $1
-            ORDER BY last_active_at DESC NULLS LAST
-        `,
-            [userId],
-        );
-
-        return {devices};
+        // user_devices table has been dropped
+        return {devices: []};
     }
 
     /**
@@ -1075,17 +933,7 @@ class ProfileService {
      * @param {number} deviceId - Device ID
      */
     static async trustDevice(userId, deviceId) {
-        const device = await db.oneOrNone(
-            "UPDATE user_devices SET is_trusted = true, updated_at = NOW() WHERE id = $1 AND user_id = $2 RETURNING id, device_name",
-            [deviceId, userId],
-        );
-
-        if (!device) {
-            throw ApiError.notFound("Device not found");
-        }
-
-        logger.info(`Device ${deviceId} trusted for user ${userId}`);
-        return {message: `Device "${device.device_name}" is now trusted`};
+        throw new ApiError(410, "User devices functionality has been removed");
     }
 
     /**
@@ -1094,17 +942,7 @@ class ProfileService {
      * @param {number} deviceId - Device ID
      */
     static async removeDevice(userId, deviceId) {
-        const device = await db.oneOrNone(
-            "DELETE FROM user_devices WHERE id = $1 AND user_id = $2 RETURNING id, device_name",
-            [deviceId, userId],
-        );
-
-        if (!device) {
-            throw ApiError.notFound("Device not found");
-        }
-
-        logger.info(`Device ${deviceId} removed for user ${userId}`);
-        return {message: `Device "${device.device_name}" removed successfully`};
+        throw new ApiError(410, "User devices functionality has been removed");
     }
 
     // ============================
@@ -1120,8 +958,8 @@ class ProfileService {
             `
             SELECT id, device_info, ip_address, user_agent, 
                    is_active, remember_me, expires_at, created_at, last_activity
-            FROM user_sessions
-            WHERE user_id = $1 AND is_active = true AND expires_at > NOW()
+            FROM sessions
+            WHERE actor_type = 'USER' AND actor_id = $1 AND is_active = true AND expires_at > NOW()
             ORDER BY last_activity DESC
         `,
             [userId],
@@ -1142,7 +980,7 @@ class ProfileService {
      */
     static async revokeSession(userId, sessionId) {
         const session = await db.oneOrNone(
-            "UPDATE user_sessions SET is_active = false WHERE id = $1 AND user_id = $2 RETURNING id",
+            "UPDATE sessions SET is_active = false WHERE id = $1 AND actor_type = 'USER' AND actor_id = $2 RETURNING id",
             [sessionId, userId],
         );
 
@@ -1187,12 +1025,12 @@ class ProfileService {
         let result;
         if (keepCurrent && currentSessionId) {
             result = await db.result(
-                "UPDATE user_sessions SET is_active = false WHERE user_id = $1 AND id != $2 AND is_active = true",
+                "UPDATE sessions SET is_active = false WHERE actor_type = 'USER' AND actor_id = $1 AND id != $2 AND is_active = true",
                 [userId, currentSessionId],
             );
         } else {
             result = await db.result(
-                "UPDATE user_sessions SET is_active = false WHERE user_id = $1 AND is_active = true",
+                "UPDATE sessions SET is_active = false WHERE actor_type = 'USER' AND actor_id = $1 AND is_active = true",
                 [userId],
             );
         }

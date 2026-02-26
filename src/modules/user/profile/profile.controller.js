@@ -229,9 +229,7 @@ const updateAddress = asyncHandler(async (req, res) => {
 
     const result = await ProfileService.updateAddress(userId, validated.value);
 
-    res.json(
-        ApiResponse.success({address_id: result.address_id}, result.message),
-    );
+    res.json(ApiResponse.success({}, result.message));
 });
 
 /**

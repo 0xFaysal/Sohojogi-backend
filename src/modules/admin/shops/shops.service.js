@@ -5,10 +5,12 @@
  *
  * Actual DB columns on `shops` table:
  *   id, shop_code, owner_id, shop_name, shop_email, password_hash, shop_phone,
- *   shop_type_id, address_id, tin_number, trade_license_no, shop_logo, qr_code,
+ *   shop_type_id, tin_number, trade_license_no, shop_logo, qr_code,
  *   status, rejection_reason, approved_by, approved_at, email_verified,
- *   failed_login_attempts, lockout_until, last_login, last_login_ip,
- *   created_at, updated_at
+ *   last_login, last_login_ip,
+ *   address_division, address_district, address_thana, address_post_office,
+ *   address_details, address_verified, address_verified_at,
+ *   shop_latitude, shop_longitude, created_at, updated_at
  */
 
 const {db} = require("../../../config/database");
@@ -107,7 +109,10 @@ class AdminShopService {
                 u.first_name  AS owner_first_name,
                 u.last_name   AS owner_last_name,
                 u.phone       AS owner_phone,
-                a.division, a.district, a.thana, a.detailed_address,
+                s.address_division AS division,
+                s.address_district AS district,
+                s.address_thana    AS thana,
+                s.address_details  AS detailed_address,
                 COALESCE(cc.total, 0)         AS total_customers,
                 COALESCE(dc.total, 0)         AS total_dues,
                 COALESCE(dc.total_amount, 0)  AS total_due_amount,
@@ -116,7 +121,6 @@ class AdminShopService {
             FROM shops s
             JOIN shop_types st ON st.id = s.shop_type_id
             JOIN users u       ON u.id  = s.owner_id
-            LEFT JOIN addresses a ON a.id = s.address_id
             LEFT JOIN (
                 SELECT shop_id, COUNT(*) AS total
                 FROM shop_customers
@@ -148,7 +152,6 @@ class AdminShopService {
             FROM shops s
             JOIN shop_types st ON st.id = s.shop_type_id
             JOIN users u       ON u.id  = s.owner_id
-            LEFT JOIN addresses a ON a.id = s.address_id
             ${whereClause}
             `,
             params,
@@ -214,13 +217,15 @@ class AdminShopService {
                 u.nid_number  AS owner_nid,
                 u.profile_photo AS owner_photo,
                 u.created_at  AS owner_since,
-                a.division, a.district, a.thana, a.post_office,
-                a.detailed_address,
+                s.address_division AS division,
+                s.address_district AS district,
+                s.address_thana    AS thana,
+                s.address_post_office AS post_office,
+                s.address_details  AS detailed_address,
                 ap.full_name AS approver_name
             FROM shops s
             JOIN shop_types st ON st.id = s.shop_type_id
             JOIN users u       ON u.id  = s.owner_id
-            LEFT JOIN addresses a  ON a.id  = s.address_id
             LEFT JOIN admins   ap  ON ap.id = s.approved_by
             WHERE s.id = $1
             `,
@@ -250,7 +255,7 @@ class AdminShopService {
 
         /* ── Documents ── */
         const documents = await db.manyOrNone(
-            `SELECT * FROM shop_documents WHERE shop_id = $1::uuid ORDER BY id`,
+            `SELECT * FROM documents WHERE entity_type = 'SHOP' AND entity_id = $1::uuid ORDER BY id`,
             [shopId],
         );
 
@@ -310,7 +315,7 @@ class AdminShopService {
         /* ── Active sessions ── */
         const activeSessions = await db.manyOrNone(
             `SELECT id, device_info, ip_address, created_at, last_activity
-             FROM shop_sessions WHERE shop_id=$1::uuid AND is_active=true
+             FROM sessions WHERE actor_type = 'SHOP' AND actor_id = $1::uuid AND is_active = true
              ORDER BY last_activity DESC`,
             [shopId],
         );
@@ -580,7 +585,7 @@ class AdminShopService {
                 [reason, shopId],
             );
             await t.none(
-                "UPDATE shop_sessions SET is_active = false WHERE shop_id = $1",
+                "UPDATE sessions SET is_active = false WHERE actor_type = 'SHOP' AND actor_id = $1",
                 [shopId],
             );
 
@@ -689,7 +694,7 @@ class AdminShopService {
                 [reason, shopId],
             );
             await t.none(
-                "UPDATE shop_sessions SET is_active = false WHERE shop_id = $1",
+                "UPDATE sessions SET is_active = false WHERE actor_type = 'SHOP' AND actor_id = $1",
                 [shopId],
             );
             await t.none(
@@ -870,7 +875,7 @@ class AdminShopService {
         if (!shop) throw ApiError.notFound("Shop not found");
 
         const result = await db.result(
-            "UPDATE shop_sessions SET is_active = false WHERE shop_id = $1 AND is_active = true",
+            "UPDATE sessions SET is_active = false WHERE actor_type = 'SHOP' AND actor_id = $1 AND is_active = true",
             [shopId],
         );
 

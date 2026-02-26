@@ -104,7 +104,7 @@ class TransactionsService {
           s.shop_logo,
           s.shop_phone,
           st.type_name as shop_type,
-          (SELECT COUNT(*) FROM due_items di WHERE di.due_id = d.id) as item_count,
+          (SELECT COUNT(*) FROM sale_items si WHERE si.sale_id = d.sale_id) as item_count,
           (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.due_id = d.id AND p.status = 'COMPLETED') as paid_amount
         FROM dues d
         INNER JOIN shops s ON d.shop_id = s.id
@@ -267,13 +267,14 @@ class TransactionsService {
           st.type_name as shop_type,
           ps.total_amount as paid_amount,
           'PURCHASE' as transaction_type
-        FROM pos_sales ps
+        FROM sales ps
         INNER JOIN shops s ON ps.shop_id = s.id
         INNER JOIN shop_types st ON s.shop_type_id = st.id
         WHERE ps.user_id = $1
           AND ps.payment_status = 'PAID'
           AND ps.sale_status = 'COMPLETED'
-          AND NOT EXISTS (SELECT 1 FROM dues d2 WHERE d2.pos_sale_id = ps.id)
+          AND ps.sale_type = 'POS'
+          AND NOT EXISTS (SELECT 1 FROM dues d2 WHERE d2.sale_id = ps.id)
         ORDER BY ps.created_at DESC
       `;
                 purchases = await db.manyOrNone(purchasesQuery, [userId]);
@@ -340,13 +341,12 @@ class TransactionsService {
           s.shop_phone,
           s.shop_email,
           st.type_name as shop_type,
-          a.detailed_address as shop_address,
-          a.district as district_name,
-          a.thana as thana_name
+          s.address_details AS shop_address,
+          s.address_district AS district_name,
+          s.address_thana    AS thana_name
         FROM dues d
         INNER JOIN shops s ON d.shop_id = s.id
         INNER JOIN shop_types st ON s.shop_type_id = st.id
-        LEFT JOIN addresses a ON s.address_id = a.id
         WHERE d.id = $1 AND d.user_id = $2
       `;
 
@@ -356,19 +356,20 @@ class TransactionsService {
                 throw ApiError.notFound("Transaction not found");
             }
 
-            // Get due items
+            // Get due items (via unified sale_items)
             const items = await db.manyOrNone(
                 `SELECT 
           di.id,
-          di.item_name,
+          di.product_name as item_name,
           di.quantity,
           di.unit_price,
           di.total_price,
+          p.id as product_id,
           p.product_name,
           p.product_code
-        FROM due_items di
+        FROM sale_items di
         LEFT JOIN products p ON di.product_id = p.id
-        WHERE di.due_id = $1
+        WHERE di.sale_id = $1
         ORDER BY di.id`,
                 [dueId],
             );
@@ -636,19 +637,19 @@ class TransactionsService {
 
             const items = await db.manyOrNone(
                 `SELECT 
-          di.id,
-          di.item_name,
-          di.quantity,
-          di.unit_price,
-          di.total_price,
-          di.created_at,
+          si.id,
+          si.product_name as item_name,
+          si.quantity,
+          si.unit_price,
+          si.total_price,
+          si.created_at,
           p.id as product_id,
           p.product_name,
           p.product_code
-        FROM due_items di
-        LEFT JOIN products p ON di.product_id = p.id
-        WHERE di.due_id = $1
-        ORDER BY di.id`,
+        FROM sale_items si
+        LEFT JOIN products p ON si.product_id = p.id
+        WHERE si.sale_id = (SELECT sale_id FROM dues WHERE id = $1)
+        ORDER BY si.id`,
                 [dueId],
             );
 
@@ -826,18 +827,8 @@ class TransactionsService {
                 throw ApiError.notFound("Payment not found");
             }
 
-            // Get receipt if exists
-            const receipt = await db.oneOrNone(
-                `SELECT 
-          id as receipt_id,
-          receipt_number,
-          receipt_data,
-          file_path,
-          created_at
-        FROM payment_receipts
-        WHERE payment_id = $1`,
-                [paymentId],
-            );
+            // payment_receipts table has been dropped
+            const receipt = null;
 
             return {
                 ...payment,

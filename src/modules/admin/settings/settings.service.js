@@ -28,28 +28,28 @@ class AdminSettingsService {
      */
     async getSystemSettings() {
         const settings = await db.manyOrNone(`
-      SELECT setting_key, setting_value, setting_type, description, is_public, updated_at
-      FROM system_settings
-      ORDER BY setting_key
+      SELECT config_key, config_value, value_type, description, is_public, last_modified_at
+      FROM app_config
+      ORDER BY config_key
     `);
 
         // Group settings by category
         const grouped = {};
         for (const setting of settings) {
-            const category = setting.setting_key.split(".")[0];
+            const category = setting.config_key.split(".")[0];
             if (!grouped[category]) {
                 grouped[category] = [];
             }
             grouped[category].push({
-                key: setting.setting_key,
+                key: setting.config_key,
                 value: this._parseSettingValue(
-                    setting.setting_value,
-                    setting.setting_type,
+                    setting.config_value,
+                    setting.value_type,
                 ),
-                type: setting.setting_type,
+                type: setting.value_type,
                 description: setting.description,
                 isPublic: setting.is_public,
-                updatedAt: setting.updated_at,
+                updatedAt: setting.last_modified_at,
             });
         }
 
@@ -71,7 +71,7 @@ class AdminSettingsService {
 
                 // Get current setting
                 const current = await t.oneOrNone(
-                    "SELECT setting_key, setting_value, setting_type FROM system_settings WHERE setting_key = $1",
+                    "SELECT config_key, config_value, value_type FROM app_config WHERE config_key = $1",
                     [key],
                 );
 
@@ -81,14 +81,14 @@ class AdminSettingsService {
 
                 const serializedValue = this._serializeSettingValue(
                     value,
-                    current.setting_type,
+                    current.value_type,
                 );
 
                 await t.none(
                     `
-          UPDATE system_settings 
-          SET setting_value = $1, updated_at = NOW()
-          WHERE setting_key = $2
+          UPDATE app_config 
+          SET config_value = $1, last_modified_at = NOW()
+          WHERE config_key = $2
         `,
                     [serializedValue, key],
                 );
@@ -103,7 +103,7 @@ class AdminSettingsService {
                         adminId,
                         key,
                         JSON.stringify({
-                            previousValue: current.setting_value,
+                            previousValue: current.config_value,
                             newValue: serializedValue,
                         }),
                     ],
@@ -113,8 +113,8 @@ class AdminSettingsService {
                     key,
                     value,
                     previousValue: this._parseSettingValue(
-                        current.setting_value,
-                        current.setting_type,
+                        current.config_value,
+                        current.value_type,
                     ),
                 });
             }
@@ -299,17 +299,17 @@ class AdminSettingsService {
      */
     async getPaymentSettings() {
         const settings = await db.manyOrNone(`
-      SELECT setting_key, setting_value, setting_type, description
-      FROM system_settings
-      WHERE setting_key LIKE 'payment.%'
-      ORDER BY setting_key
+      SELECT config_key, config_value, value_type, description
+      FROM app_config
+      WHERE config_key LIKE 'payment.%'
+      ORDER BY config_key
     `);
 
         return {
             settings: settings.map((s) => ({
-                key: s.setting_key,
-                value: this._parseSettingValue(s.setting_value, s.setting_type),
-                type: s.setting_type,
+                key: s.config_key,
+                value: this._parseSettingValue(s.config_value, s.value_type),
+                type: s.value_type,
                 description: s.description,
             })),
         };
@@ -329,17 +329,17 @@ class AdminSettingsService {
             if (paymentSettings && Array.isArray(paymentSettings)) {
                 for (const setting of paymentSettings) {
                     const current = await t.oneOrNone(
-                        "SELECT setting_key, setting_value, setting_type FROM system_settings WHERE setting_key = $1 AND setting_key LIKE $2",
+                        "SELECT config_key, config_value, value_type FROM app_config WHERE config_key = $1 AND config_key LIKE $2",
                         [setting.key, "payment.%"],
                     );
 
                     if (current) {
                         const serializedValue = this._serializeSettingValue(
                             setting.value,
-                            current.setting_type,
+                            current.value_type,
                         );
                         await t.none(
-                            "UPDATE system_settings SET setting_value = $1, updated_at = NOW() WHERE setting_key = $2",
+                            "UPDATE app_config SET config_value = $1, last_modified_at = NOW() WHERE config_key = $2",
                             [serializedValue, setting.key],
                         );
                     }
@@ -507,9 +507,9 @@ class AdminSettingsService {
         (SELECT COUNT(*) FROM dues) as total_dues,
         (SELECT COUNT(*) FROM payments) as total_payments,
         (SELECT COUNT(*) FROM disputes) as total_disputes,
-        (SELECT COUNT(*) FROM admin_sessions WHERE is_active = true) as active_admin_sessions,
-        (SELECT COUNT(*) FROM shop_sessions WHERE is_active = true) as active_shop_sessions,
-        (SELECT COUNT(*) FROM user_sessions WHERE is_active = true) as active_user_sessions
+        (SELECT COUNT(*) FROM sessions WHERE actor_type = 'ADMIN' AND is_active = true) as active_admin_sessions,
+        (SELECT COUNT(*) FROM sessions WHERE actor_type = 'SHOP' AND is_active = true) as active_shop_sessions,
+        (SELECT COUNT(*) FROM sessions WHERE actor_type = 'USER' AND is_active = true) as active_user_sessions
     `);
 
         // Get recent activity

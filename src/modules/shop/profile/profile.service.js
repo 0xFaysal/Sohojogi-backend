@@ -45,12 +45,13 @@ class ShopProfileService {
           st.type_name as shop_type,
           st.icon as shop_type_icon,
           json_build_object(
-            'id', a.id,
-            'detailed_address', a.detailed_address,
-            'post_office', a.post_office,
-            'thana', a.thana,
-            'district', a.district,
-            'division', a.division
+            'detailed_address', s.address_details,
+            'post_office', s.address_post_office,
+            'thana', s.address_thana,
+            'district', s.address_district,
+            'division', s.address_division,
+            'latitude', s.shop_latitude,
+            'longitude', s.shop_longitude
           ) as address,
           json_build_object(
             'id', u.id,
@@ -61,7 +62,6 @@ class ShopProfileService {
           ) as owner
         FROM shops s
         LEFT JOIN shop_types st ON s.shop_type_id = st.id
-        LEFT JOIN addresses a ON s.address_id = a.id
         LEFT JOIN users u ON s.owner_id = u.id
         WHERE s.id = $1
       `;
@@ -84,45 +84,14 @@ class ShopProfileService {
           allow_partial_payment,
           min_credit_score_required,
           notification_email,
-          notification_sms,
           notification_push
         FROM shop_settings
         WHERE shop_id = $1
       `;
             const settingsResult = await client.query(settingsQuery, [shopId]);
 
-            // Get working hours
-            const hoursQuery = `
-        SELECT 
-          day_of_week,
-          is_open,
-          open_time,
-          close_time,
-          break_start,
-          break_end
-        FROM shop_working_hours
-        WHERE shop_id = $1
-        ORDER BY day_of_week
-      `;
-            const hoursResult = await client.query(hoursQuery, [shopId]);
-
-            // Get bank accounts
-            const bankQuery = `
-        SELECT 
-          id,
-          account_type,
-          account_holder_name,
-          CONCAT(LEFT(account_number, 4), '****', RIGHT(account_number, 4)) as account_number_masked,
-          bank_name,
-          branch_name,
-          is_primary,
-          is_verified,
-          is_active
-        FROM shop_bank_accounts
-        WHERE shop_id = $1 AND is_active = true
-        ORDER BY is_primary DESC, created_at DESC
-      `;
-            const bankResult = await client.query(bankQuery, [shopId]);
+            // Working hours table has been dropped - return empty array
+            // Bank accounts table has been dropped - return empty array
 
             // Get subscription info
             const subscriptionQuery = `
@@ -163,8 +132,8 @@ class ShopProfileService {
             return {
                 ...shop,
                 settings: settingsResult.rows[0] || null,
-                working_hours: hoursResult.rows,
-                bank_accounts: bankResult.rows,
+                working_hours: [],
+                bank_accounts: [],
                 subscription: subscriptionResult.rows[0] || null,
                 statistics: statsResult.rows[0],
             };
@@ -277,7 +246,6 @@ class ShopProfileService {
             "allow_partial_payment",
             "min_credit_score_required",
             "notification_email",
-            "notification_sms",
             "notification_push",
         ];
 
@@ -355,47 +323,11 @@ class ShopProfileService {
      * @returns {Array} Updated working hours
      */
     async updateWorkingHours(shopId, hours) {
-        const client = await pool.connect();
-
-        try {
-            await client.query("BEGIN");
-
-            // Delete existing hours
-            await client.query(
-                "DELETE FROM shop_working_hours WHERE shop_id = $1",
-                [shopId],
-            );
-
-            // Insert new hours
-            const insertQuery = `
-        INSERT INTO shop_working_hours 
-        (shop_id, day_of_week, is_open, open_time, close_time, break_start, break_end)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
-        RETURNING *
-      `;
-
-            const results = [];
-            for (const hour of hours) {
-                const result = await client.query(insertQuery, [
-                    shopId,
-                    hour.day_of_week,
-                    hour.is_open !== false,
-                    hour.open_time || null,
-                    hour.close_time || null,
-                    hour.break_start || null,
-                    hour.break_end || null,
-                ]);
-                results.push(result.rows[0]);
-            }
-
-            await client.query("COMMIT");
-            return results;
-        } catch (error) {
-            await client.query("ROLLBACK");
-            throw error;
-        } finally {
-            client.release();
-        }
+        // shop_working_hours table has been dropped
+        throw new ApiError(
+            410,
+            "Shop working hours functionality has been removed",
+        );
     }
 
     /**
@@ -404,21 +336,8 @@ class ShopProfileService {
      * @returns {Array} Working hours
      */
     async getWorkingHours(shopId) {
-        const query = `
-      SELECT 
-        day_of_week,
-        is_open,
-        open_time,
-        close_time,
-        break_start,
-        break_end
-      FROM shop_working_hours
-      WHERE shop_id = $1
-      ORDER BY day_of_week
-    `;
-
-        const result = await db.result(query, [shopId]);
-        return result.rows;
+        // shop_working_hours table has been dropped
+        return [];
     }
 
     /**
@@ -428,58 +347,11 @@ class ShopProfileService {
      * @returns {Object} Created bank account
      */
     async addBankAccount(shopId, accountData) {
-        const client = await pool.connect();
-
-        try {
-            await client.query("BEGIN");
-
-            // If this is set as primary, unset other primaries
-            if (accountData.is_primary) {
-                await client.query(
-                    "UPDATE shop_bank_accounts SET is_primary = false WHERE shop_id = $1",
-                    [shopId],
-                );
-            }
-
-            // Check if this is the first account
-            const countResult = await client.query(
-                "SELECT COUNT(*) as count FROM shop_bank_accounts WHERE shop_id = $1",
-                [shopId],
-            );
-            const isPrimary =
-                countResult.rows[0].count === "0" || accountData.is_primary;
-
-            const insertQuery = `
-        INSERT INTO shop_bank_accounts 
-        (shop_id, account_type, account_holder_name, account_number, bank_name, branch_name, routing_number, is_primary)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        RETURNING id, account_type, account_holder_name, 
-          CONCAT(LEFT(account_number, 4), '****', RIGHT(account_number, 4)) as account_number_masked,
-          bank_name, branch_name, is_primary, is_verified, created_at
-      `;
-
-            const result = await client.query(insertQuery, [
-                shopId,
-                accountData.account_type,
-                accountData.account_holder_name,
-                accountData.account_number,
-                accountData.bank_name,
-                accountData.branch_name || null,
-                accountData.routing_number || null,
-                isPrimary,
-            ]);
-
-            await client.query("COMMIT");
-            return result.rows[0];
-        } catch (error) {
-            await client.query("ROLLBACK");
-            if (error.code === "23505") {
-                throw new ApiError(409, "This bank account already exists");
-            }
-            throw error;
-        } finally {
-            client.release();
-        }
+        // shop_bank_accounts table has been dropped
+        throw new ApiError(
+            410,
+            "Shop bank accounts functionality has been removed",
+        );
     }
 
     /**
@@ -490,77 +362,11 @@ class ShopProfileService {
      * @returns {Object} Updated bank account
      */
     async updateBankAccount(shopId, accountId, updateData) {
-        const client = await pool.connect();
-
-        try {
-            await client.query("BEGIN");
-
-            // Verify account belongs to shop
-            const checkQuery =
-                "SELECT id FROM shop_bank_accounts WHERE id = $1 AND shop_id = $2";
-            const checkResult = await client.query(checkQuery, [
-                accountId,
-                shopId,
-            ]);
-
-            if (checkResult.rows.length === 0) {
-                throw new ApiError(404, "Bank account not found");
-            }
-
-            // If setting as primary, unset others
-            if (updateData.is_primary) {
-                await client.query(
-                    "UPDATE shop_bank_accounts SET is_primary = false WHERE shop_id = $1 AND id != $2",
-                    [shopId, accountId],
-                );
-            }
-
-            const allowedFields = [
-                "account_holder_name",
-                "bank_name",
-                "branch_name",
-                "routing_number",
-                "is_primary",
-            ];
-            const updates = [];
-            const values = [];
-            let paramCount = 1;
-
-            for (const field of allowedFields) {
-                if (updateData[field] !== undefined) {
-                    updates.push(`${field} = $${paramCount}`);
-                    values.push(updateData[field]);
-                    paramCount++;
-                }
-            }
-
-            if (updates.length === 0) {
-                throw new ApiError(400, "No valid fields to update");
-            }
-
-            updates.push(`updated_at = NOW()`);
-            values.push(accountId);
-            values.push(shopId);
-
-            const updateQuery = `
-        UPDATE shop_bank_accounts
-        SET ${updates.join(", ")}
-        WHERE id = $${paramCount} AND shop_id = $${paramCount + 1}
-        RETURNING id, account_type, account_holder_name,
-          CONCAT(LEFT(account_number, 4), '****', RIGHT(account_number, 4)) as account_number_masked,
-          bank_name, branch_name, is_primary, is_verified
-      `;
-
-            const result = await client.query(updateQuery, values);
-
-            await client.query("COMMIT");
-            return result.rows[0];
-        } catch (error) {
-            await client.query("ROLLBACK");
-            throw error;
-        } finally {
-            client.release();
-        }
+        // shop_bank_accounts table has been dropped
+        throw new ApiError(
+            410,
+            "Shop bank accounts functionality has been removed",
+        );
     }
 
     /**
@@ -570,53 +376,11 @@ class ShopProfileService {
      * @returns {Object} Success message
      */
     async deleteBankAccount(shopId, accountId) {
-        const client = await pool.connect();
-
-        try {
-            await client.query("BEGIN");
-
-            // Verify and check if primary
-            const checkQuery =
-                "SELECT id, is_primary FROM shop_bank_accounts WHERE id = $1 AND shop_id = $2";
-            const checkResult = await client.query(checkQuery, [
-                accountId,
-                shopId,
-            ]);
-
-            if (checkResult.rows.length === 0) {
-                throw new ApiError(404, "Bank account not found");
-            }
-
-            const wasPrimary = checkResult.rows[0].is_primary;
-
-            // Soft delete (set inactive)
-            await client.query(
-                "UPDATE shop_bank_accounts SET is_active = false, updated_at = NOW() WHERE id = $1",
-                [accountId],
-            );
-
-            // If was primary, set another as primary
-            if (wasPrimary) {
-                await client.query(
-                    `
-          UPDATE shop_bank_accounts 
-          SET is_primary = true 
-          WHERE shop_id = $1 AND is_active = true AND id != $2
-          ORDER BY created_at ASC
-          LIMIT 1
-        `,
-                    [shopId, accountId],
-                );
-            }
-
-            await client.query("COMMIT");
-            return {message: "Bank account deleted successfully"};
-        } catch (error) {
-            await client.query("ROLLBACK");
-            throw error;
-        } finally {
-            client.release();
-        }
+        // shop_bank_accounts table has been dropped
+        throw new ApiError(
+            410,
+            "Shop bank accounts functionality has been removed",
+        );
     }
 
     /**
@@ -625,25 +389,8 @@ class ShopProfileService {
      * @returns {Array} Bank accounts
      */
     async getBankAccounts(shopId) {
-        const query = `
-      SELECT 
-        id,
-        account_type,
-        account_holder_name,
-        CONCAT(LEFT(account_number, 4), '****', RIGHT(account_number, 4)) as account_number_masked,
-        bank_name,
-        branch_name,
-        is_primary,
-        is_verified,
-        verified_at,
-        created_at
-      FROM shop_bank_accounts
-      WHERE shop_id = $1 AND is_active = true
-      ORDER BY is_primary DESC, created_at DESC
-    `;
-
-        const result = await db.result(query, [shopId]);
-        return result.rows;
+        // shop_bank_accounts table has been dropped
+        return [];
     }
 
     /**
@@ -653,49 +400,11 @@ class ShopProfileService {
      * @returns {Object} Updated account
      */
     async setPrimaryBankAccount(shopId, accountId) {
-        const client = await pool.connect();
-
-        try {
-            await client.query("BEGIN");
-
-            // Verify account belongs to shop
-            const checkQuery =
-                "SELECT id FROM shop_bank_accounts WHERE id = $1 AND shop_id = $2 AND is_active = true";
-            const checkResult = await client.query(checkQuery, [
-                accountId,
-                shopId,
-            ]);
-
-            if (checkResult.rows.length === 0) {
-                throw new ApiError(404, "Bank account not found");
-            }
-
-            // Unset all primaries
-            await client.query(
-                "UPDATE shop_bank_accounts SET is_primary = false WHERE shop_id = $1",
-                [shopId],
-            );
-
-            // Set new primary
-            const updateQuery = `
-        UPDATE shop_bank_accounts 
-        SET is_primary = true, updated_at = NOW()
-        WHERE id = $1
-        RETURNING id, account_type, account_holder_name,
-          CONCAT(LEFT(account_number, 4), '****', RIGHT(account_number, 4)) as account_number_masked,
-          bank_name, is_primary
-      `;
-
-            const result = await client.query(updateQuery, [accountId]);
-
-            await client.query("COMMIT");
-            return result.rows[0];
-        } catch (error) {
-            await client.query("ROLLBACK");
-            throw error;
-        } finally {
-            client.release();
-        }
+        // shop_bank_accounts table has been dropped
+        throw new ApiError(
+            410,
+            "Shop bank accounts functionality has been removed",
+        );
     }
 
     /**
@@ -818,82 +527,46 @@ class ShopProfileService {
         try {
             await client.query("BEGIN");
 
-            // Get current address ID
-            const shopQuery = "SELECT address_id FROM shops WHERE id = $1";
-            const shopResult = await client.query(shopQuery, [shopId]);
-
-            if (shopResult.rows.length === 0) {
+            // Verify shop exists
+            const shopCheck = await client.query(
+                "SELECT id FROM shops WHERE id = $1",
+                [shopId],
+            );
+            if (shopCheck.rows.length === 0) {
                 throw new ApiError(404, "Shop not found");
             }
 
-            const currentAddressId = shopResult.rows[0].address_id;
-
-            let addressId;
-
-            if (currentAddressId) {
-                // Update existing address
-                const updateQuery = `
-          UPDATE addresses
-          SET 
-            division = $1,
-            district = $2,
-            thana = $3,
-            post_office = $4,
-            detailed_address = $5,
-            updated_at = NOW()
-          WHERE id = $6
-          RETURNING id
-        `;
-
-                await client.query(updateQuery, [
+            // Update address fields directly on the shop row
+            const result = await client.query(
+                `UPDATE shops
+           SET address_division    = $1,
+               address_district    = $2,
+               address_thana       = $3,
+               address_post_office = $4,
+               address_details     = $5,
+               shop_latitude       = COALESCE($6, shop_latitude),
+               shop_longitude      = COALESCE($7, shop_longitude),
+               updated_at          = NOW()
+           WHERE id = $8
+           RETURNING
+             address_division    AS division,
+             address_district    AS district,
+             address_thana       AS thana,
+             address_post_office AS post_office,
+             address_details     AS detailed_address,
+             shop_latitude       AS latitude,
+             shop_longitude      AS longitude`,
+                [
                     addressData.division,
                     addressData.district,
                     addressData.thana,
                     addressData.post_office || null,
                     addressData.detailed_address,
-                    currentAddressId,
-                ]);
-
-                addressId = currentAddressId;
-            } else {
-                // Create new address
-                const insertQuery = `
-          INSERT INTO addresses (division, district, thana, post_office, detailed_address)
-          VALUES ($1, $2, $3, $4, $5)
-          RETURNING id
-        `;
-
-                const insertResult = await client.query(insertQuery, [
-                    addressData.division,
-                    addressData.district,
-                    addressData.thana,
-                    addressData.post_office || null,
-                    addressData.detailed_address,
-                ]);
-
-                addressId = insertResult.rows[0].id;
-
-                // Link to shop
-                await client.query(
-                    "UPDATE shops SET address_id = $1, updated_at = NOW() WHERE id = $2",
-                    [addressId, shopId],
-                );
-            }
-
-            // Fetch updated address
-            const addressQuery = `
-        SELECT 
-          a.id,
-          a.detailed_address,
-          a.division,
-          a.district,
-          a.thana,
-          a.post_office
-        FROM addresses a
-        WHERE a.id = $1
-      `;
-
-            const result = await client.query(addressQuery, [addressId]);
+                    addressData.latitude || null,
+                    addressData.longitude || null,
+                    shopId,
+                ],
+            );
 
             await client.query("COMMIT");
             return result.rows[0];
@@ -920,8 +593,8 @@ class ShopProfileService {
         rejection_reason,
         verified_at,
         created_at
-      FROM shop_documents
-      WHERE shop_id = $1
+      FROM documents
+      WHERE entity_type = 'SHOP' AND entity_id = $1
       ORDER BY created_at DESC
     `;
 

@@ -69,10 +69,11 @@ class BankService {
         // Fixed: matching schema column names (bank_email, bank_phone)
         // Selecting 'bank_email as business_email' to maintain code compatibility
         const bank = await db.oneOrNone(
-            `SELECT id, bank_name, bank_email as business_email, bank_phone as business_phone, password_hash,
-                    status, failed_login_attempts, lockout_until
-             FROM banks 
-             WHERE (bank_email = $1 OR bank_phone = $1)`,
+            `SELECT b.id, b.bank_name, b.bank_email AS business_email, b.bank_phone AS business_phone, b.password_hash,
+                    b.status, al.failed_attempts, al.locked_until
+             FROM banks b
+             LEFT JOIN account_lockouts al ON al.entity_type = 'BANK' AND al.entity_id = b.id
+             WHERE (b.bank_email = $1 OR b.bank_phone = $1)`,
             [identifier.toLowerCase()],
         );
 
@@ -81,9 +82,9 @@ class BankService {
         }
 
         // Check if account is locked
-        if (bank.lockout_until && new Date(bank.lockout_until) > new Date()) {
+        if (bank.locked_until && new Date(bank.locked_until) > new Date()) {
             const remainingMinutes = Math.ceil(
-                (new Date(bank.lockout_until) - new Date()) / 60000,
+                (new Date(bank.locked_until) - new Date()) / 60000,
             );
             throw ApiError.forbidden(
                 `Account is locked. Try again in ${remainingMinutes} minutes.`,
@@ -98,14 +99,19 @@ class BankService {
         if (!isValidPassword) {
             // Increment failed attempts with strict lockout
             await db.none(
-                `UPDATE banks 
-                 SET failed_login_attempts = failed_login_attempts + 1,
-                     lockout_until = CASE 
-                         WHEN failed_login_attempts + 1 >= $2 
-                         THEN NOW() + INTERVAL '${BANK_LOCKOUT_MINUTES} minutes'
-                         ELSE lockout_until 
-                     END
-                 WHERE id = $1`,
+                `INSERT INTO account_lockouts (entity_type, entity_id, failed_attempts, locked_until, last_failed_at, updated_at)
+                 VALUES ('BANK', $1, 1,
+                   CASE WHEN 1 >= $2 THEN NOW() + INTERVAL '${BANK_LOCKOUT_MINUTES} minutes' ELSE NULL END,
+                   NOW(), NOW())
+                 ON CONFLICT (entity_type, entity_id) DO UPDATE SET
+                   failed_attempts = account_lockouts.failed_attempts + 1,
+                   locked_until    = CASE
+                     WHEN account_lockouts.failed_attempts + 1 >= $2
+                     THEN NOW() + INTERVAL '${BANK_LOCKOUT_MINUTES} minutes'
+                     ELSE account_lockouts.locked_until
+                   END,
+                   last_failed_at  = NOW(),
+                   updated_at      = NOW()`,
                 [bank.id, BANK_MAX_FAILED_ATTEMPTS],
             );
 
@@ -124,7 +130,7 @@ class BankService {
 
         // Reset failed attempts on successful password
         await db.none(
-            "UPDATE banks SET failed_login_attempts = 0, lockout_until = NULL WHERE id = $1",
+            "DELETE FROM account_lockouts WHERE entity_type = 'BANK' AND entity_id = $1",
             [bank.id],
         );
 
@@ -182,8 +188,8 @@ class BankService {
         );
 
         await db.none(
-            `INSERT INTO bank_sessions (id, bank_id, ip_address, user_agent, expires_at)
-             VALUES ($1, $2, $3, $4, $5)`,
+            `INSERT INTO sessions (id, actor_type, actor_id, ip_address, user_agent, expires_at)
+             VALUES ($1, 'BANK', $2, $3, $4, $5)`,
             [hashedSessionToken, bank_id, ip, userAgent, expiresAt],
         );
 
@@ -276,14 +282,14 @@ class BankService {
 
         // Invalid previous tokens
         await db.none(
-            "UPDATE password_resets SET is_used = TRUE WHERE entity_type = 'BANK' AND entity_id = $1",
+            "UPDATE otp_verifications SET is_used = TRUE WHERE entity_type = 'BANK' AND entity_id = $1 AND purpose = 'RESET_TOKEN'",
             [bank.id],
         );
 
-        // Store token in Generic password_resets
+        // Store token in otp_verifications
         await db.none(
-            `INSERT INTO password_resets (entity_type, entity_id, token, expires_at)
-             VALUES ('BANK', $1, $2, $3)`,
+            `INSERT INTO otp_verifications (entity_type, entity_id, code, expires_at, purpose, channel)
+             VALUES ('BANK', $1, $2, $3, 'RESET_TOKEN', 'EMAIL')`,
             [bank.id, hashedToken, expiry],
         );
 
@@ -320,11 +326,11 @@ class BankService {
 
         const hashedToken = this.hashToken(token);
 
-        // Verify token in password_resets
+        // Verify token in otp_verifications
         const reset = await db.oneOrNone(
             `SELECT id, entity_id as bank_id
-             FROM password_resets
-             WHERE token = $1 AND entity_type = 'BANK' AND is_used = false AND expires_at > NOW()`,
+             FROM otp_verifications
+             WHERE code = $1 AND entity_type = 'BANK' AND purpose = 'RESET_TOKEN' AND is_used = false AND expires_at > NOW()`,
             [hashedToken],
         );
 
@@ -349,13 +355,14 @@ class BankService {
                 reset.bank_id,
             ]);
             await t.none(
-                "UPDATE password_resets SET is_used = true WHERE id = $1",
+                "UPDATE otp_verifications SET is_used = true WHERE id = $1",
                 [reset.id],
             );
             // Invalidate all sessions
-            await t.none("DELETE FROM bank_sessions WHERE bank_id = $1", [
-                reset.bank_id,
-            ]);
+            await t.none(
+                "DELETE FROM sessions WHERE actor_type = 'BANK' AND actor_id = $1",
+                [reset.bank_id],
+            );
         });
 
         // Log password change
@@ -455,7 +462,7 @@ class BankService {
     static async logout(bankId, refreshToken, ip) {
         // Invalidate all sessions for this bank
         await db.none(
-            "UPDATE bank_sessions SET is_active = FALSE WHERE bank_id = $1",
+            "UPDATE sessions SET is_active = FALSE WHERE actor_type = 'BANK' AND actor_id = $1",
             [bankId],
         );
 
@@ -482,9 +489,13 @@ class BankService {
             throw ApiError.notFound("Bank not found");
         }
 
-        // Get bank settings
+        // Get bank settings (now inlined into banks table)
         const settings = await db.oneOrNone(
-            "SELECT * FROM bank_settings WHERE bank_id = $1",
+            `SELECT default_min_loan, default_max_loan, default_interest_rate,
+                    default_tenure_months, default_min_credit_score, auto_approve_enabled,
+                    auto_approve_max_amount, auto_approve_min_score, notification_email,
+                    blocked_chats
+             FROM banks WHERE id = $1`,
             [bankId],
         );
 
@@ -523,8 +534,8 @@ class BankService {
     static async getSessions(bankId) {
         const sessions = await db.manyOrNone(
             `SELECT id, ip_address, user_agent, created_at, expires_at, last_activity
-             FROM bank_sessions 
-             WHERE bank_id = $1 AND expires_at > NOW()
+             FROM sessions
+             WHERE actor_type = 'BANK' AND actor_id = $1 AND expires_at > NOW()
              ORDER BY created_at DESC`,
             [bankId],
         );
@@ -547,7 +558,7 @@ class BankService {
      */
     static async terminateSession(bankId, sessionId, ip) {
         const result = await db.result(
-            "DELETE FROM bank_sessions WHERE id = $1 AND bank_id = $2",
+            "DELETE FROM sessions WHERE id = $1 AND actor_type = 'BANK' AND actor_id = $2",
             [sessionId, bankId],
         );
 
@@ -570,7 +581,7 @@ class BankService {
     static async terminateAllSessions(bankId, refreshToken, ip) {
         // Invalidate all sessions
         await db.none(
-            "UPDATE bank_sessions SET is_active = FALSE WHERE bank_id = $1",
+            "UPDATE sessions SET is_active = FALSE WHERE actor_type = 'BANK' AND actor_id = $1",
             [bankId],
         );
 

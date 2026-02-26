@@ -1,6 +1,6 @@
 # 📦 Sohojogi Database Schema
 
-> Auto-generated on **2/19/2026, 1:54:11 PM** from database `sohojogi`
+> Auto-generated on **2/27/2026, 4:55:41 AM** from database `sohojogi`
 
 ---
 
@@ -8,257 +8,121 @@
 
 | Metric | Count |
 |--------|------:|
-| Tables | 107 |
+| Tables | 73 |
 | Enum Types | 0 |
-| Indexes | 280 |
-| Triggers | 47 |
-| Total Rows (approx) | 302 |
+| Indexes | 220 |
+| Triggers | 36 |
+| Total Rows (approx) | 603 |
 
 ## 📑 Table of Contents
 
 | # | Table | Rows |
 |--:|-------|-----:|
-| 1 | [account_managers](#account_managers) | 3 |
-| 2 | [addresses](#addresses) | 12 |
-| 3 | [admin_audit_logs](#admin_audit_logs) | 35 |
-| 4 | [admin_sessions](#admin_sessions) | 12 |
-| 5 | [admins](#admins) | 1 |
-| 6 | [announcements](#announcements) | 0 |
-| 7 | [api_keys](#api_keys) | 0 |
-| 8 | [api_request_logs](#api_request_logs) | 0 |
-| 9 | [app_versions](#app_versions) | 0 |
-| 10 | [audit_trails](#audit_trails) | 14 |
-| 11 | [bank_commissions](#bank_commissions) | 0 |
-| 12 | [bank_sessions](#bank_sessions) | 4 |
-| 13 | [bank_settings](#bank_settings) | 1 |
-| 14 | [banks](#banks) | 1 |
-| 15 | [blacklist](#blacklist) | 0 |
-| 16 | [block_lists](#block_lists) | 0 |
-| 17 | [commission_rates](#commission_rates) | 0 |
-| 18 | [conversations](#conversations) | 1 |
-| 19 | [coupon_usages](#coupon_usages) | 0 |
-| 20 | [coupons](#coupons) | 0 |
-| 21 | [credit_score_config](#credit_score_config) | 13 |
-| 22 | [credit_score_config_history](#credit_score_config_history) | 0 |
-| 23 | [credit_score_disputes](#credit_score_disputes) | 3 |
-| 24 | [credit_score_factors](#credit_score_factors) | 7 |
-| 25 | [credit_score_history](#credit_score_history) | 0 |
-| 26 | [credit_scores](#credit_scores) | 2 |
-| 27 | [credit_tier_benefits](#credit_tier_benefits) | 6 |
-| 28 | [currency_rates](#currency_rates) | 0 |
-| 29 | [custom_report_history](#custom_report_history) | 0 |
-| 30 | [custom_report_templates](#custom_report_templates) | 0 |
-| 31 | [dispute_messages](#dispute_messages) | 0 |
-| 32 | [disputes](#disputes) | 0 |
-| 33 | [due_items](#due_items) | 0 |
-| 34 | [dues](#dues) | 0 |
-| 35 | [early_access_features](#early_access_features) | 5 |
-| 36 | [emi_schedules](#emi_schedules) | 0 |
-| 37 | [faqs](#faqs) | 0 |
-| 38 | [feature_flags](#feature_flags) | 0 |
-| 39 | [feedback](#feedback) | 0 |
-| 40 | [generated_reports](#generated_reports) | 0 |
-| 41 | [industry_benchmarks](#industry_benchmarks) | 7 |
-| 42 | [inventory](#inventory) | 3 |
-| 43 | [inventory_movements](#inventory_movements) | 3 |
-| 44 | [late_fee_rules](#late_fee_rules) | 0 |
-| 45 | [loan_application_documents](#loan_application_documents) | 0 |
-| 46 | [loan_applications](#loan_applications) | 0 |
-| 47 | [loan_disbursements](#loan_disbursements) | 0 |
-| 48 | [loan_products](#loan_products) | 0 |
-| 49 | [loan_repayments](#loan_repayments) | 0 |
-| 50 | [loans](#loans) | 0 |
-| 51 | [login_attempts](#login_attempts) | 26 |
-| 52 | [messages](#messages) | 12 |
-| 53 | [notification_queue](#notification_queue) | 0 |
-| 54 | [notification_templates](#notification_templates) | 0 |
-| 55 | [notifications](#notifications) | 4 |
-| 56 | [otp_verifications](#otp_verifications) | 43 |
-| 57 | [password_resets](#password_resets) | 0 |
-| 58 | [payment_receipts](#payment_receipts) | 0 |
-| 59 | [payments](#payments) | 0 |
-| 60 | [platform_revenue](#platform_revenue) | 0 |
-| 61 | [pos_held_transactions](#pos_held_transactions) | 0 |
-| 62 | [pos_payments](#pos_payments) | 2 |
-| 63 | [pos_sale_items](#pos_sale_items) | 2 |
-| 64 | [pos_sales](#pos_sales) | 2 |
-| 65 | [product_categories](#product_categories) | 0 |
-| 66 | [product_images](#product_images) | 0 |
-| 67 | [product_variants](#product_variants) | 0 |
-| 68 | [products](#products) | 3 |
-| 69 | [report_definitions](#report_definitions) | 0 |
-| 70 | [review_reports](#review_reports) | 0 |
-| 71 | [reviews](#reviews) | 0 |
-| 72 | [saved_shops](#saved_shops) | 0 |
-| 73 | [scheduled_job_logs](#scheduled_job_logs) | 0 |
-| 74 | [scheduled_jobs](#scheduled_jobs) | 0 |
-| 75 | [schema_migrations](#schema_migrations) | 17 |
-| 76 | [score_verification_logs](#score_verification_logs) | 0 |
-| 77 | [security_alerts](#security_alerts) | 0 |
-| 78 | [settlement_items](#settlement_items) | 0 |
-| 79 | [shop_account_manager](#shop_account_manager) | 0 |
-| 80 | [shop_bank_accounts](#shop_bank_accounts) | 0 |
-| 81 | [shop_customers](#shop_customers) | 1 |
-| 82 | [shop_documents](#shop_documents) | 4 |
-| 83 | [shop_early_access](#shop_early_access) | 0 |
-| 84 | [shop_sessions](#shop_sessions) | 6 |
-| 85 | [shop_settings](#shop_settings) | 0 |
-| 86 | [shop_settlements](#shop_settlements) | 0 |
-| 87 | [shop_subscriptions](#shop_subscriptions) | 0 |
-| 88 | [shop_types](#shop_types) | 10 |
-| 89 | [shop_working_hours](#shop_working_hours) | 0 |
-| 90 | [shops](#shops) | 2 |
-| 91 | [subscription_payments](#subscription_payments) | 0 |
-| 92 | [subscription_plans](#subscription_plans) | 3 |
-| 93 | [support_ticket_categories](#support_ticket_categories) | 0 |
-| 94 | [support_ticket_replies](#support_ticket_replies) | 0 |
-| 95 | [support_tickets](#support_tickets) | 0 |
-| 96 | [system_settings](#system_settings) | 0 |
-| 97 | [tier_feature_usage](#tier_feature_usage) | 0 |
-| 98 | [tier_upgrade_history](#tier_upgrade_history) | 0 |
-| 99 | [transaction_logs](#transaction_logs) | 0 |
-| 100 | [user_audit_log](#user_audit_log) | 8 |
-| 101 | [user_bank_accounts](#user_bank_accounts) | 0 |
-| 102 | [user_credit_factors](#user_credit_factors) | 0 |
-| 103 | [user_devices](#user_devices) | 0 |
-| 104 | [user_documents](#user_documents) | 6 |
-| 105 | [user_preferences](#user_preferences) | 2 |
-| 106 | [user_sessions](#user_sessions) | 13 |
-| 107 | [users](#users) | 3 |
+| 1 | [account_lockouts](#account_lockouts) | 0 |
+| 2 | [admins](#admins) | 2 |
+| 3 | [announcements](#announcements) | 0 |
+| 4 | [app_config](#app_config) | 13 |
+| 5 | [audit_trails](#audit_trails) | 96 |
+| 6 | [banks](#banks) | 1 |
+| 7 | [blocked_entities](#blocked_entities) | 0 |
+| 8 | [conversations](#conversations) | 3 |
+| 9 | [coupon_usages](#coupon_usages) | 0 |
+| 10 | [coupons](#coupons) | 0 |
+| 11 | [credit_score_disputes](#credit_score_disputes) | 3 |
+| 12 | [credit_score_factors](#credit_score_factors) | 7 |
+| 13 | [credit_score_history](#credit_score_history) | 0 |
+| 14 | [credit_scores](#credit_scores) | 4 |
+| 15 | [credit_tiers](#credit_tiers) | 6 |
+| 16 | [dispute_messages](#dispute_messages) | 0 |
+| 17 | [disputes](#disputes) | 0 |
+| 18 | [documents](#documents) | 14 |
+| 19 | [dues](#dues) | 11 |
+| 20 | [email_campaigns](#email_campaigns) | 0 |
+| 21 | [email_queue](#email_queue) | 0 |
+| 22 | [emi_schedules](#emi_schedules) | 0 |
+| 23 | [faqs](#faqs) | 0 |
+| 24 | [feedback](#feedback) | 0 |
+| 25 | [generated_reports](#generated_reports) | 0 |
+| 26 | [gps_locations](#gps_locations) | 0 |
+| 27 | [held_carts](#held_carts) | 0 |
+| 28 | [industry_benchmarks](#industry_benchmarks) | 7 |
+| 29 | [inventory](#inventory) | 8 |
+| 30 | [inventory_movements](#inventory_movements) | 43 |
+| 31 | [late_fee_rules](#late_fee_rules) | 0 |
+| 32 | [loan_application_documents](#loan_application_documents) | 0 |
+| 33 | [loan_applications](#loan_applications) | 0 |
+| 34 | [loan_disbursements](#loan_disbursements) | 0 |
+| 35 | [loan_products](#loan_products) | 0 |
+| 36 | [loan_repayments](#loan_repayments) | 0 |
+| 37 | [loans](#loans) | 0 |
+| 38 | [login_attempts](#login_attempts) | 47 |
+| 39 | [messages](#messages) | 17 |
+| 40 | [notifications](#notifications) | 31 |
+| 41 | [otp_verifications](#otp_verifications) | 24 |
+| 42 | [payments](#payments) | 34 |
+| 43 | [plan_change_history](#plan_change_history) | 0 |
+| 44 | [plan_feature_usage](#plan_feature_usage) | 0 |
+| 45 | [platform_revenue](#platform_revenue) | 0 |
+| 46 | [product_categories](#product_categories) | 0 |
+| 47 | [product_images](#product_images) | 0 |
+| 48 | [product_variants](#product_variants) | 0 |
+| 49 | [products](#products) | 8 |
+| 50 | [reviews](#reviews) | 1 |
+| 51 | [sale_items](#sale_items) | 36 |
+| 52 | [sales](#sales) | 23 |
+| 53 | [saved_shops](#saved_shops) | 0 |
+| 54 | [scheduled_jobs](#scheduled_jobs) | 0 |
+| 55 | [schema_migrations](#schema_migrations) | 47 |
+| 56 | [security_alerts](#security_alerts) | 0 |
+| 57 | [sessions](#sessions) | 66 |
+| 58 | [shop_customers](#shop_customers) | 3 |
+| 59 | [shop_settings](#shop_settings) | 0 |
+| 60 | [shop_settlements](#shop_settlements) | 0 |
+| 61 | [shop_subscriptions](#shop_subscriptions) | 0 |
+| 62 | [shop_types](#shop_types) | 10 |
+| 63 | [shops](#shops) | 3 |
+| 64 | [subscription_payments](#subscription_payments) | 0 |
+| 65 | [subscription_plans](#subscription_plans) | 2 |
+| 66 | [support_ticket_categories](#support_ticket_categories) | 0 |
+| 67 | [support_ticket_replies](#support_ticket_replies) | 0 |
+| 68 | [support_tickets](#support_tickets) | 0 |
+| 69 | [targeted_notifications](#targeted_notifications) | 0 |
+| 70 | [transaction_logs](#transaction_logs) | 21 |
+| 71 | [user_addresses](#user_addresses) | 8 |
+| 72 | [user_credit_factors](#user_credit_factors) | 0 |
+| 73 | [users](#users) | 4 |
 
 ---
 
 ## 📋 Tables
 
-### account_managers
+### account_lockouts
 
-> 11 columns · ~3 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
-| `name` | `varchar(100)` | ❌ |  |  |  |
-| `email` | `varchar(255)` | ❌ |  |  |  |
-| `phone` | `varchar(20)` | ✅ |  |  |  |
-| `timezone` | `varchar(50)` | ✅ | `Asia/Dhaka` |  |  |
-| `working_hours` | `jsonb` | ✅ | `{"end": "18:00", "days": [1, 2, 3, 4, 5], "start": "09:00"}` |  |  |
-| `max_accounts` | `integer` | ✅ | `20` |  |  |
-| `current_accounts` | `integer` | ✅ | `0` |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Unique Constraints:**
-
-- `account_managers_email_key`: (email)
-
-**Indexes:**
-
-- `account_managers_email_key` 🔒 UNIQUE: `btree (email)`
-- `account_managers_pkey` 🔒 UNIQUE: `btree (id)`
-- `idx_account_managers_active`: `btree (is_active)`
-
----
-
-### addresses
-
-> 16 columns · ~12 rows
+> 6 columns · ~0 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('addresses_id_seq')` | 🔑 PK |  |
-| `entity_type` | `varchar(20)` | ❌ |  |  |  |
-| `entity_id` | `uuid` | ❌ |  |  |  |
-| `detailed_address` | `text` | ❌ |  |  |  |
-| `latitude` | `numeric(10,8)` | ✅ |  |  |  |
-| `longitude` | `numeric(11,8)` | ✅ |  |  |  |
-| `accuracy` | `numeric(10,2)` | ✅ |  |  |  |
-| `location_timestamp` | `timestamp with time zone` | ✅ |  |  |  |
-| `is_verified` | `boolean` | ✅ | `false` |  |  |
-| `verified_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `division` | `varchar(100)` | ❌ |  |  |  |
-| `district` | `varchar(100)` | ❌ |  |  |  |
-| `thana` | `varchar(100)` | ❌ |  |  |  |
-| `post_office` | `varchar(100)` | ✅ |  |  |  |
+| `entity_type` | `varchar(10)` | ❌ |  | 🔑 PK |  |
+| `entity_id` | `uuid` | ❌ |  | 🔑 PK |  |
+| `failed_attempts` | `integer` | ❌ | `0` |  |  |
+| `locked_until` | `timestamp with time zone` | ✅ |  |  |  |
+| `last_failed_at` | `timestamp with time zone` | ✅ |  |  |  |
+| `updated_at` | `timestamp with time zone` | ❌ | `now()` |  |  |
 
 **Check Constraints:**
 
-- `addresses_entity_type_check`: `((entity_type)::text = ANY ((ARRAY['USER_PRESENT'::character varying, 'USER_PERMANENT'::character varying, 'SHOP'::character varying, 'BANK_HEAD_OFFICE'::character varying, 'BANK_BRANCH'::character varying])::text[]))`
+- `account_lockouts_entity_type_check`: `((entity_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ADMIN'::character varying])::text[]))`
 
 **Indexes:**
 
-- `addresses_pkey` 🔒 UNIQUE: `btree (id)`
-- `idx_addresses_district`: `btree (district)`
-- `idx_addresses_division`: `btree (division)`
-- `idx_addresses_thana`: `btree (thana)`
-
----
-
-### admin_audit_logs
-
-> 11 columns · ~35 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `bigint` | ❌ | `nextval('admin_audit_logs_id_seq')` | 🔑 PK |  |
-| `admin_id` | `uuid` | ❌ |  | 🔗 FK | → `admins.id` |
-| `action_type` | `varchar(15)` | ❌ |  |  |  |
-| `target_type` | `varchar(15)` | ❌ |  |  |  |
-| `target_id` | `uuid` | ✅ |  |  |  |
-| `old_value` | `jsonb` | ✅ |  |  |  |
-| `new_value` | `jsonb` | ✅ |  |  |  |
-| `description` | `text` | ✅ |  |  |  |
-| `ip_address` | `inet` | ❌ |  |  |  |
-| `user_agent` | `text` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `admin_audit_logs_admin_id_fkey`: `admin_id` → `admins(id)`
-
-**Check Constraints:**
-
-- `admin_audit_logs_action_type_check`: `((action_type)::text = ANY ((ARRAY['LOGIN'::character varying, 'LOGOUT'::character varying, 'CREATE'::character varying, 'UPDATE'::character varying, 'DELETE'::character varying, 'APPROVE'::character varying, 'REJECT'::character varying, 'SUSPEND'::character varying, 'RESOLVE'::character varying, 'EXPORT'::character varying])::text[]))`
-- `admin_audit_logs_target_type_check`: `((target_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ADMIN'::character varying, 'DISPUTE'::character varying, 'SETTING'::character varying, 'LOAN'::character varying, 'TRANSACTION'::character varying])::text[]))`
-
-**Indexes:**
-
-- `admin_audit_logs_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### admin_sessions
-
-> 9 columns · ~12 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `varchar(255)` | ❌ |  | 🔑 PK |  |
-| `admin_id` | `uuid` | ❌ |  | 🔗 FK | → `admins.id` |
-| `device_info` | `text` | ✅ |  |  |  |
-| `ip_address` | `inet` | ❌ |  |  |  |
-| `user_agent` | `text` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `expires_at` | `timestamp with time zone` | ❌ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `last_activity` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `admin_sessions_admin_id_fkey`: `admin_id` → `admins(id)` ON DELETE CASCADE
-
-**Indexes:**
-
-- `admin_sessions_pkey` 🔒 UNIQUE: `btree (id)`
-- `idx_admin_sessions_admin`: `btree (admin_id)`
+- `account_lockouts_pkey` 🔒 UNIQUE: `btree (entity_type, entity_id)`
+- `idx_account_lockouts_locked`: `btree (entity_type, entity_id, locked_until) WHERE (locked_until IS NOT NULL)`
 
 ---
 
 ### admins
 
-> 17 columns · ~1 rows
+> 15 columns · ~2 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -274,8 +138,6 @@
 | `status` | `varchar(15)` | ✅ | `ACTIVE` |  |  |
 | `last_login` | `timestamp with time zone` | ✅ |  |  |  |
 | `last_login_ip` | `inet` | ✅ |  |  |  |
-| `failed_login_attempts` | `integer` | ✅ | `0` |  |  |
-| `lockout_until` | `timestamp with time zone` | ✅ |  |  |  |
 | `created_by` | `uuid` | ✅ |  | 🔗 FK | → `admins.id` |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
@@ -339,113 +201,45 @@
 
 ---
 
-### api_keys
+### app_config
 
-> 15 columns · ~0 rows
+> 14 columns · ~13 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('api_keys_id_seq')` | 🔑 PK |  |
-| `owner_type` | `varchar(15)` | ❌ |  |  |  |
-| `owner_id` | `uuid` | ✅ |  |  |  |
-| `key_name` | `varchar(100)` | ❌ |  |  |  |
-| `api_key` | `varchar(64)` | ❌ |  |  |  |
-| `api_secret_hash` | `varchar(255)` | ❌ |  |  |  |
-| `permissions` | `jsonb` | ❌ |  |  |  |
-| `rate_limit` | `integer` | ✅ | `1000` |  |  |
-| `rate_limit_period` | `varchar(10)` | ✅ | `HOUR` |  |  |
-| `ip_whitelist` | `jsonb` | ✅ |  |  |  |
-| `expires_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `last_used_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `created_by` | `uuid` | ✅ |  | 🔗 FK | → `admins.id` |
+| `id` | `integer` | ❌ | `nextval('app_config_id_seq')` | 🔑 PK |  |
+| `config_key` | `varchar(50)` | ❌ |  |  |  |
+| `config_value` | `varchar(255)` | ❌ |  |  |  |
+| `value_type` | `varchar(20)` | ❌ | `string` |  |  |
+| `description` | `text` | ✅ |  |  |  |
+| `min_allowed` | `varchar(50)` | ✅ |  |  |  |
+| `max_allowed` | `varchar(50)` | ✅ |  |  |  |
+| `is_editable` | `boolean` | ✅ | `true` |  |  |
+| `requires_recalculation` | `boolean` | ✅ | `false` |  |  |
+| `last_modified_by` | `uuid` | ✅ |  | 🔗 FK | → `admins.id` |
+| `last_modified_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `category` | `varchar(50)` | ✅ |  |  |  |
+| `is_public` | `boolean` | ✅ | `false` |  |  |
 
 **Foreign Keys:**
 
-- `api_keys_created_by_fkey`: `created_by` → `admins(id)`
+- `fk_app_config_modified_by`: `last_modified_by` → `admins(id)`
 
 **Unique Constraints:**
 
-- `api_keys_api_key_key`: (api_key)
-
-**Check Constraints:**
-
-- `api_keys_owner_type_check`: `((owner_type)::text = ANY ((ARRAY['SHOP'::character varying, 'BANK'::character varying, 'THIRD_PARTY'::character varying])::text[]))`
-- `api_keys_rate_limit_period_check`: `((rate_limit_period)::text = ANY ((ARRAY['MINUTE'::character varying, 'HOUR'::character varying, 'DAY'::character varying])::text[]))`
+- `app_config_config_key_key`: (config_key)
 
 **Indexes:**
 
-- `api_keys_api_key_key` 🔒 UNIQUE: `btree (api_key)`
-- `api_keys_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### api_request_logs
-
-> 11 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `bigint` | ❌ | `nextval('api_request_logs_id_seq')` | 🔑 PK |  |
-| `key_id` | `integer` | ✅ |  | 🔗 FK | → `api_keys.id` |
-| `endpoint` | `varchar(200)` | ❌ |  |  |  |
-| `method` | `varchar(10)` | ❌ |  |  |  |
-| `request_ip` | `inet` | ❌ |  |  |  |
-| `request_headers` | `jsonb` | ✅ |  |  |  |
-| `request_body` | `jsonb` | ✅ |  |  |  |
-| `response_status` | `integer` | ❌ |  |  |  |
-| `response_time_ms` | `integer` | ❌ |  |  |  |
-| `error_message` | `text` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `api_request_logs_key_id_fkey`: `key_id` → `api_keys(id)`
-
-**Check Constraints:**
-
-- `api_request_logs_method_check`: `((method)::text = ANY ((ARRAY['GET'::character varying, 'POST'::character varying, 'PUT'::character varying, 'DELETE'::character varying, 'PATCH'::character varying])::text[]))`
-
-**Indexes:**
-
-- `api_request_logs_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### app_versions
-
-> 12 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('app_versions_id_seq')` | 🔑 PK |  |
-| `platform` | `varchar(10)` | ❌ |  |  |  |
-| `app_type` | `varchar(15)` | ❌ |  |  |  |
-| `version_number` | `varchar(20)` | ❌ |  |  |  |
-| `version_code` | `integer` | ❌ |  |  |  |
-| `release_notes` | `text` | ✅ |  |  |  |
-| `download_url` | `varchar(500)` | ✅ |  |  |  |
-| `min_os_version` | `varchar(20)` | ✅ |  |  |  |
-| `is_mandatory` | `boolean` | ✅ | `false` |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `release_date` | `timestamp with time zone` | ❌ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Check Constraints:**
-
-- `app_versions_app_type_check`: `((app_type)::text = ANY ((ARRAY['USER_APP'::character varying, 'SHOP_APP'::character varying, 'BANK_APP'::character varying])::text[]))`
-- `app_versions_platform_check`: `((platform)::text = ANY ((ARRAY['ANDROID'::character varying, 'IOS'::character varying, 'WEB'::character varying])::text[]))`
-
-**Indexes:**
-
-- `app_versions_pkey` 🔒 UNIQUE: `btree (id)`
+- `app_config_config_key_key` 🔒 UNIQUE: `btree (config_key)`
+- `app_config_pkey` 🔒 UNIQUE: `btree (id)`
 
 ---
 
 ### audit_trails
 
-> 12 columns · ~14 rows
+> 12 columns · ~96 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -454,7 +248,7 @@
 | `actor_id` | `uuid` | ✅ |  |  |  |
 | `action` | `varchar(100)` | ❌ |  |  |  |
 | `entity_type` | `varchar(50)` | ❌ |  |  |  |
-| `entity_id` | `uuid` | ❌ |  |  |  |
+| `entity_id` | `uuid` | ✅ |  |  |  |
 | `old_values` | `jsonb` | ✅ |  |  |  |
 | `new_values` | `jsonb` | ✅ |  |  |  |
 | `ip_address` | `inet` | ✅ |  |  |  |
@@ -474,104 +268,9 @@
 
 ---
 
-### bank_commissions
-
-> 9 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('bank_commissions_id_seq')` | 🔑 PK |  |
-| `loan_id` | `uuid` | ❌ |  | 🔗 FK | → `loans.id` |
-| `bank_id` | `uuid` | ❌ |  | 🔗 FK | → `banks.id` |
-| `loan_amount` | `numeric(12,2)` | ❌ |  |  |  |
-| `commission_rate` | `numeric(4,2)` | ❌ |  |  |  |
-| `commission_amount` | `numeric(10,2)` | ❌ |  |  |  |
-| `status` | `varchar(10)` | ✅ | `PENDING` |  |  |
-| `paid_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `bank_commissions_bank_id_fkey`: `bank_id` → `banks(id)` ON DELETE CASCADE
-- `bank_commissions_loan_id_fkey`: `loan_id` → `loans(id)` ON DELETE CASCADE
-
-**Check Constraints:**
-
-- `bank_commissions_status_check`: `((status)::text = ANY ((ARRAY['PENDING'::character varying, 'PAID'::character varying, 'WAIVED'::character varying])::text[]))`
-
-**Indexes:**
-
-- `bank_commissions_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### bank_sessions
-
-> 9 columns · ~4 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `varchar(255)` | ❌ |  | 🔑 PK |  |
-| `bank_id` | `uuid` | ❌ |  | 🔗 FK | → `banks.id` |
-| `device_info` | `text` | ✅ |  |  |  |
-| `ip_address` | `inet` | ❌ |  |  |  |
-| `user_agent` | `text` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `expires_at` | `timestamp with time zone` | ❌ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `last_activity` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `bank_sessions_bank_id_fkey`: `bank_id` → `banks(id)` ON DELETE CASCADE
-
-**Indexes:**
-
-- `bank_sessions_pkey` 🔒 UNIQUE: `btree (id)`
-- `idx_bank_sessions_bank`: `btree (bank_id)`
-
----
-
-### bank_settings
-
-> 15 columns · ~1 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('bank_settings_id_seq')` | 🔑 PK |  |
-| `bank_id` | `uuid` | ❌ |  | 🔗 FK | → `banks.id` |
-| `default_min_loan` | `numeric(12,2)` | ✅ | `3000.00` |  |  |
-| `default_max_loan` | `numeric(12,2)` | ✅ | `50000.00` |  |  |
-| `default_interest_rate` | `numeric(5,2)` | ✅ | `15.00` |  |  |
-| `default_tenure_months` | `integer` | ✅ | `12` |  |  |
-| `default_min_credit_score` | `integer` | ✅ | `500` |  |  |
-| `auto_approve_enabled` | `boolean` | ✅ | `false` |  |  |
-| `auto_approve_max_amount` | `numeric(12,2)` | ✅ |  |  |  |
-| `auto_approve_min_score` | `integer` | ✅ |  |  |  |
-| `notification_email` | `boolean` | ✅ | `true` |  |  |
-| `notification_sms` | `boolean` | ✅ | `false` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `blocked_chats` | `jsonb` | ✅ | `[]` |  |  |
-
-**Foreign Keys:**
-
-- `bank_settings_bank_id_fkey`: `bank_id` → `banks(id)` ON DELETE CASCADE
-
-**Unique Constraints:**
-
-- `bank_settings_bank_id_key`: (bank_id)
-
-**Indexes:**
-
-- `bank_settings_bank_id_key` 🔒 UNIQUE: `btree (bank_id)`
-- `bank_settings_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
 ### banks
 
-> 14 columns · ~1 rows
+> 22 columns · ~1 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -583,12 +282,20 @@
 | `bank_logo` | `varchar(255)` | ✅ |  |  |  |
 | `status` | `varchar(15)` | ✅ | `ACTIVE` |  |  |
 | `email_verified` | `boolean` | ✅ | `false` |  |  |
-| `failed_login_attempts` | `integer` | ✅ | `0` |  |  |
-| `lockout_until` | `timestamp with time zone` | ✅ |  |  |  |
 | `last_login` | `timestamp with time zone` | ✅ |  |  |  |
 | `last_login_ip` | `inet` | ✅ |  |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `default_min_loan` | `numeric(12,2)` | ❌ | `3000.00` |  |  |
+| `default_max_loan` | `numeric(12,2)` | ❌ | `50000.00` |  |  |
+| `default_interest_rate` | `numeric(5,2)` | ❌ | `15.00` |  |  |
+| `default_tenure_months` | `integer` | ❌ | `12` |  |  |
+| `default_min_credit_score` | `integer` | ❌ | `500` |  |  |
+| `auto_approve_enabled` | `boolean` | ❌ | `false` |  |  |
+| `auto_approve_max_amount` | `numeric(12,2)` | ✅ |  |  |  |
+| `auto_approve_min_score` | `integer` | ✅ |  |  |  |
+| `notification_email` | `boolean` | ❌ | `true` |  |  |
+| `blocked_chats` | `jsonb` | ❌ | `[]` |  |  |
 
 **Unique Constraints:**
 
@@ -607,7 +314,7 @@
 
 ---
 
-### blacklist
+### blocked_entities
 
 > 14 columns · ~0 rows
 
@@ -644,79 +351,9 @@
 
 ---
 
-### block_lists
-
-> 7 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('block_lists_id_seq')` | 🔑 PK |  |
-| `blocker_type` | `varchar(10)` | ❌ |  |  |  |
-| `blocker_id` | `uuid` | ❌ |  |  |  |
-| `blocked_type` | `varchar(10)` | ❌ |  |  |  |
-| `blocked_id` | `uuid` | ❌ |  |  |  |
-| `reason` | `varchar(200)` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Unique Constraints:**
-
-- `block_lists_blocker_type_blocker_id_blocked_type_blocked_id_key`: (blocker_type, blocker_id, blocked_type, blocked_id)
-
-**Check Constraints:**
-
-- `block_lists_blocked_type_check`: `((blocked_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ADMIN'::character varying])::text[]))`
-- `block_lists_blocker_type_check`: `((blocker_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ADMIN'::character varying])::text[]))`
-
-**Indexes:**
-
-- `block_lists_blocker_type_blocker_id_blocked_type_blocked_id_key` 🔒 UNIQUE: `btree (blocker_type, blocker_id, blocked_type, blocked_id)`
-- `block_lists_pkey` 🔒 UNIQUE: `btree (id)`
-- `idx_block_lists_blocked`: `btree (blocked_type, blocked_id)`
-- `idx_block_lists_blocker`: `btree (blocker_type, blocker_id)`
-- `idx_block_lists_created`: `btree (created_at DESC)`
-
----
-
-### commission_rates
-
-> 14 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('commission_rates_id_seq')` | 🔑 PK |  |
-| `commission_type` | `varchar(20)` | ❌ |  |  |  |
-| `applicable_to` | `varchar(10)` | ❌ |  |  |  |
-| `rate_type` | `varchar(15)` | ❌ |  |  |  |
-| `rate_value` | `numeric(10,4)` | ✅ |  |  |  |
-| `tier_config` | `jsonb` | ✅ |  |  |  |
-| `min_amount` | `numeric(15,2)` | ✅ | `0` |  |  |
-| `max_amount` | `numeric(15,2)` | ✅ |  |  |  |
-| `effective_from` | `date` | ❌ |  |  |  |
-| `effective_until` | `date` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `created_by` | `uuid` | ✅ |  | 🔗 FK | → `admins.id` |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `commission_rates_created_by_fkey`: `created_by` → `admins(id)`
-
-**Check Constraints:**
-
-- `commission_rates_applicable_to_check`: `((applicable_to)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ALL'::character varying])::text[]))`
-- `commission_rates_commission_type_check`: `((commission_type)::text = ANY ((ARRAY['LOAN_PROCESSING'::character varying, 'PAYMENT_GATEWAY'::character varying, 'SUBSCRIPTION'::character varying, 'POS_TRANSACTION'::character varying, 'DUE_SETTLEMENT'::character varying])::text[]))`
-- `commission_rates_rate_type_check`: `((rate_type)::text = ANY ((ARRAY['PERCENTAGE'::character varying, 'FIXED'::character varying, 'TIERED'::character varying])::text[]))`
-
-**Indexes:**
-
-- `commission_rates_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
 ### conversations
 
-> 16 columns · ~1 rows
+> 16 columns · ~3 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -750,8 +387,6 @@
 
 - `conversations_pkey` 🔒 UNIQUE: `btree (id)`
 - `idx_conversations_active`: `btree (is_active) WHERE (is_active = true)`
-- `idx_conversations_p1`: `btree (participant1_type, participant1_id)`
-- `idx_conversations_p2`: `btree (participant2_type, participant2_id)`
 - `idx_conversations_participant1`: `btree (participant1_type, participant1_id, created_at DESC)`
 - `idx_conversations_participant2`: `btree (participant2_type, participant2_id, created_at DESC)`
 - `idx_conversations_participants` 🔒 UNIQUE: `btree (participant1_type, participant1_id, participant2_type, participant2_id)`
@@ -760,25 +395,24 @@
 
 ### coupon_usages
 
-> 9 columns · ~0 rows
+> 8 columns · ~0 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
 | `id` | `integer` | ❌ | `nextval('coupon_usages_id_seq')` | 🔑 PK |  |
 | `coupon_id` | `integer` | ❌ |  | 🔗 FK | → `coupons.id` |
 | `user_id` | `uuid` | ✅ |  | 🔗 FK | → `users.id` |
-| `sale_id` | `uuid` | ✅ |  | 🔗 FK | → `pos_sales.id` |
+| `sale_id` | `uuid` | ✅ |  | 🔗 FK | → `sales.id` |
 | `due_id` | `uuid` | ✅ |  | 🔗 FK | → `dues.id` |
 | `discount_amount` | `numeric(10,2)` | ❌ |  |  |  |
 | `original_amount` | `numeric(10,2)` | ❌ |  |  |  |
-| `final_amount` | `numeric(10,2)` | ❌ |  |  |  |
 | `used_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 
 **Foreign Keys:**
 
 - `coupon_usages_coupon_id_fkey`: `coupon_id` → `coupons(id)`
 - `coupon_usages_due_id_fkey`: `due_id` → `dues(id)`
-- `coupon_usages_sale_id_fkey`: `sale_id` → `pos_sales(id)`
+- `coupon_usages_sale_id_fkey`: `sale_id` → `sales(id)`
 - `coupon_usages_user_id_fkey`: `user_id` → `users(id)`
 
 **Indexes:**
@@ -824,72 +458,6 @@
 
 - `coupons_pkey` 🔒 UNIQUE: `btree (id)`
 - `coupons_shop_id_coupon_code_key` 🔒 UNIQUE: `btree (shop_id, coupon_code)`
-
----
-
-### credit_score_config
-
-> 12 columns · ~13 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('credit_score_config_id_seq')` | 🔑 PK |  |
-| `config_key` | `varchar(50)` | ❌ |  |  |  |
-| `config_value` | `varchar(255)` | ❌ |  |  |  |
-| `value_type` | `varchar(20)` | ❌ | `string` |  |  |
-| `description` | `text` | ✅ |  |  |  |
-| `min_allowed` | `varchar(50)` | ✅ |  |  |  |
-| `max_allowed` | `varchar(50)` | ✅ |  |  |  |
-| `is_editable` | `boolean` | ✅ | `true` |  |  |
-| `requires_recalculation` | `boolean` | ✅ | `false` |  |  |
-| `last_modified_by` | `uuid` | ✅ |  | 🔗 FK | → `admins.id` |
-| `last_modified_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `fk_config_modified_by`: `last_modified_by` → `admins(id)`
-
-**Unique Constraints:**
-
-- `credit_score_config_config_key_key`: (config_key)
-
-**Indexes:**
-
-- `credit_score_config_config_key_key` 🔒 UNIQUE: `btree (config_key)`
-- `credit_score_config_pkey` 🔒 UNIQUE: `btree (id)`
-- `idx_credit_score_config_key`: `btree (config_key)`
-
----
-
-### credit_score_config_history
-
-> 10 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `bigint` | ❌ | `nextval('credit_score_config_history_id_seq')` | 🔑 PK |  |
-| `config_id` | `integer` | ❌ |  | 🔗 FK | → `credit_score_config.id` |
-| `config_key` | `varchar(50)` | ❌ |  |  |  |
-| `old_value` | `varchar(255)` | ✅ |  |  |  |
-| `new_value` | `varchar(255)` | ❌ |  |  |  |
-| `change_reason` | `text` | ❌ |  |  |  |
-| `changed_by` | `uuid` | ❌ |  | 🔗 FK | → `admins.id` |
-| `changed_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `ip_address` | `inet` | ✅ |  |  |  |
-| `user_agent` | `text` | ✅ |  |  |  |
-
-**Foreign Keys:**
-
-- `fk_config_history_admin`: `changed_by` → `admins(id)`
-- `fk_config_history_config`: `config_id` → `credit_score_config(id)`
-
-**Indexes:**
-
-- `credit_score_config_history_pkey` 🔒 UNIQUE: `btree (id)`
-- `idx_credit_score_config_history_changed_at`: `btree (changed_at)`
-- `idx_credit_score_config_history_changed_by`: `btree (changed_by)`
-- `idx_credit_score_config_history_config_id`: `btree (config_id)`
 
 ---
 
@@ -988,7 +556,7 @@
 
 ### credit_scores
 
-> 17 columns · ~2 rows
+> 17 columns · ~4 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -999,7 +567,6 @@
 | `score_tier` | `varchar(15)` | ❌ |  |  |  |
 | `credit_limit` | `numeric(12,2)` | ❌ |  |  |  |
 | `used_credit` | `numeric(12,2)` | ✅ | `0.00` |  |  |
-| `available_credit` | `numeric(12,2)` | ❌ |  |  |  |
 | `total_transactions` | `integer` | ✅ | `0` |  |  |
 | `on_time_payments` | `integer` | ✅ | `0` |  |  |
 | `late_payments` | `integer` | ✅ | `0` |  |  |
@@ -1009,6 +576,7 @@
 | `next_calculation_at` | `timestamp with time zone` | ❌ |  |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `available_credit` | `numeric(12,2)` | ✅ |  |  |  |
 
 **Foreign Keys:**
 
@@ -1031,7 +599,7 @@
 
 ---
 
-### credit_tier_benefits
+### credit_tiers
 
 > 11 columns · ~6 rows
 
@@ -1061,86 +629,6 @@
 
 - `credit_tier_benefits_pkey` 🔒 UNIQUE: `btree (id)`
 - `credit_tier_benefits_tier_name_key` 🔒 UNIQUE: `btree (tier_name)`
-
----
-
-### currency_rates
-
-> 9 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('currency_rates_id_seq')` | 🔑 PK |  |
-| `base_currency` | `char(3)` | ✅ | `BDT` |  |  |
-| `target_currency` | `char(3)` | ❌ |  |  |  |
-| `buy_rate` | `numeric(15,6)` | ❌ |  |  |  |
-| `sell_rate` | `numeric(15,6)` | ❌ |  |  |  |
-| `effective_date` | `date` | ❌ |  |  |  |
-| `source` | `varchar(50)` | ❌ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Indexes:**
-
-- `currency_rates_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### custom_report_history
-
-> 8 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
-| `template_id` | `uuid` | ❌ |  | 🔗 FK | → `custom_report_templates.id` |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `date_from` | `date` | ❌ |  |  |  |
-| `date_to` | `date` | ❌ |  |  |  |
-| `filters` | `jsonb` | ✅ | `{}` |  |  |
-| `report_data` | `jsonb` | ❌ | `{}` |  |  |
-| `generated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `custom_report_history_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-- `custom_report_history_template_id_fkey`: `template_id` → `custom_report_templates(id)` ON DELETE CASCADE
-
-**Indexes:**
-
-- `custom_report_history_pkey` 🔒 UNIQUE: `btree (id)`
-- `idx_custom_report_history_date`: `btree (generated_at)`
-- `idx_custom_report_history_shop`: `btree (shop_id)`
-- `idx_custom_report_history_template`: `btree (template_id)`
-
----
-
-### custom_report_templates
-
-> 10 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `name` | `varchar(100)` | ❌ |  |  |  |
-| `description` | `text` | ✅ |  |  |  |
-| `config` | `jsonb` | ❌ | `{}` |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `last_generated_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `generation_count` | `integer` | ✅ | `0` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `custom_report_templates_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-
-**Indexes:**
-
-- `custom_report_templates_pkey` 🔒 UNIQUE: `btree (id)`
-- `idx_custom_report_templates_active`: `btree (shop_id, is_active)`
-- `idx_custom_report_templates_shop`: `btree (shop_id)`
 
 ---
 
@@ -1229,35 +717,46 @@
 
 ---
 
-### due_items
+### documents
 
-> 8 columns · ~0 rows
+> 12 columns · ~14 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('due_items_id_seq')` | 🔑 PK |  |
-| `due_id` | `uuid` | ❌ |  | 🔗 FK | → `dues.id` |
-| `product_id` | `integer` | ✅ |  | 🔗 FK | → `products.id` |
-| `item_name` | `varchar(100)` | ❌ |  |  |  |
-| `quantity` | `numeric(10,2)` | ❌ |  |  |  |
-| `unit_price` | `numeric(10,2)` | ❌ |  |  |  |
-| `total_price` | `numeric(10,2)` | ❌ |  |  |  |
+| `id` | `integer` | ❌ | `nextval('documents_id_seq')` | 🔑 PK |  |
+| `entity_type` | `varchar(10)` | ❌ |  |  |  |
+| `entity_id` | `uuid` | ❌ |  |  |  |
+| `document_type` | `varchar(20)` | ❌ |  |  |  |
+| `file_path` | `varchar(255)` | ❌ |  |  |  |
+| `file_size` | `integer` | ❌ |  |  |  |
+| `mime_type` | `varchar(50)` | ❌ |  |  |  |
+| `verification_status` | `varchar(15)` | ✅ | `PENDING` |  |  |
+| `verified_by` | `uuid` | ✅ |  | 🔗 FK | → `admins.id` |
+| `verified_at` | `timestamp with time zone` | ✅ |  |  |  |
+| `rejection_reason` | `text` | ✅ |  |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 
 **Foreign Keys:**
 
-- `due_items_due_id_fkey`: `due_id` → `dues(id)` ON DELETE CASCADE
-- `fk_due_items_product`: `product_id` → `products(id)`
+- `documents_verified_by_fkey`: `verified_by` → `admins(id)` ON DELETE SET NULL
+
+**Check Constraints:**
+
+- `documents_document_type_check`: `((document_type)::text = ANY ((ARRAY['NID_FRONT'::character varying, 'NID_BACK'::character varying, 'PROFILE_PHOTO'::character varying, 'TIN_CERTIFICATE'::character varying, 'TRADE_LICENSE'::character varying, 'SHOP_PHOTO'::character varying, 'OWNER_NID'::character varying])::text[]))`
+- `documents_entity_type_check`: `((entity_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying])::text[]))`
+- `documents_verification_status_check`: `((verification_status)::text = ANY ((ARRAY['PENDING'::character varying, 'VERIFIED'::character varying, 'REJECTED'::character varying])::text[]))`
 
 **Indexes:**
 
-- `due_items_pkey` 🔒 UNIQUE: `btree (id)`
+- `documents_pkey` 🔒 UNIQUE: `btree (id)`
+- `idx_documents_entity`: `btree (entity_type, entity_id)`
+- `idx_documents_status`: `btree (verification_status)`
 
 ---
 
 ### dues
 
-> 20 columns · ~0 rows
+> 21 columns · ~11 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1281,9 +780,11 @@
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `paid_at` | `timestamp with time zone` | ✅ |  |  |  |
+| `sale_id` | `uuid` | ✅ |  | 🔗 FK | → `sales.id` |
 
 **Foreign Keys:**
 
+- `dues_pos_sale_id_fkey`: `sale_id` → `sales(id)` ON DELETE SET NULL
 - `dues_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
 - `dues_user_id_fkey`: `user_id` → `users(id)` ON DELETE CASCADE
 
@@ -1301,45 +802,87 @@
 - `dues_pkey` 🔒 UNIQUE: `btree (id)`
 - `idx_dues_code`: `btree (due_code)`
 - `idx_dues_date`: `btree (due_date)`
+- `idx_dues_pos_sale`: `btree (sale_id) WHERE (sale_id IS NOT NULL)`
 - `idx_dues_shop`: `btree (shop_id)`
 - `idx_dues_status`: `btree (status)`
 - `idx_dues_user`: `btree (user_id)`
 
 ---
 
-### early_access_features
+### email_campaigns
 
-> 12 columns · ~5 rows
+> 18 columns · ~0 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
 | `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
-| `name` | `varchar(100)` | ❌ |  |  |  |
-| `key` | `varchar(50)` | ❌ |  |  |  |
-| `description` | `text` | ✅ |  |  |  |
-| `status` | `varchar(20)` | ✅ | `beta` |  |  |
-| `release_date` | `date` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `enterprise_only` | `boolean` | ✅ | `true` |  |  |
-| `documentation_url` | `text` | ✅ |  |  |  |
-| `changelog` | `jsonb` | ✅ | `[]` |  |  |
+| `subject` | `varchar(200)` | ❌ |  |  |  |
+| `html_content` | `text` | ✅ |  |  |  |
+| `text_content` | `text` | ✅ |  |  |  |
+| `target_audience` | `varchar(30)` | ❌ |  |  |  |
+| `filters` | `jsonb` | ✅ | `{}` |  |  |
+| `template_id` | `varchar(100)` | ✅ |  |  |  |
+| `template_vars` | `jsonb` | ✅ | `{}` |  |  |
+| `recipient_count` | `integer` | ❌ | `0` |  |  |
+| `sent_count` | `integer` | ✅ | `0` |  |  |
+| `failed_count` | `integer` | ✅ | `0` |  |  |
+| `open_count` | `integer` | ✅ | `0` |  |  |
+| `scheduled_at` | `timestamp with time zone` | ✅ |  |  |  |
+| `created_by` | `uuid` | ❌ |  | 🔗 FK | → `admins.id` |
+| `status` | `varchar(15)` | ✅ | `PENDING` |  |  |
+| `completed_at` | `timestamp with time zone` | ✅ |  |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 
-**Unique Constraints:**
+**Foreign Keys:**
 
-- `early_access_features_key_key`: (key)
+- `email_campaigns_created_by_fkey`: `created_by` → `admins(id)`
 
 **Check Constraints:**
 
-- `early_access_features_status_check`: `((status)::text = ANY ((ARRAY['alpha'::character varying, 'beta'::character varying, 'preview'::character varying, 'released'::character varying])::text[]))`
+- `email_campaigns_status_check`: `((status)::text = ANY ((ARRAY['PENDING'::character varying, 'SCHEDULED'::character varying, 'SENDING'::character varying, 'COMPLETED'::character varying, 'PARTIAL'::character varying, 'FAILED'::character varying, 'CANCELLED'::character varying])::text[]))`
 
 **Indexes:**
 
-- `early_access_features_key_key` 🔒 UNIQUE: `btree (key)`
-- `early_access_features_pkey` 🔒 UNIQUE: `btree (id)`
-- `idx_early_access_features_active`: `btree (is_active, enterprise_only)`
-- `idx_early_access_features_key`: `btree (key)`
+- `email_campaigns_pkey` 🔒 UNIQUE: `btree (id)`
+- `idx_email_campaigns_status`: `btree (status)`
+
+---
+
+### email_queue
+
+> 13 columns · ~0 rows
+
+| Column | Type | Nullable | Default | Key | References |
+|--------|------|:--------:|---------|:---:|------------|
+| `id` | `bigint` | ❌ | `nextval('email_queue_id_seq')` | 🔑 PK |  |
+| `campaign_id` | `uuid` | ✅ |  | 🔗 FK | → `email_campaigns.id` |
+| `recipient_email` | `varchar(255)` | ❌ |  |  |  |
+| `recipient_type` | `varchar(10)` | ❌ |  |  |  |
+| `recipient_id` | `uuid` | ❌ |  |  |  |
+| `subject` | `varchar(200)` | ❌ |  |  |  |
+| `html_content` | `text` | ✅ |  |  |  |
+| `text_content` | `text` | ✅ |  |  |  |
+| `status` | `varchar(15)` | ✅ | `PENDING` |  |  |
+| `attempts` | `integer` | ✅ | `0` |  |  |
+| `last_error` | `text` | ✅ |  |  |  |
+| `sent_at` | `timestamp with time zone` | ✅ |  |  |  |
+| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+
+**Foreign Keys:**
+
+- `email_queue_campaign_id_fkey`: `campaign_id` → `email_campaigns(id)` ON DELETE CASCADE
+
+**Check Constraints:**
+
+- `email_queue_recipient_type_check`: `((recipient_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying])::text[]))`
+- `email_queue_status_check`: `((status)::text = ANY ((ARRAY['PENDING'::character varying, 'SENT'::character varying, 'FAILED'::character varying, 'BOUNCED'::character varying])::text[]))`
+
+**Indexes:**
+
+- `email_queue_pkey` 🔒 UNIQUE: `btree (id)`
+- `idx_email_queue_campaign`: `btree (campaign_id)`
+- `idx_email_queue_status`: `btree (status)`
 
 ---
 
@@ -1408,43 +951,6 @@
 
 ---
 
-### feature_flags
-
-> 11 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('feature_flags_id_seq')` | 🔑 PK |  |
-| `flag_name` | `varchar(100)` | ❌ |  |  |  |
-| `description` | `text` | ✅ |  |  |  |
-| `is_enabled` | `boolean` | ✅ | `false` |  |  |
-| `rollout_percentage` | `integer` | ✅ | `100` |  |  |
-| `target_audience` | `jsonb` | ✅ |  |  |  |
-| `conditions` | `jsonb` | ✅ |  |  |  |
-| `expires_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `created_by` | `uuid` | ✅ |  | 🔗 FK | → `admins.id` |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `feature_flags_created_by_fkey`: `created_by` → `admins(id)`
-
-**Unique Constraints:**
-
-- `feature_flags_flag_name_key`: (flag_name)
-
-**Check Constraints:**
-
-- `feature_flags_rollout_percentage_check`: `((rollout_percentage >= 0) AND (rollout_percentage <= 100))`
-
-**Indexes:**
-
-- `feature_flags_flag_name_key` 🔒 UNIQUE: `btree (flag_name)`
-- `feature_flags_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
 ### feedback
 
 > 16 columns · ~0 rows
@@ -1488,12 +994,11 @@
 
 ### generated_reports
 
-> 11 columns · ~0 rows
+> 10 columns · ~0 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
 | `id` | `bigint` | ❌ | `nextval('generated_reports_id_seq')` | 🔑 PK |  |
-| `report_id` | `integer` | ❌ |  | 🔗 FK | → `report_definitions.id` |
 | `generated_by_type` | `varchar(10)` | ❌ |  |  |  |
 | `generated_by_id` | `uuid` | ✅ |  |  |  |
 | `parameters_used` | `jsonb` | ✅ |  |  |  |
@@ -1504,10 +1009,6 @@
 | `expires_at` | `timestamp with time zone` | ✅ |  |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 
-**Foreign Keys:**
-
-- `generated_reports_report_id_fkey`: `report_id` → `report_definitions(id)`
-
 **Check Constraints:**
 
 - `generated_reports_generated_by_type_check`: `((generated_by_type)::text = ANY ((ARRAY['ADMIN'::character varying, 'BANK'::character varying, 'SYSTEM'::character varying])::text[]))`
@@ -1516,6 +1017,70 @@
 **Indexes:**
 
 - `generated_reports_pkey` 🔒 UNIQUE: `btree (id)`
+
+---
+
+### gps_locations
+
+> 14 columns · ~0 rows
+
+| Column | Type | Nullable | Default | Key | References |
+|--------|------|:--------:|---------|:---:|------------|
+| `id` | `bigint` | ❌ | `nextval('gps_locations_id_seq')` | 🔑 PK |  |
+| `actor_type` | `varchar(15)` | ❌ |  |  |  |
+| `actor_id` | `uuid` | ✅ |  |  |  |
+| `session_id` | `varchar(255)` | ✅ |  |  |  |
+| `latitude` | `numeric(10,8)` | ❌ |  |  |  |
+| `longitude` | `numeric(11,8)` | ❌ |  |  |  |
+| `accuracy` | `numeric(10,2)` | ✅ |  |  |  |
+| `altitude` | `numeric(10,2)` | ✅ |  |  |  |
+| `speed` | `numeric(8,2)` | ✅ |  |  |  |
+| `heading` | `numeric(6,2)` | ✅ |  |  |  |
+| `source` | `varchar(10)` | ❌ | `GPS` |  |  |
+| `captured_at` | `timestamp with time zone` | ❌ | `now()` |  |  |
+| `expires_at` | `timestamp with time zone` | ✅ |  |  |  |
+| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+
+**Check Constraints:**
+
+- `gps_locations_actor_type_check`: `((actor_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'ANONYMOUS'::character varying])::text[]))`
+- `gps_locations_source_check`: `((source)::text = ANY ((ARRAY['GPS'::character varying, 'WIFI'::character varying, 'CELL'::character varying, 'IP'::character varying, 'MANUAL'::character varying])::text[]))`
+
+**Indexes:**
+
+- `gps_locations_pkey` 🔒 UNIQUE: `btree (id)`
+- `idx_gps_actor`: `btree (actor_id, captured_at DESC) WHERE (actor_id IS NOT NULL)`
+- `idx_gps_expires`: `btree (expires_at) WHERE (expires_at IS NOT NULL)`
+- `idx_gps_location`: `btree (latitude, longitude)`
+- `idx_gps_session`: `btree (session_id, captured_at DESC) WHERE (session_id IS NOT NULL)`
+
+---
+
+### held_carts
+
+> 10 columns · ~0 rows
+
+| Column | Type | Nullable | Default | Key | References |
+|--------|------|:--------:|---------|:---:|------------|
+| `id` | `integer` | ❌ | `nextval('pos_held_transactions_id_seq')` | 🔑 PK |  |
+| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
+| `hold_name` | `varchar(100)` | ✅ |  |  |  |
+| `cart_data` | `jsonb` | ❌ |  |  |  |
+| `customer_id` | `uuid` | ✅ |  | 🔗 FK | → `users.id` |
+| `customer_name` | `varchar(100)` | ✅ |  |  |  |
+| `notes` | `text` | ✅ |  |  |  |
+| `expires_at` | `timestamp with time zone` | ✅ |  |  |  |
+| `is_active` | `boolean` | ✅ | `true` |  |  |
+| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+
+**Foreign Keys:**
+
+- `held_carts_customer_id_fkey`: `customer_id` → `users(id)`
+- `held_carts_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
+
+**Indexes:**
+
+- `held_carts_pkey` 🔒 UNIQUE: `btree (id)`
 
 ---
 
@@ -1560,7 +1125,7 @@
 
 ### inventory
 
-> 11 columns · ~3 rows
+> 11 columns · ~8 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1570,11 +1135,11 @@
 | `variant_id` | `integer` | ✅ |  | 🔗 FK | → `product_variants.id` |
 | `stock_quantity` | `integer` | ❌ | `0` |  |  |
 | `reserved_quantity` | `integer` | ✅ | `0` |  |  |
-| `available_quantity` | `integer` | ✅ |  |  |  |
 | `last_restock_date` | `timestamp with time zone` | ✅ |  |  |  |
 | `last_restock_quantity` | `integer` | ✅ |  |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `available_quantity` | `integer` | ✅ |  |  |  |
 
 **Foreign Keys:**
 
@@ -1596,7 +1161,7 @@
 
 ### inventory_movements
 
-> 14 columns · ~3 rows
+> 14 columns · ~43 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1624,7 +1189,7 @@
 **Check Constraints:**
 
 - `inventory_movements_movement_type_check`: `((movement_type)::text = ANY ((ARRAY['STOCK_IN'::character varying, 'STOCK_OUT'::character varying, 'SALE'::character varying, 'RETURN'::character varying, 'ADJUSTMENT'::character varying, 'DAMAGE'::character varying, 'TRANSFER'::character varying])::text[]))`
-- `inventory_movements_reference_type_check`: `((reference_type)::text = ANY ((ARRAY['POS_SALE'::character varying, 'DUE'::character varying, 'MANUAL'::character varying, 'PURCHASE'::character varying, 'RETURN'::character varying])::text[]))`
+- `inventory_movements_reference_type_check`: `((reference_type)::text = ANY ((ARRAY['SALE'::character varying, 'DUE'::character varying, 'MANUAL'::character varying, 'PURCHASE'::character varying, 'RETURN'::character varying, 'RESTOCK'::character varying, 'DAMAGE'::character varying, 'LOST'::character varying, 'CORRECTION'::character varying, 'EXPIRED'::character varying, 'ADJUSTMENT'::character varying, 'TRANSFER'::character varying])::text[]))`
 
 **Indexes:**
 
@@ -1757,7 +1322,7 @@
 
 ### loan_disbursements
 
-> 12 columns · ~0 rows
+> 11 columns · ~0 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1765,7 +1330,6 @@
 | `disbursement_code` | `varchar(20)` | ❌ |  |  |  |
 | `loan_id` | `uuid` | ❌ |  | 🔗 FK | → `loans.id` |
 | `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `shop_bank_account_id` | `integer` | ❌ |  | 🔗 FK | → `shop_bank_accounts.id` |
 | `amount` | `numeric(12,2)` | ❌ |  |  |  |
 | `disbursement_method` | `varchar(15)` | ❌ |  |  |  |
 | `bank_reference` | `varchar(100)` | ✅ |  |  |  |
@@ -1777,7 +1341,6 @@
 **Foreign Keys:**
 
 - `loan_disbursements_loan_id_fkey`: `loan_id` → `loans(id)` ON DELETE CASCADE
-- `loan_disbursements_shop_bank_account_id_fkey`: `shop_bank_account_id` → `shop_bank_accounts(id)`
 - `loan_disbursements_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
 
 **Unique Constraints:**
@@ -1950,7 +1513,7 @@
 
 ### login_attempts
 
-> 11 columns · ~26 rows
+> 11 columns · ~47 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1981,7 +1544,7 @@
 
 ### messages
 
-> 18 columns · ~12 rows
+> 18 columns · ~17 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -2017,88 +1580,15 @@
 **Indexes:**
 
 - `idx_messages_conversation`: `btree (conversation_id, created_at DESC)`
-- `idx_messages_read_status`: `btree (is_read, conversation_id) WHERE (is_read = false)`
 - `idx_messages_sender`: `btree (sender_type, sender_id, created_at DESC)`
 - `idx_messages_unread`: `btree (conversation_id, is_read) WHERE (is_read = false)`
 - `messages_pkey` 🔒 UNIQUE: `btree (id)`
 
 ---
 
-### notification_queue
-
-> 17 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `bigint` | ❌ | `nextval('notification_queue_id_seq')` | 🔑 PK |  |
-| `recipient_type` | `varchar(10)` | ❌ |  |  |  |
-| `recipient_id` | `uuid` | ❌ |  |  |  |
-| `notification_type` | `varchar(50)` | ❌ |  |  |  |
-| `channel` | `varchar(10)` | ❌ |  |  |  |
-| `title` | `varchar(200)` | ❌ |  |  |  |
-| `message` | `text` | ❌ |  |  |  |
-| `data_payload` | `jsonb` | ✅ |  |  |  |
-| `priority` | `integer` | ✅ | `5` |  |  |
-| `status` | `varchar(15)` | ✅ | `PENDING` |  |  |
-| `scheduled_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `sent_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `delivered_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `retry_count` | `integer` | ✅ | `0` |  |  |
-| `max_retries` | `integer` | ✅ | `3` |  |  |
-| `error_message` | `text` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Check Constraints:**
-
-- `notification_queue_channel_check`: `((channel)::text = ANY ((ARRAY['PUSH'::character varying, 'SMS'::character varying, 'EMAIL'::character varying, 'IN_APP'::character varying])::text[]))`
-- `notification_queue_priority_check`: `((priority >= 1) AND (priority <= 10))`
-- `notification_queue_recipient_type_check`: `((recipient_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ADMIN'::character varying])::text[]))`
-- `notification_queue_status_check`: `((status)::text = ANY ((ARRAY['PENDING'::character varying, 'PROCESSING'::character varying, 'SENT'::character varying, 'DELIVERED'::character varying, 'FAILED'::character varying])::text[]))`
-
-**Indexes:**
-
-- `idx_notification_queue_scheduled`: `btree (scheduled_at)`
-- `idx_notification_queue_status`: `btree (status)`
-- `notification_queue_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### notification_templates
-
-> 11 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('notification_templates_id_seq')` | 🔑 PK |  |
-| `template_code` | `varchar(50)` | ❌ |  |  |  |
-| `template_name` | `varchar(100)` | ❌ |  |  |  |
-| `notification_type` | `varchar(50)` | ❌ |  |  |  |
-| `channel` | `varchar(10)` | ❌ |  |  |  |
-| `subject` | `varchar(200)` | ✅ |  |  |  |
-| `body_template` | `text` | ❌ |  |  |  |
-| `variables` | `jsonb` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Unique Constraints:**
-
-- `notification_templates_template_code_key`: (template_code)
-
-**Check Constraints:**
-
-- `notification_templates_channel_check`: `((channel)::text = ANY ((ARRAY['PUSH'::character varying, 'EMAIL'::character varying, 'SMS'::character varying, 'IN_APP'::character varying])::text[]))`
-
-**Indexes:**
-
-- `notification_templates_pkey` 🔒 UNIQUE: `btree (id)`
-- `notification_templates_template_code_key` 🔒 UNIQUE: `btree (template_code)`
-
----
-
 ### notifications
 
-> 13 columns · ~4 rows
+> 16 columns · ~31 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -2109,38 +1599,43 @@
 | `title` | `varchar(200)` | ❌ |  |  |  |
 | `message` | `text` | ❌ |  |  |  |
 | `data` | `jsonb` | ✅ |  |  |  |
-| `channel` | `varchar(10)` | ❌ |  |  |  |
+| `channel` | `varchar(10)` | ❌ | `IN_APP` |  |  |
 | `is_read` | `boolean` | ✅ | `false` |  |  |
 | `read_at` | `timestamp with time zone` | ✅ |  |  |  |
 | `sent_at` | `timestamp with time zone` | ✅ |  |  |  |
 | `delivery_status` | `varchar(15)` | ✅ | `PENDING` |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `related_type` | `varchar(50)` | ✅ |  |  |  |
+| `related_id` | `uuid` | ✅ |  |  |  |
+| `priority` | `varchar(10)` | ✅ | `MEDIUM` |  |  |
 
 **Check Constraints:**
 
 - `notifications_channel_check`: `((channel)::text = ANY ((ARRAY['PUSH'::character varying, 'EMAIL'::character varying, 'SMS'::character varying, 'IN_APP'::character varying])::text[]))`
 - `notifications_delivery_status_check`: `((delivery_status)::text = ANY ((ARRAY['PENDING'::character varying, 'SENT'::character varying, 'DELIVERED'::character varying, 'FAILED'::character varying])::text[]))`
+- `notifications_priority_check`: `((priority)::text = ANY ((ARRAY['LOW'::character varying, 'MEDIUM'::character varying, 'HIGH'::character varying, 'URGENT'::character varying])::text[]))`
 - `notifications_recipient_type_check`: `((recipient_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ADMIN'::character varying])::text[]))`
 
 **Indexes:**
 
+- `idx_notifications_priority`: `btree (priority) WHERE ((priority)::text = ANY ((ARRAY['HIGH'::character varying, 'URGENT'::character varying])::text[]))`
 - `idx_notifications_recipient`: `btree (recipient_type, recipient_id)`
+- `idx_notifications_related`: `btree (related_type, related_id) WHERE (related_type IS NOT NULL)`
 - `notifications_pkey` 🔒 UNIQUE: `btree (id)`
 
 ---
 
 ### otp_verifications
 
-> 14 columns · ~43 rows
+> 13 columns · ~24 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
 | `id` | `integer` | ❌ | `nextval('otp_verifications_id_seq')` | 🔑 PK |  |
 | `entity_type` | `varchar(10)` | ❌ |  |  |  |
 | `entity_id` | `uuid` | ❌ |  |  |  |
-| `otp_code` | `varchar(6)` | ❌ |  |  |  |
-| `otp_type` | `varchar(20)` | ❌ |  |  |  |
-| `sent_to` | `varchar(100)` | ❌ |  |  |  |
+| `code` | `varchar(255)` | ❌ |  |  |  |
+| `sent_to` | `varchar(100)` | ✅ |  |  |  |
 | `is_used` | `boolean` | ✅ | `false` |  |  |
 | `expires_at` | `timestamp with time zone` | ❌ |  |  |  |
 | `attempts` | `integer` | ✅ | `0` |  |  |
@@ -2152,10 +1647,9 @@
 
 **Check Constraints:**
 
-- `otp_verifications_channel_check`: `((channel)::text = ANY ((ARRAY['SMS'::character varying, 'EMAIL'::character varying, 'WHATSAPP'::character varying])::text[]))`
+- `otp_verifications_channel_check`: `((channel)::text = ANY ((ARRAY['EMAIL'::character varying, 'SMS'::character varying])::text[]))`
 - `otp_verifications_entity_type_check`: `((entity_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ADMIN'::character varying, 'MODERATOR'::character varying])::text[]))`
-- `otp_verifications_otp_type_check`: `((otp_type)::text = ANY ((ARRAY['EMAIL_VERIFY'::character varying, 'PHONE_VERIFY'::character varying, 'LOGIN_2FA'::character varying, 'PASSWORD_RESET'::character varying])::text[]))`
-- `otp_verifications_purpose_check`: `((purpose)::text = ANY ((ARRAY['REGISTRATION'::character varying, 'LOGIN'::character varying, 'PASSWORD_RESET'::character varying, 'PHONE_CHANGE'::character varying, 'EMAIL_CHANGE'::character varying, '2FA'::character varying])::text[]))`
+- `otp_verifications_purpose_check`: `((purpose)::text = ANY ((ARRAY['REGISTRATION'::character varying, 'LOGIN'::character varying, 'PASSWORD_RESET'::character varying, 'PHONE_CHANGE'::character varying, 'EMAIL_CHANGE'::character varying, '2FA'::character varying, 'RESET_TOKEN'::character varying, 'ACCOUNT_DELETION'::character varying])::text[]))`
 
 **Indexes:**
 
@@ -2166,95 +1660,37 @@
 
 ---
 
-### password_resets
-
-> 7 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('password_resets_id_seq')` | 🔑 PK |  |
-| `entity_type` | `varchar(10)` | ❌ |  |  |  |
-| `entity_id` | `uuid` | ❌ |  |  |  |
-| `token` | `varchar(255)` | ❌ |  |  |  |
-| `expires_at` | `timestamp with time zone` | ❌ |  |  |  |
-| `is_used` | `boolean` | ✅ | `false` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Unique Constraints:**
-
-- `password_resets_token_key`: (token)
-
-**Check Constraints:**
-
-- `password_resets_entity_type_check`: `((entity_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ADMIN'::character varying, 'MODERATOR'::character varying])::text[]))`
-
-**Indexes:**
-
-- `idx_password_resets_entity`: `btree (entity_type, entity_id)`
-- `password_resets_pkey` 🔒 UNIQUE: `btree (id)`
-- `password_resets_token_key` 🔒 UNIQUE: `btree (token)`
-
----
-
-### payment_receipts
-
-> 8 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('payment_receipts_id_seq')` | 🔑 PK |  |
-| `payment_id` | `uuid` | ❌ |  | 🔗 FK | → `payments.id` |
-| `receipt_number` | `varchar(50)` | ❌ |  |  |  |
-| `receipt_data` | `jsonb` | ❌ |  |  |  |
-| `file_path` | `varchar(255)` | ✅ |  |  |  |
-| `sent_to_email` | `boolean` | ✅ | `false` |  |  |
-| `sent_to_sms` | `boolean` | ✅ | `false` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `payment_receipts_payment_id_fkey`: `payment_id` → `payments(id)` ON DELETE CASCADE
-
-**Unique Constraints:**
-
-- `payment_receipts_receipt_number_key`: (receipt_number)
-
-**Indexes:**
-
-- `payment_receipts_pkey` 🔒 UNIQUE: `btree (id)`
-- `payment_receipts_receipt_number_key` 🔒 UNIQUE: `btree (receipt_number)`
-
----
-
 ### payments
 
-> 17 columns · ~0 rows
+> 18 columns · ~34 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
 | `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
-| `payment_code` | `varchar(20)` | ❌ |  |  |  |
-| `due_id` | `uuid` | ❌ |  | 🔗 FK | → `dues.id` |
-| `user_id` | `uuid` | ❌ |  | 🔗 FK | → `users.id` |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `amount` | `numeric(10,2)` | ❌ |  |  |  |
-| `payment_method` | `varchar(15)` | ❌ |  |  |  |
-| `payment_type` | `varchar(10)` | ❌ |  |  |  |
+| `payment_code` | `varchar(20)` | ✅ |  |  |  |
+| `sale_id` | `uuid` | ✅ |  | 🔗 FK | → `sales.id` |
+| `due_id` | `uuid` | ✅ |  | 🔗 FK | → `dues.id` |
+| `user_id` | `uuid` | ✅ |  | 🔗 FK | → `users.id` |
+| `shop_id` | `uuid` | ✅ |  | 🔗 FK | → `shops.id` |
+| `payment_method` | `varchar(20)` | ✅ |  |  |  |
+| `payment_type` | `varchar(20)` | ❌ |  |  |  |
+| `amount` | `numeric(12,2)` | ❌ |  |  |  |
+| `change_amount` | `numeric(12,2)` | ❌ | `0` |  |  |
 | `transaction_id` | `varchar(100)` | ✅ |  |  |  |
-| `gateway_response` | `jsonb` | ✅ |  |  |  |
-| `status` | `varchar(15)` | ✅ | `PENDING` |  |  |
-| `marked_by` | `varchar(10)` | ❌ |  |  |  |
-| `verified_at` | `timestamp with time zone` | ✅ |  |  |  |
 | `receipt_number` | `varchar(50)` | ✅ |  |  |  |
 | `notes` | `text` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `verified_at` | `timestamp with time zone` | ✅ |  |  |  |
+| `marked_by` | `varchar(10)` | ✅ |  |  |  |
+| `status` | `varchar(20)` | ❌ | `COMPLETED` |  |  |
+| `created_at` | `timestamp with time zone` | ❌ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 
 **Foreign Keys:**
 
-- `payments_due_id_fkey`: `due_id` → `dues(id)` ON DELETE CASCADE
-- `payments_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-- `payments_user_id_fkey`: `user_id` → `users(id)` ON DELETE CASCADE
+- `payments_due_id_fkey`: `due_id` → `dues(id)`
+- `payments_sale_id_fkey`: `sale_id` → `sales(id)`
+- `payments_shop_id_fkey`: `shop_id` → `shops(id)`
+- `payments_user_id_fkey`: `user_id` → `users(id)`
 
 **Unique Constraints:**
 
@@ -2263,18 +1699,93 @@
 **Check Constraints:**
 
 - `payments_marked_by_check`: `((marked_by)::text = ANY ((ARRAY['SHOP'::character varying, 'USER'::character varying, 'SYSTEM'::character varying])::text[]))`
-- `payments_payment_method_check`: `((payment_method)::text = ANY ((ARRAY['CASH'::character varying, 'BKASH'::character varying, 'NAGAD'::character varying, 'ROCKET'::character varying, 'CARD'::character varying, 'BANK_TRANSFER'::character varying, 'SSL_COMMERZ'::character varying])::text[]))`
-- `payments_payment_type_check`: `((payment_type)::text = ANY ((ARRAY['FULL'::character varying, 'PARTIAL'::character varying])::text[]))`
+- `payments_payment_method_check`: `((payment_method)::text = ANY ((ARRAY['CASH'::character varying, 'SSL_COMMERZ'::character varying, 'BKASH'::character varying, 'NAGAD'::character varying, 'ROCKET'::character varying, 'CARD'::character varying, 'BANK_TRANSFER'::character varying])::text[]))`
+- `payments_payment_type_check`: `((payment_type)::text = ANY ((ARRAY['SALE_PAYMENT'::character varying, 'DUE_REPAYMENT'::character varying])::text[]))`
 - `payments_status_check`: `((status)::text = ANY ((ARRAY['PENDING'::character varying, 'COMPLETED'::character varying, 'FAILED'::character varying, 'REFUNDED'::character varying])::text[]))`
 
 **Indexes:**
 
-- `idx_payments_due`: `btree (due_id)`
-- `idx_payments_shop`: `btree (shop_id)`
+- `idx_payments_created`: `btree (created_at DESC)`
+- `idx_payments_due_id`: `btree (due_id)`
+- `idx_payments_sale_id`: `btree (sale_id)`
+- `idx_payments_shop_id`: `btree (shop_id)`
 - `idx_payments_status`: `btree (status)`
-- `idx_payments_user`: `btree (user_id)`
+- `idx_payments_type`: `btree (payment_type)`
+- `idx_payments_user_id`: `btree (user_id)`
 - `payments_payment_code_key` 🔒 UNIQUE: `btree (payment_code)`
 - `payments_pkey` 🔒 UNIQUE: `btree (id)`
+
+---
+
+### plan_change_history
+
+> 10 columns · ~0 rows
+
+| Column | Type | Nullable | Default | Key | References |
+|--------|------|:--------:|---------|:---:|------------|
+| `id` | `integer` | ❌ | `nextval('tier_upgrade_history_id_seq')` | 🔑 PK |  |
+| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
+| `from_plan_id` | `integer` | ✅ |  | 🔗 FK | → `subscription_plans.id` |
+| `to_plan_id` | `integer` | ❌ |  | 🔗 FK | → `subscription_plans.id` |
+| `change_type` | `varchar(20)` | ❌ |  |  |  |
+| `prorate_amount` | `numeric(10,2)` | ✅ |  |  |  |
+| `effective_date` | `date` | ❌ |  |  |  |
+| `reason` | `text` | ✅ |  |  |  |
+| `initiated_by` | `varchar(20)` | ✅ | `SHOP` |  |  |
+| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+
+**Foreign Keys:**
+
+- `tier_upgrade_history_from_plan_id_fkey`: `from_plan_id` → `subscription_plans(id)`
+- `tier_upgrade_history_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
+- `tier_upgrade_history_to_plan_id_fkey`: `to_plan_id` → `subscription_plans(id)`
+
+**Check Constraints:**
+
+- `tier_upgrade_history_change_type_check`: `((change_type)::text = ANY ((ARRAY['UPGRADE'::character varying, 'DOWNGRADE'::character varying, 'INITIAL'::character varying, 'RENEWAL'::character varying, 'TRIAL_START'::character varying, 'TRIAL_END'::character varying])::text[]))`
+- `tier_upgrade_history_initiated_by_check`: `((initiated_by)::text = ANY ((ARRAY['SHOP'::character varying, 'ADMIN'::character varying, 'SYSTEM'::character varying])::text[]))`
+
+**Indexes:**
+
+- `idx_tier_upgrade_history_date`: `btree (effective_date)`
+- `idx_tier_upgrade_history_shop`: `btree (shop_id)`
+- `tier_upgrade_history_pkey` 🔒 UNIQUE: `btree (id)`
+
+---
+
+### plan_feature_usage
+
+> 9 columns · ~0 rows
+
+| Column | Type | Nullable | Default | Key | References |
+|--------|------|:--------:|---------|:---:|------------|
+| `id` | `integer` | ❌ | `nextval('tier_feature_usage_id_seq')` | 🔑 PK |  |
+| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
+| `feature_key` | `varchar(50)` | ❌ |  |  |  |
+| `usage_count` | `integer` | ✅ | `0` |  |  |
+| `usage_limit` | `integer` | ✅ |  |  |  |
+| `last_reset_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `reset_period` | `varchar(20)` | ✅ | `MONTHLY` |  |  |
+| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+
+**Foreign Keys:**
+
+- `tier_feature_usage_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
+
+**Unique Constraints:**
+
+- `tier_feature_usage_shop_id_feature_key_key`: (shop_id, feature_key)
+
+**Check Constraints:**
+
+- `tier_feature_usage_reset_period_check`: `((reset_period)::text = ANY ((ARRAY['DAILY'::character varying, 'WEEKLY'::character varying, 'MONTHLY'::character varying, 'YEARLY'::character varying, 'NEVER'::character varying])::text[]))`
+
+**Indexes:**
+
+- `idx_tier_feature_usage_shop`: `btree (shop_id)`
+- `tier_feature_usage_pkey` 🔒 UNIQUE: `btree (id)`
+- `tier_feature_usage_shop_id_feature_key_key` 🔒 UNIQUE: `btree (shop_id, feature_key)`
 
 ---
 
@@ -2306,143 +1817,6 @@
 **Indexes:**
 
 - `platform_revenue_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### pos_held_transactions
-
-> 10 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('pos_held_transactions_id_seq')` | 🔑 PK |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `hold_name` | `varchar(100)` | ✅ |  |  |  |
-| `cart_data` | `jsonb` | ❌ |  |  |  |
-| `customer_id` | `uuid` | ✅ |  | 🔗 FK | → `users.id` |
-| `customer_name` | `varchar(100)` | ✅ |  |  |  |
-| `notes` | `text` | ✅ |  |  |  |
-| `expires_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `pos_held_transactions_customer_id_fkey`: `customer_id` → `users(id)`
-- `pos_held_transactions_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-
-**Indexes:**
-
-- `pos_held_transactions_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### pos_payments
-
-> 9 columns · ~2 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('pos_payments_id_seq')` | 🔑 PK |  |
-| `sale_id` | `uuid` | ❌ |  | 🔗 FK | → `pos_sales.id` |
-| `payment_method` | `varchar(15)` | ❌ |  |  |  |
-| `amount` | `numeric(10,2)` | ❌ |  |  |  |
-| `transaction_id` | `varchar(100)` | ✅ |  |  |  |
-| `gateway_response` | `jsonb` | ✅ |  |  |  |
-| `due_id` | `uuid` | ✅ |  | 🔗 FK | → `dues.id` |
-| `status` | `varchar(15)` | ✅ | `COMPLETED` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `pos_payments_due_id_fkey`: `due_id` → `dues(id)`
-- `pos_payments_sale_id_fkey`: `sale_id` → `pos_sales(id)` ON DELETE CASCADE
-
-**Check Constraints:**
-
-- `pos_payments_payment_method_check`: `((payment_method)::text = ANY ((ARRAY['CASH'::character varying, 'BKASH'::character varying, 'NAGAD'::character varying, 'ROCKET'::character varying, 'CARD'::character varying, 'SSL_COMMERZ'::character varying, 'DUE'::character varying, 'SPLIT'::character varying])::text[]))`
-- `pos_payments_status_check`: `((status)::text = ANY ((ARRAY['PENDING'::character varying, 'COMPLETED'::character varying, 'FAILED'::character varying])::text[]))`
-
-**Indexes:**
-
-- `pos_payments_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### pos_sale_items
-
-> 11 columns · ~2 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('pos_sale_items_id_seq')` | 🔑 PK |  |
-| `sale_id` | `uuid` | ❌ |  | 🔗 FK | → `pos_sales.id` |
-| `product_id` | `integer` | ❌ |  | 🔗 FK | → `products.id` |
-| `variant_id` | `integer` | ✅ |  | 🔗 FK | → `product_variants.id` |
-| `product_name` | `varchar(150)` | ❌ |  |  |  |
-| `quantity` | `numeric(10,2)` | ❌ |  |  |  |
-| `unit_price` | `numeric(10,2)` | ❌ |  |  |  |
-| `discount_amount` | `numeric(10,2)` | ✅ | `0.00` |  |  |
-| `tax_amount` | `numeric(10,2)` | ✅ | `0.00` |  |  |
-| `total_price` | `numeric(10,2)` | ❌ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `pos_sale_items_product_id_fkey`: `product_id` → `products(id)`
-- `pos_sale_items_sale_id_fkey`: `sale_id` → `pos_sales(id)` ON DELETE CASCADE
-- `pos_sale_items_variant_id_fkey`: `variant_id` → `product_variants(id)`
-
-**Indexes:**
-
-- `pos_sale_items_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### pos_sales
-
-> 16 columns · ~2 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
-| `sale_code` | `varchar(20)` | ❌ |  |  |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `user_id` | `uuid` | ✅ |  | 🔗 FK | → `users.id` |
-| `customer_name` | `varchar(100)` | ✅ |  |  |  |
-| `customer_phone` | `varchar(15)` | ✅ |  |  |  |
-| `subtotal` | `numeric(12,2)` | ❌ |  |  |  |
-| `discount_amount` | `numeric(10,2)` | ✅ | `0.00` |  |  |
-| `discount_type` | `varchar(15)` | ✅ |  |  |  |
-| `tax_amount` | `numeric(10,2)` | ✅ | `0.00` |  |  |
-| `total_amount` | `numeric(12,2)` | ❌ |  |  |  |
-| `payment_status` | `varchar(15)` | ✅ | `PAID` |  |  |
-| `sale_status` | `varchar(15)` | ✅ | `COMPLETED` |  |  |
-| `notes` | `text` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `pos_sales_shop_id_fkey`: `shop_id` → `shops(id)`
-- `pos_sales_user_id_fkey`: `user_id` → `users(id)`
-
-**Unique Constraints:**
-
-- `pos_sales_sale_code_key`: (sale_code)
-
-**Check Constraints:**
-
-- `pos_sales_discount_type_check`: `((discount_type)::text = ANY ((ARRAY['FIXED'::character varying, 'PERCENTAGE'::character varying])::text[]))`
-- `pos_sales_payment_status_check`: `((payment_status)::text = ANY ((ARRAY['PAID'::character varying, 'PARTIAL'::character varying, 'DUE'::character varying, 'CANCELLED'::character varying])::text[]))`
-- `pos_sales_sale_status_check`: `((sale_status)::text = ANY ((ARRAY['COMPLETED'::character varying, 'HOLD'::character varying, 'VOID'::character varying, 'RETURNED'::character varying])::text[]))`
-
-**Indexes:**
-
-- `idx_pos_sales_shop`: `btree (shop_id)`
-- `idx_pos_sales_user`: `btree (user_id)`
-- `pos_sales_pkey` 🔒 UNIQUE: `btree (id)`
-- `pos_sales_sale_code_key` 🔒 UNIQUE: `btree (sale_code)`
 
 ---
 
@@ -2526,7 +1900,7 @@
 
 ### products
 
-> 21 columns · ~3 rows
+> 21 columns · ~8 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -2576,74 +1950,9 @@
 
 ---
 
-### report_definitions
-
-> 12 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('report_definitions_id_seq')` | 🔑 PK |  |
-| `report_name` | `varchar(100)` | ❌ |  |  |  |
-| `report_code` | `varchar(50)` | ❌ |  |  |  |
-| `description` | `text` | ✅ |  |  |  |
-| `query_template` | `text` | ❌ |  |  |  |
-| `parameters` | `jsonb` | ✅ |  |  |  |
-| `output_format` | `varchar(30)` | ❌ |  |  |  |
-| `accessible_by` | `varchar(30)` | ❌ |  |  |  |
-| `is_scheduled` | `boolean` | ✅ | `false` |  |  |
-| `schedule_config` | `jsonb` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Unique Constraints:**
-
-- `report_definitions_report_code_key`: (report_code)
-
-**Indexes:**
-
-- `report_definitions_pkey` 🔒 UNIQUE: `btree (id)`
-- `report_definitions_report_code_key` 🔒 UNIQUE: `btree (report_code)`
-
----
-
-### review_reports
-
-> 11 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('review_reports_id_seq')` | 🔑 PK |  |
-| `review_id` | `integer` | ❌ |  | 🔗 FK | → `reviews.id` |
-| `reported_by_type` | `varchar(10)` | ❌ |  |  |  |
-| `reported_by_id` | `uuid` | ❌ |  |  |  |
-| `reason` | `varchar(15)` | ❌ |  |  |  |
-| `description` | `text` | ✅ |  |  |  |
-| `status` | `varchar(15)` | ✅ | `PENDING` |  |  |
-| `reviewed_by` | `uuid` | ✅ |  | 🔗 FK | → `admins.id` |
-| `reviewed_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `action_taken` | `text` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `review_reports_review_id_fkey`: `review_id` → `reviews(id)` ON DELETE CASCADE
-- `review_reports_reviewed_by_fkey`: `reviewed_by` → `admins(id)`
-
-**Check Constraints:**
-
-- `review_reports_reason_check`: `((reason)::text = ANY ((ARRAY['INAPPROPRIATE'::character varying, 'SPAM'::character varying, 'FAKE'::character varying, 'HARASSMENT'::character varying, 'OTHER'::character varying])::text[]))`
-- `review_reports_reported_by_type_check`: `((reported_by_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying])::text[]))`
-- `review_reports_status_check`: `((status)::text = ANY ((ARRAY['PENDING'::character varying, 'REVIEWED'::character varying, 'DISMISSED'::character varying, 'ACTION_TAKEN'::character varying])::text[]))`
-
-**Indexes:**
-
-- `review_reports_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
 ### reviews
 
-> 14 columns · ~0 rows
+> 14 columns · ~1 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -2679,6 +1988,89 @@
 
 ---
 
+### sale_items
+
+> 11 columns · ~36 rows
+
+| Column | Type | Nullable | Default | Key | References |
+|--------|------|:--------:|---------|:---:|------------|
+| `id` | `integer` | ❌ | `nextval('pos_sale_items_id_seq')` | 🔑 PK |  |
+| `sale_id` | `uuid` | ❌ |  | 🔗 FK | → `sales.id` |
+| `product_id` | `integer` | ✅ |  | 🔗 FK | → `products.id` |
+| `variant_id` | `integer` | ✅ |  | 🔗 FK | → `product_variants.id` |
+| `product_name` | `varchar(150)` | ❌ |  |  |  |
+| `quantity` | `numeric(10,2)` | ❌ |  |  |  |
+| `unit_price` | `numeric(10,2)` | ❌ |  |  |  |
+| `discount_amount` | `numeric(10,2)` | ✅ | `0.00` |  |  |
+| `tax_amount` | `numeric(10,2)` | ✅ | `0.00` |  |  |
+| `total_price` | `numeric(10,2)` | ❌ |  |  |  |
+| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+
+**Foreign Keys:**
+
+- `sale_items_product_id_fkey`: `product_id` → `products(id)`
+- `sale_items_sale_id_fkey`: `sale_id` → `sales(id)` ON DELETE CASCADE
+- `sale_items_variant_id_fkey`: `variant_id` → `product_variants(id)`
+
+**Indexes:**
+
+- `sale_items_pkey` 🔒 UNIQUE: `btree (id)`
+
+---
+
+### sales
+
+> 18 columns · ~23 rows
+
+| Column | Type | Nullable | Default | Key | References |
+|--------|------|:--------:|---------|:---:|------------|
+| `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
+| `sale_code` | `varchar(20)` | ❌ |  |  |  |
+| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
+| `user_id` | `uuid` | ✅ |  | 🔗 FK | → `users.id` |
+| `customer_name` | `varchar(100)` | ✅ |  |  |  |
+| `customer_phone` | `varchar(15)` | ✅ |  |  |  |
+| `subtotal` | `numeric(12,2)` | ❌ |  |  |  |
+| `discount_amount` | `numeric(10,2)` | ✅ | `0.00` |  |  |
+| `discount_type` | `varchar(15)` | ✅ |  |  |  |
+| `tax_amount` | `numeric(10,2)` | ✅ | `0.00` |  |  |
+| `total_amount` | `numeric(12,2)` | ❌ |  |  |  |
+| `payment_status` | `varchar(15)` | ✅ | `PAID` |  |  |
+| `sale_status` | `varchar(15)` | ✅ | `COMPLETED` |  |  |
+| `notes` | `text` | ✅ |  |  |  |
+| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `sale_type` | `varchar(20)` | ❌ | `POS` |  |  |
+| `cashier_id` | `uuid` | ✅ |  | 🔗 FK | → `users.id` |
+
+**Foreign Keys:**
+
+- `sales_cashier_id_fkey`: `cashier_id` → `users(id)`
+- `sales_shop_id_fkey`: `shop_id` → `shops(id)`
+- `sales_user_id_fkey`: `user_id` → `users(id)`
+
+**Unique Constraints:**
+
+- `sales_sale_code_key`: (sale_code)
+
+**Check Constraints:**
+
+- `sales_discount_type_check`: `((discount_type)::text = ANY ((ARRAY['FIXED'::character varying, 'PERCENTAGE'::character varying])::text[]))`
+- `sales_payment_status_check`: `((payment_status)::text = ANY ((ARRAY['PAID'::character varying, 'PARTIAL'::character varying, 'DUE'::character varying, 'CANCELLED'::character varying, 'PENDING'::character varying])::text[]))`
+- `sales_sale_status_check`: `((sale_status)::text = ANY ((ARRAY['COMPLETED'::character varying, 'HOLD'::character varying, 'VOID'::character varying, 'RETURNED'::character varying])::text[]))`
+- `sales_sale_type_check`: `((sale_type)::text = ANY ((ARRAY['POS'::character varying, 'STANDALONE_DUE'::character varying])::text[]))`
+
+**Indexes:**
+
+- `idx_sales_cashier_id`: `btree (cashier_id)`
+- `idx_sales_sale_type`: `btree (sale_type)`
+- `idx_sales_shop`: `btree (shop_id)`
+- `idx_sales_user`: `btree (user_id)`
+- `sales_pkey` 🔒 UNIQUE: `btree (id)`
+- `sales_sale_code_key` 🔒 UNIQUE: `btree (sale_code)`
+
+---
+
 ### saved_shops
 
 > 7 columns · ~0 rows
@@ -2706,36 +2098,6 @@
 
 - `saved_shops_pkey` 🔒 UNIQUE: `btree (id)`
 - `saved_shops_user_id_shop_id_key` 🔒 UNIQUE: `btree (user_id, shop_id)`
-
----
-
-### scheduled_job_logs
-
-> 9 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `bigint` | ❌ | `nextval('scheduled_job_logs_id_seq')` | 🔑 PK |  |
-| `job_id` | `integer` | ❌ |  | 🔗 FK | → `scheduled_jobs.id` |
-| `started_at` | `timestamp with time zone` | ❌ |  |  |  |
-| `ended_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `status` | `varchar(10)` | ❌ |  |  |  |
-| `records_processed` | `integer` | ✅ | `0` |  |  |
-| `error_message` | `text` | ✅ |  |  |  |
-| `execution_details` | `jsonb` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `scheduled_job_logs_job_id_fkey`: `job_id` → `scheduled_jobs(id)`
-
-**Check Constraints:**
-
-- `scheduled_job_logs_status_check`: `((status)::text = ANY ((ARRAY['RUNNING'::character varying, 'SUCCESS'::character varying, 'FAILED'::character varying])::text[]))`
-
-**Indexes:**
-
-- `scheduled_job_logs_pkey` 🔒 UNIQUE: `btree (id)`
 
 ---
 
@@ -2775,7 +2137,7 @@
 
 ### schema_migrations
 
-> 5 columns · ~17 rows
+> 5 columns · ~47 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -2793,38 +2155,6 @@
 
 - `schema_migrations_filename_key` 🔒 UNIQUE: `btree (filename)`
 - `schema_migrations_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### score_verification_logs
-
-> 10 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `bigint` | ❌ | `nextval('score_verification_logs_id_seq')` | 🔑 PK |  |
-| `user_id` | `uuid` | ❌ |  | 🔗 FK | → `users.id` |
-| `verified_by_type` | `varchar(10)` | ❌ |  |  |  |
-| `verified_by_id` | `uuid` | ❌ |  |  |  |
-| `score_at_verification` | `integer` | ❌ |  |  |  |
-| `tier_at_verification` | `varchar(20)` | ❌ |  |  |  |
-| `credit_limit_shown` | `numeric(12,2)` | ❌ |  |  |  |
-| `verification_method` | `varchar(15)` | ❌ |  |  |  |
-| `ip_address` | `inet` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `score_verification_logs_user_id_fkey`: `user_id` → `users(id)` ON DELETE CASCADE
-
-**Check Constraints:**
-
-- `score_verification_logs_verification_method_check`: `((verification_method)::text = ANY ((ARRAY['QR_SCAN'::character varying, 'PHONE_SEARCH'::character varying, 'NID_SEARCH'::character varying])::text[]))`
-- `score_verification_logs_verified_by_type_check`: `((verified_by_type)::text = ANY ((ARRAY['SHOP'::character varying, 'BANK'::character varying])::text[]))`
-
-**Indexes:**
-
-- `score_verification_logs_pkey` 🔒 UNIQUE: `btree (id)`
 
 ---
 
@@ -2868,109 +2198,40 @@
 
 ---
 
-### settlement_items
+### sessions
 
-> 5 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('settlement_items_id_seq')` | 🔑 PK |  |
-| `settlement_id` | `integer` | ❌ |  | 🔗 FK | → `shop_settlements.id` |
-| `payment_id` | `uuid` | ❌ |  | 🔗 FK | → `payments.id` |
-| `amount` | `numeric(10,2)` | ❌ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `settlement_items_payment_id_fkey`: `payment_id` → `payments(id)`
-- `settlement_items_settlement_id_fkey`: `settlement_id` → `shop_settlements(id)` ON DELETE CASCADE
-
-**Indexes:**
-
-- `settlement_items_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### shop_account_manager
-
-> 7 columns · ~0 rows
+> 11 columns · ~66 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
-| `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `manager_id` | `uuid` | ❌ |  | 🔗 FK | → `account_managers.id` |
-| `assigned_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `priority` | `varchar(20)` | ✅ | `normal` |  |  |
-| `preferred_contact` | `varchar(20)` | ✅ | `email` |  |  |
-| `notes` | `text` | ✅ |  |  |  |
-
-**Foreign Keys:**
-
-- `shop_account_manager_manager_id_fkey`: `manager_id` → `account_managers(id)` ON DELETE SET NULL
-- `shop_account_manager_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-
-**Unique Constraints:**
-
-- `shop_account_manager_shop_id_key`: (shop_id)
-
-**Check Constraints:**
-
-- `shop_account_manager_preferred_contact_check`: `((preferred_contact)::text = ANY ((ARRAY['email'::character varying, 'phone'::character varying, 'whatsapp'::character varying])::text[]))`
-- `shop_account_manager_priority_check`: `((priority)::text = ANY ((ARRAY['low'::character varying, 'normal'::character varying, 'high'::character varying, 'vip'::character varying])::text[]))`
-
-**Indexes:**
-
-- `idx_shop_account_manager_manager`: `btree (manager_id)`
-- `idx_shop_account_manager_shop`: `btree (shop_id)`
-- `shop_account_manager_pkey` 🔒 UNIQUE: `btree (id)`
-- `shop_account_manager_shop_id_key` 🔒 UNIQUE: `btree (shop_id)`
-
----
-
-### shop_bank_accounts
-
-> 14 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('shop_bank_accounts_id_seq')` | 🔑 PK |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `account_type` | `varchar(10)` | ❌ |  |  |  |
-| `account_holder_name` | `varchar(100)` | ❌ |  |  |  |
-| `account_number` | `varchar(50)` | ❌ |  |  |  |
-| `bank_name` | `varchar(100)` | ✅ |  |  |  |
-| `branch_name` | `varchar(100)` | ✅ |  |  |  |
-| `routing_number` | `varchar(9)` | ✅ |  |  |  |
-| `is_primary` | `boolean` | ✅ | `false` |  |  |
-| `is_verified` | `boolean` | ✅ | `false` |  |  |
-| `verified_at` | `timestamp with time zone` | ✅ |  |  |  |
+| `id` | `varchar(255)` | ❌ |  | 🔑 PK |  |
+| `actor_type` | `varchar(10)` | ❌ |  |  |  |
+| `actor_id` | `uuid` | ❌ |  |  |  |
+| `device_info` | `text` | ✅ |  |  |  |
+| `ip_address` | `inet` | ❌ |  |  |  |
+| `user_agent` | `text` | ✅ |  |  |  |
 | `is_active` | `boolean` | ✅ | `true` |  |  |
+| `remember_me` | `boolean` | ✅ | `false` |  |  |
+| `expires_at` | `timestamp with time zone` | ❌ |  |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `shop_bank_accounts_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-
-**Unique Constraints:**
-
-- `shop_bank_accounts_shop_id_account_type_account_number_key`: (shop_id, account_type, account_number)
+| `last_activity` | `timestamp with time zone` | ✅ | `now()` |  |  |
 
 **Check Constraints:**
 
-- `shop_bank_accounts_account_type_check`: `((account_type)::text = ANY ((ARRAY['BANK'::character varying, 'BKASH'::character varying, 'NAGAD'::character varying, 'ROCKET'::character varying])::text[]))`
+- `sessions_actor_type_check`: `((actor_type)::text = ANY ((ARRAY['ADMIN'::character varying, 'BANK'::character varying, 'SHOP'::character varying, 'USER'::character varying])::text[]))`
 
 **Indexes:**
 
-- `shop_bank_accounts_pkey` 🔒 UNIQUE: `btree (id)`
-- `shop_bank_accounts_shop_id_account_type_account_number_key` 🔒 UNIQUE: `btree (shop_id, account_type, account_number)`
+- `idx_sessions_active`: `btree (is_active) WHERE (is_active = true)`
+- `idx_sessions_actor`: `btree (actor_type, actor_id)`
+- `idx_sessions_expires`: `btree (expires_at)`
+- `sessions_pkey` 🔒 UNIQUE: `btree (id)`
 
 ---
 
 ### shop_customers
 
-> 16 columns · ~1 rows
+> 16 columns · ~3 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -3011,108 +2272,9 @@
 
 ---
 
-### shop_documents
-
-> 11 columns · ~4 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('shop_documents_id_seq')` | 🔑 PK |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `document_type` | `varchar(20)` | ❌ |  |  |  |
-| `file_path` | `varchar(255)` | ❌ |  |  |  |
-| `file_size` | `integer` | ❌ |  |  |  |
-| `mime_type` | `varchar(50)` | ❌ |  |  |  |
-| `verification_status` | `varchar(15)` | ✅ | `PENDING` |  |  |
-| `verified_by` | `uuid` | ✅ |  |  |  |
-| `verified_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `rejection_reason` | `text` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `shop_documents_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-
-**Check Constraints:**
-
-- `shop_documents_document_type_check`: `((document_type)::text = ANY ((ARRAY['TIN_CERTIFICATE'::character varying, 'TRADE_LICENSE'::character varying, 'SHOP_PHOTO'::character varying, 'OWNER_NID'::character varying])::text[]))`
-- `shop_documents_verification_status_check`: `((verification_status)::text = ANY ((ARRAY['PENDING'::character varying, 'VERIFIED'::character varying, 'REJECTED'::character varying])::text[]))`
-
-**Indexes:**
-
-- `shop_documents_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### shop_early_access
-
-> 8 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `feature_id` | `uuid` | ❌ |  | 🔗 FK | → `early_access_features.id` |
-| `status` | `varchar(20)` | ✅ | `active` |  |  |
-| `feedback_rating` | `integer` | ✅ |  |  |  |
-| `feedback_text` | `text` | ✅ |  |  |  |
-| `enrolled_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `last_used_at` | `timestamp with time zone` | ✅ |  |  |  |
-
-**Foreign Keys:**
-
-- `shop_early_access_feature_id_fkey`: `feature_id` → `early_access_features(id)` ON DELETE CASCADE
-- `shop_early_access_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-
-**Unique Constraints:**
-
-- `shop_early_access_shop_id_feature_id_key`: (shop_id, feature_id)
-
-**Check Constraints:**
-
-- `shop_early_access_feedback_rating_check`: `((feedback_rating >= 1) AND (feedback_rating <= 5))`
-- `shop_early_access_status_check`: `((status)::text = ANY ((ARRAY['active'::character varying, 'paused'::character varying, 'opted_out'::character varying])::text[]))`
-
-**Indexes:**
-
-- `idx_shop_early_access_feature`: `btree (feature_id)`
-- `idx_shop_early_access_shop`: `btree (shop_id)`
-- `shop_early_access_pkey` 🔒 UNIQUE: `btree (id)`
-- `shop_early_access_shop_id_feature_id_key` 🔒 UNIQUE: `btree (shop_id, feature_id)`
-
----
-
-### shop_sessions
-
-> 10 columns · ~6 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `varchar(255)` | ❌ |  | 🔑 PK |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `device_info` | `text` | ✅ |  |  |  |
-| `ip_address` | `inet` | ❌ |  |  |  |
-| `user_agent` | `text` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `remember_me` | `boolean` | ✅ | `false` |  |  |
-| `expires_at` | `timestamp with time zone` | ❌ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `last_activity` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `shop_sessions_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-
-**Indexes:**
-
-- `idx_shop_sessions_shop`: `btree (shop_id)`
-- `shop_sessions_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
 ### shop_settings
 
-> 20 columns · ~0 rows
+> 13 columns · ~0 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -3125,16 +2287,9 @@
 | `allow_partial_payment` | `boolean` | ✅ | `true` |  |  |
 | `min_credit_score_required` | `integer` | ✅ | `400` |  |  |
 | `notification_email` | `boolean` | ✅ | `true` |  |  |
-| `notification_sms` | `boolean` | ✅ | `false` |  |  |
 | `notification_push` | `boolean` | ✅ | `true` |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `sms_sent_this_month` | `integer` | ✅ | `0` |  |  |
-| `sms_reset_date` | `date` | ✅ | `CURRENT_DATE` |  |  |
-| `api_calls_this_month` | `integer` | ✅ | `0` |  |  |
-| `api_reset_date` | `date` | ✅ | `CURRENT_DATE` |  |  |
-| `exports_this_month` | `integer` | ✅ | `0` |  |  |
-| `exports_reset_date` | `date` | ✅ | `CURRENT_DATE` |  |  |
 | `blocked_chats` | `jsonb` | ✅ | `[]` |  |  |
 
 **Foreign Keys:**
@@ -3154,14 +2309,13 @@
 
 ### shop_settlements
 
-> 15 columns · ~0 rows
+> 14 columns · ~0 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
 | `id` | `integer` | ❌ | `nextval('shop_settlements_id_seq')` | 🔑 PK |  |
 | `settlement_code` | `varchar(20)` | ❌ |  |  |  |
 | `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `shop_bank_account_id` | `integer` | ❌ |  | 🔗 FK | → `shop_bank_accounts.id` |
 | `total_amount` | `numeric(12,2)` | ❌ |  |  |  |
 | `platform_fee` | `numeric(10,2)` | ❌ |  |  |  |
 | `net_amount` | `numeric(12,2)` | ❌ |  |  |  |
@@ -3176,7 +2330,6 @@
 
 **Foreign Keys:**
 
-- `shop_settlements_shop_bank_account_id_fkey`: `shop_bank_account_id` → `shop_bank_accounts(id)`
 - `shop_settlements_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
 
 **Unique Constraints:**
@@ -3260,45 +2413,9 @@
 
 ---
 
-### shop_working_hours
-
-> 10 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('shop_working_hours_id_seq')` | 🔑 PK |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `day_of_week` | `varchar(10)` | ❌ |  |  |  |
-| `is_open` | `boolean` | ✅ | `true` |  |  |
-| `open_time` | `time without time zone` | ✅ |  |  |  |
-| `close_time` | `time without time zone` | ✅ |  |  |  |
-| `break_start` | `time without time zone` | ✅ |  |  |  |
-| `break_end` | `time without time zone` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `shop_working_hours_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-
-**Unique Constraints:**
-
-- `shop_working_hours_shop_id_day_of_week_key`: (shop_id, day_of_week)
-
-**Check Constraints:**
-
-- `shop_working_hours_day_of_week_check`: `((day_of_week)::text = ANY ((ARRAY['SUNDAY'::character varying, 'MONDAY'::character varying, 'TUESDAY'::character varying, 'WEDNESDAY'::character varying, 'THURSDAY'::character varying, 'FRIDAY'::character varying, 'SATURDAY'::character varying])::text[]))`
-
-**Indexes:**
-
-- `shop_working_hours_pkey` 🔒 UNIQUE: `btree (id)`
-- `shop_working_hours_shop_id_day_of_week_key` 🔒 UNIQUE: `btree (shop_id, day_of_week)`
-
----
-
 ### shops
 
-> 24 columns · ~2 rows
+> 30 columns · ~3 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -3310,7 +2427,6 @@
 | `password_hash` | `varchar(255)` | ❌ |  |  |  |
 | `shop_phone` | `varchar(15)` | ❌ |  |  |  |
 | `shop_type_id` | `integer` | ❌ |  | 🔗 FK | → `shop_types.id` |
-| `address_id` | `integer` | ✅ |  | 🔗 FK | → `addresses.id` |
 | `tin_number` | `varchar(12)` | ✅ |  |  |  |
 | `trade_license_no` | `varchar(50)` | ✅ |  |  |  |
 | `shop_logo` | `varchar(255)` | ✅ |  |  |  |
@@ -3320,16 +2436,22 @@
 | `approved_by` | `uuid` | ✅ |  |  |  |
 | `approved_at` | `timestamp with time zone` | ✅ |  |  |  |
 | `email_verified` | `boolean` | ✅ | `false` |  |  |
-| `failed_login_attempts` | `integer` | ✅ | `0` |  |  |
-| `lockout_until` | `timestamp with time zone` | ✅ |  |  |  |
 | `last_login` | `timestamp with time zone` | ✅ |  |  |  |
 | `last_login_ip` | `inet` | ✅ |  |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `address_division` | `varchar(100)` | ✅ |  |  |  |
+| `address_district` | `varchar(100)` | ✅ |  |  |  |
+| `address_thana` | `varchar(100)` | ✅ |  |  |  |
+| `address_post_office` | `varchar(100)` | ✅ |  |  |  |
+| `address_details` | `text` | ✅ |  |  |  |
+| `address_verified` | `boolean` | ✅ | `false` |  |  |
+| `address_verified_at` | `timestamp with time zone` | ✅ |  |  |  |
+| `shop_latitude` | `numeric(10,8)` | ✅ |  |  |  |
+| `shop_longitude` | `numeric(11,8)` | ✅ |  |  |  |
 
 **Foreign Keys:**
 
-- `shops_address_id_fkey`: `address_id` → `addresses(id)`
 - `shops_owner_id_fkey`: `owner_id` → `users(id)`
 - `shops_shop_type_id_fkey`: `shop_type_id` → `shop_types(id)`
 
@@ -3349,6 +2471,7 @@
 **Indexes:**
 
 - `idx_shops_code`: `btree (shop_code)`
+- `idx_shops_location`: `btree (shop_latitude, shop_longitude) WHERE (shop_latitude IS NOT NULL)`
 - `idx_shops_owner`: `btree (owner_id)`
 - `idx_shops_status`: `btree (status)`
 - `idx_shops_type`: `btree (shop_type_id)`
@@ -3416,7 +2539,7 @@
 
 ### subscription_plans
 
-> 26 columns · ~3 rows
+> 19 columns · ~2 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -3433,13 +2556,6 @@
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `max_staff_accounts` | `integer` | ✅ | `0` |  |  |
 | `max_sms_per_month` | `integer` | ✅ | `0` |  |  |
-| `has_advanced_analytics` | `boolean` | ✅ | `false` |  |  |
-| `has_api_access` | `boolean` | ✅ | `false` |  |  |
-| `has_export_feature` | `boolean` | ✅ | `false` |  |  |
-| `has_multi_branch` | `boolean` | ✅ | `false` |  |  |
-| `has_bulk_operations` | `boolean` | ✅ | `false` |  |  |
-| `has_custom_reports` | `boolean` | ✅ | `false` |  |  |
-| `has_dedicated_support` | `boolean` | ✅ | `false` |  |  |
 | `priority_level` | `integer` | ✅ | `0` |  |  |
 | `description` | `text` | ✅ |  |  |  |
 | `popular` | `boolean` | ✅ | `false` |  |  |
@@ -3454,7 +2570,7 @@
 
 **Check Constraints:**
 
-- `subscription_plans_plan_code_check`: `((plan_code)::text = ANY ((ARRAY['FREE'::character varying, 'PRO'::character varying, 'ENTERPRISE'::character varying])::text[]))`
+- `subscription_plans_plan_code_check`: `((plan_code)::text = ANY ((ARRAY['FREE'::character varying, 'PRO'::character varying])::text[]))`
 
 **Indexes:**
 
@@ -3573,123 +2689,53 @@
 
 ---
 
-### system_settings
+### targeted_notifications
 
-> 11 columns · ~0 rows
+> 15 columns · ~0 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('system_settings_id_seq')` | 🔑 PK |  |
-| `setting_key` | `varchar(100)` | ❌ |  |  |  |
-| `setting_value` | `text` | ❌ |  |  |  |
-| `setting_type` | `varchar(10)` | ✅ | `STRING` |  |  |
-| `category` | `varchar(50)` | ❌ |  |  |  |
-| `description` | `text` | ✅ |  |  |  |
-| `is_public` | `boolean` | ✅ | `false` |  |  |
-| `is_editable` | `boolean` | ✅ | `true` |  |  |
-| `updated_by` | `uuid` | ✅ |  | 🔗 FK | → `admins.id` |
+| `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
+| `title` | `varchar(200)` | ❌ |  |  |  |
+| `message` | `text` | ❌ |  |  |  |
+| `target_type` | `varchar(10)` | ❌ |  |  |  |
+| `target_criteria` | `jsonb` | ✅ |  |  |  |
+| `channels` | `jsonb` | ❌ | `["IN_APP"]` |  |  |
+| `priority` | `varchar(10)` | ✅ | `MEDIUM` |  |  |
+| `recipient_count` | `integer` | ❌ | `0` |  |  |
+| `sent_count` | `integer` | ✅ | `0` |  |  |
+| `failed_count` | `integer` | ✅ | `0` |  |  |
+| `created_by` | `uuid` | ❌ |  | 🔗 FK | → `admins.id` |
+| `status` | `varchar(15)` | ✅ | `SENDING` |  |  |
+| `completed_at` | `timestamp with time zone` | ✅ |  |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 
 **Foreign Keys:**
 
-- `system_settings_updated_by_fkey`: `updated_by` → `admins(id)`
-
-**Unique Constraints:**
-
-- `system_settings_setting_key_key`: (setting_key)
+- `targeted_notifications_created_by_fkey`: `created_by` → `admins(id)`
 
 **Check Constraints:**
 
-- `system_settings_setting_type_check`: `((setting_type)::text = ANY ((ARRAY['STRING'::character varying, 'NUMBER'::character varying, 'BOOLEAN'::character varying, 'JSON'::character varying])::text[]))`
+- `targeted_notifications_priority_check`: `((priority)::text = ANY ((ARRAY['LOW'::character varying, 'MEDIUM'::character varying, 'HIGH'::character varying, 'URGENT'::character varying])::text[]))`
+- `targeted_notifications_status_check`: `((status)::text = ANY ((ARRAY['SENDING'::character varying, 'COMPLETED'::character varying, 'PARTIAL'::character varying, 'FAILED'::character varying])::text[]))`
+- `targeted_notifications_target_type_check`: `((target_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying])::text[]))`
 
 **Indexes:**
 
-- `system_settings_pkey` 🔒 UNIQUE: `btree (id)`
-- `system_settings_setting_key_key` 🔒 UNIQUE: `btree (setting_key)`
-
----
-
-### tier_feature_usage
-
-> 9 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('tier_feature_usage_id_seq')` | 🔑 PK |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `feature_key` | `varchar(50)` | ❌ |  |  |  |
-| `usage_count` | `integer` | ✅ | `0` |  |  |
-| `usage_limit` | `integer` | ✅ |  |  |  |
-| `last_reset_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `reset_period` | `varchar(20)` | ✅ | `MONTHLY` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `tier_feature_usage_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-
-**Unique Constraints:**
-
-- `tier_feature_usage_shop_id_feature_key_key`: (shop_id, feature_key)
-
-**Check Constraints:**
-
-- `tier_feature_usage_reset_period_check`: `((reset_period)::text = ANY ((ARRAY['DAILY'::character varying, 'WEEKLY'::character varying, 'MONTHLY'::character varying, 'YEARLY'::character varying, 'NEVER'::character varying])::text[]))`
-
-**Indexes:**
-
-- `idx_tier_feature_usage_shop`: `btree (shop_id)`
-- `tier_feature_usage_pkey` 🔒 UNIQUE: `btree (id)`
-- `tier_feature_usage_shop_id_feature_key_key` 🔒 UNIQUE: `btree (shop_id, feature_key)`
-
----
-
-### tier_upgrade_history
-
-> 10 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('tier_upgrade_history_id_seq')` | 🔑 PK |  |
-| `shop_id` | `uuid` | ❌ |  | 🔗 FK | → `shops.id` |
-| `from_plan_id` | `integer` | ✅ |  | 🔗 FK | → `subscription_plans.id` |
-| `to_plan_id` | `integer` | ❌ |  | 🔗 FK | → `subscription_plans.id` |
-| `change_type` | `varchar(20)` | ❌ |  |  |  |
-| `prorate_amount` | `numeric(10,2)` | ✅ |  |  |  |
-| `effective_date` | `date` | ❌ |  |  |  |
-| `reason` | `text` | ✅ |  |  |  |
-| `initiated_by` | `varchar(20)` | ✅ | `SHOP` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `tier_upgrade_history_from_plan_id_fkey`: `from_plan_id` → `subscription_plans(id)`
-- `tier_upgrade_history_shop_id_fkey`: `shop_id` → `shops(id)` ON DELETE CASCADE
-- `tier_upgrade_history_to_plan_id_fkey`: `to_plan_id` → `subscription_plans(id)`
-
-**Check Constraints:**
-
-- `tier_upgrade_history_change_type_check`: `((change_type)::text = ANY ((ARRAY['UPGRADE'::character varying, 'DOWNGRADE'::character varying, 'INITIAL'::character varying, 'RENEWAL'::character varying, 'TRIAL_START'::character varying, 'TRIAL_END'::character varying])::text[]))`
-- `tier_upgrade_history_initiated_by_check`: `((initiated_by)::text = ANY ((ARRAY['SHOP'::character varying, 'ADMIN'::character varying, 'SYSTEM'::character varying])::text[]))`
-
-**Indexes:**
-
-- `idx_tier_upgrade_history_date`: `btree (effective_date)`
-- `idx_tier_upgrade_history_shop`: `btree (shop_id)`
-- `tier_upgrade_history_pkey` 🔒 UNIQUE: `btree (id)`
+- `idx_targeted_notifications_status`: `btree (status)`
+- `targeted_notifications_pkey` 🔒 UNIQUE: `btree (id)`
 
 ---
 
 ### transaction_logs
 
-> 13 columns · ~0 rows
+> 15 columns · ~21 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
-| `id` | `bigint` | ❌ | `nextval('transaction_logs_id_seq')` | 🔑 PK |  |
-| `entity_type` | `varchar(15)` | ❌ |  |  |  |
+| `id` | `bigint` | ❌ | `nextval('audit_logs_id_seq')` | 🔑 PK |  |
+| `entity_type` | `varchar(20)` | ❌ |  |  |  |
 | `entity_id` | `uuid` | ❌ |  |  |  |
 | `action` | `varchar(50)` | ❌ |  |  |  |
 | `old_status` | `varchar(50)` | ✅ |  |  |  |
@@ -3701,88 +2747,58 @@
 | `ip_address` | `inet` | ✅ |  |  |  |
 | `description` | `text` | ✅ |  |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
+| `shop_id` | `uuid` | ✅ |  | 🔗 FK | → `shops.id` |
+| `user_id` | `uuid` | ✅ |  | 🔗 FK | → `users.id` |
+
+**Foreign Keys:**
+
+- `audit_logs_shop_id_fkey`: `shop_id` → `shops(id)`
+- `audit_logs_user_id_fkey`: `user_id` → `users(id)`
 
 **Check Constraints:**
 
 - `transaction_logs_changed_by_type_check`: `((changed_by_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ADMIN'::character varying, 'SYSTEM'::character varying])::text[]))`
-- `transaction_logs_entity_type_check`: `((entity_type)::text = ANY ((ARRAY['DUE'::character varying, 'PAYMENT'::character varying, 'LOAN'::character varying, 'SETTLEMENT'::character varying])::text[]))`
+- `transaction_logs_entity_type_check`: `((entity_type)::text = ANY ((ARRAY['DUE'::character varying, 'PAYMENT'::character varying, 'LOAN'::character varying, 'SETTLEMENT'::character varying, 'POS_SALE'::character varying])::text[]))`
 
 **Indexes:**
 
-- `idx_transaction_logs_entity`: `btree (entity_type, entity_id)`
-- `transaction_logs_pkey` 🔒 UNIQUE: `btree (id)`
+- `audit_logs_pkey` 🔒 UNIQUE: `btree (id)`
+- `idx_audit_logs_entity`: `btree (entity_type, entity_id)`
+- `idx_audit_logs_shop_id`: `btree (shop_id)`
+- `idx_audit_logs_user_id`: `btree (user_id)`
 
 ---
 
-### user_audit_log
+### user_addresses
 
-> 12 columns · ~8 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `bigint` | ❌ | `nextval('user_audit_log_id_seq')` | 🔑 PK |  |
-| `operation` | `varchar(10)` | ❌ |  |  |  |
-| `user_id` | `uuid` | ✅ |  |  |  |
-| `user_email` | `varchar(255)` | ✅ |  |  |  |
-| `user_phone` | `varchar(15)` | ✅ |  |  |  |
-| `user_status` | `varchar(30)` | ✅ |  |  |  |
-| `old_data` | `jsonb` | ✅ |  |  |  |
-| `new_data` | `jsonb` | ✅ |  |  |  |
-| `changed_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `changed_by` | `text` | ✅ | `CURRENT_USER` |  |  |
-| `client_ip` | `inet` | ✅ |  |  |  |
-| `application_name` | `text` | ✅ | `current_setting('application_name', true)` |  |  |
-
-**Check Constraints:**
-
-- `user_audit_log_operation_check`: `((operation)::text = ANY ((ARRAY['INSERT'::character varying, 'UPDATE'::character varying, 'DELETE'::character varying])::text[]))`
-
-**Indexes:**
-
-- `idx_user_audit_log_changed_at`: `btree (changed_at)`
-- `idx_user_audit_log_operation`: `btree (operation)`
-- `idx_user_audit_log_user_id`: `btree (user_id)`
-- `user_audit_log_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### user_bank_accounts
-
-> 14 columns · ~0 rows
+> 11 columns · ~8 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('user_bank_accounts_id_seq')` | 🔑 PK |  |
-| `user_id` | `uuid` | ❌ |  | 🔗 FK | → `users.id` |
-| `account_type` | `varchar(10)` | ❌ |  |  |  |
-| `account_holder_name` | `varchar(100)` | ❌ |  |  |  |
-| `account_number` | `varchar(50)` | ❌ |  |  |  |
-| `bank_name` | `varchar(100)` | ✅ |  |  |  |
-| `branch_name` | `varchar(100)` | ✅ |  |  |  |
-| `routing_number` | `varchar(9)` | ✅ |  |  |  |
-| `is_primary` | `boolean` | ✅ | `false` |  |  |
+| `user_id` | `uuid` | ❌ |  | 🔑 PK | → `users.id` |
+| `address_type` | `varchar(9)` | ❌ |  | 🔑 PK |  |
+| `division` | `varchar(100)` | ❌ |  |  |  |
+| `district` | `varchar(100)` | ❌ |  |  |  |
+| `thana` | `varchar(100)` | ❌ |  |  |  |
+| `post_office` | `varchar(100)` | ✅ |  |  |  |
+| `detailed_address` | `text` | ❌ |  |  |  |
 | `is_verified` | `boolean` | ✅ | `false` |  |  |
 | `verified_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 
 **Foreign Keys:**
 
-- `user_bank_accounts_user_id_fkey`: `user_id` → `users(id)` ON DELETE CASCADE
-
-**Unique Constraints:**
-
-- `user_bank_accounts_user_id_account_type_account_number_key`: (user_id, account_type, account_number)
+- `user_addresses_user_id_fkey`: `user_id` → `users(id)` ON DELETE CASCADE
 
 **Check Constraints:**
 
-- `user_bank_accounts_account_type_check`: `((account_type)::text = ANY ((ARRAY['BANK'::character varying, 'BKASH'::character varying, 'NAGAD'::character varying, 'ROCKET'::character varying])::text[]))`
+- `user_addresses_address_type_check`: `((address_type)::text = ANY ((ARRAY['PRESENT'::character varying, 'PERMANENT'::character varying])::text[]))`
 
 **Indexes:**
 
-- `user_bank_accounts_pkey` 🔒 UNIQUE: `btree (id)`
-- `user_bank_accounts_user_id_account_type_account_number_key` 🔒 UNIQUE: `btree (user_id, account_type, account_number)`
+- `idx_user_addresses_user_id`: `btree (user_id)`
+- `user_addresses_pkey` 🔒 UNIQUE: `btree (user_id, address_type)`
 
 ---
 
@@ -3812,143 +2828,9 @@
 
 ---
 
-### user_devices
-
-> 14 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('user_devices_id_seq')` | 🔑 PK |  |
-| `user_id` | `uuid` | ❌ |  | 🔗 FK | → `users.id` |
-| `device_name` | `varchar(100)` | ❌ |  |  |  |
-| `device_type` | `varchar(10)` | ❌ |  |  |  |
-| `device_os` | `varchar(50)` | ✅ |  |  |  |
-| `device_token` | `varchar(255)` | ✅ |  |  |  |
-| `push_token` | `varchar(255)` | ✅ |  |  |  |
-| `browser` | `varchar(50)` | ✅ |  |  |  |
-| `ip_address` | `inet` | ✅ |  |  |  |
-| `is_trusted` | `boolean` | ✅ | `false` |  |  |
-| `last_active_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `user_devices_user_id_fkey`: `user_id` → `users(id)` ON DELETE CASCADE
-
-**Check Constraints:**
-
-- `user_devices_device_type_check`: `((device_type)::text = ANY ((ARRAY['MOBILE'::character varying, 'TABLET'::character varying, 'DESKTOP'::character varying, 'OTHER'::character varying])::text[]))`
-
-**Indexes:**
-
-- `user_devices_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### user_documents
-
-> 11 columns · ~6 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('user_documents_id_seq')` | 🔑 PK |  |
-| `user_id` | `uuid` | ❌ |  | 🔗 FK | → `users.id` |
-| `document_type` | `varchar(15)` | ❌ |  |  |  |
-| `file_path` | `varchar(255)` | ❌ |  |  |  |
-| `file_size` | `integer` | ❌ |  |  |  |
-| `mime_type` | `varchar(50)` | ❌ |  |  |  |
-| `verification_status` | `varchar(15)` | ✅ | `PENDING` |  |  |
-| `verified_by` | `uuid` | ✅ |  |  |  |
-| `verified_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `rejection_reason` | `text` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `user_documents_user_id_fkey`: `user_id` → `users(id)` ON DELETE CASCADE
-
-**Check Constraints:**
-
-- `user_documents_document_type_check`: `((document_type)::text = ANY ((ARRAY['NID_FRONT'::character varying, 'NID_BACK'::character varying, 'PROFILE_PHOTO'::character varying])::text[]))`
-- `user_documents_verification_status_check`: `((verification_status)::text = ANY ((ARRAY['PENDING'::character varying, 'VERIFIED'::character varying, 'REJECTED'::character varying])::text[]))`
-
-**Indexes:**
-
-- `user_documents_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### user_preferences
-
-> 16 columns · ~2 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('user_preferences_id_seq')` | 🔑 PK |  |
-| `user_id` | `uuid` | ❌ |  | 🔗 FK | → `users.id` |
-| `language` | `varchar(5)` | ✅ | `bn` |  |  |
-| `currency` | `char(3)` | ✅ | `BDT` |  |  |
-| `notification_email` | `boolean` | ✅ | `true` |  |  |
-| `notification_sms` | `boolean` | ✅ | `false` |  |  |
-| `notification_push` | `boolean` | ✅ | `true` |  |  |
-| `notification_due_reminder` | `boolean` | ✅ | `true` |  |  |
-| `notification_payment_confirm` | `boolean` | ✅ | `true` |  |  |
-| `notification_score_update` | `boolean` | ✅ | `true` |  |  |
-| `notification_loan_updates` | `boolean` | ✅ | `true` |  |  |
-| `notification_promotional` | `boolean` | ✅ | `false` |  |  |
-| `dark_mode` | `boolean` | ✅ | `false` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `blocked_chats` | `jsonb` | ✅ | `[]` |  |  |
-
-**Foreign Keys:**
-
-- `user_preferences_user_id_fkey`: `user_id` → `users(id)` ON DELETE CASCADE
-
-**Unique Constraints:**
-
-- `user_preferences_user_id_key`: (user_id)
-
-**Indexes:**
-
-- `user_preferences_pkey` 🔒 UNIQUE: `btree (id)`
-- `user_preferences_user_id_key` 🔒 UNIQUE: `btree (user_id)`
-
----
-
-### user_sessions
-
-> 10 columns · ~13 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `varchar(255)` | ❌ |  | 🔑 PK |  |
-| `user_id` | `uuid` | ❌ |  | 🔗 FK | → `users.id` |
-| `device_info` | `text` | ✅ |  |  |  |
-| `ip_address` | `inet` | ❌ |  |  |  |
-| `user_agent` | `text` | ✅ |  |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `remember_me` | `boolean` | ✅ | `false` |  |  |
-| `expires_at` | `timestamp with time zone` | ❌ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `last_activity` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `user_sessions_user_id_fkey`: `user_id` → `users(id)` ON DELETE CASCADE
-
-**Indexes:**
-
-- `idx_user_sessions_user`: `btree (user_id)`
-- `user_sessions_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
 ### users
 
-> 29 columns · ~3 rows
+> 25 columns · ~4 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -3961,8 +2843,6 @@
 | `last_name` | `varchar(50)` | ❌ |  |  |  |
 | `gender` | `varchar(10)` | ❌ |  |  |  |
 | `date_of_birth` | `date` | ❌ |  |  |  |
-| `present_address_id` | `integer` | ✅ |  | 🔗 FK | → `addresses.id` |
-| `permanent_address_id` | `integer` | ✅ |  | 🔗 FK | → `addresses.id` |
 | `nid_number` | `varchar(17)` | ❌ |  |  |  |
 | `profile_photo` | `varchar(255)` | ✅ |  |  |  |
 | `qr_code` | `varchar(255)` | ✅ |  |  |  |
@@ -3972,8 +2852,6 @@
 | `email_verified` | `boolean` | ✅ | `false` |  |  |
 | `phone_verified` | `boolean` | ✅ | `false` |  |  |
 | `nid_verified` | `boolean` | ✅ | `false` |  |  |
-| `failed_login_attempts` | `integer` | ✅ | `0` |  |  |
-| `lockout_until` | `timestamp with time zone` | ✅ |  |  |  |
 | `last_login` | `timestamp with time zone` | ✅ |  |  |  |
 | `last_login_ip` | `inet` | ✅ |  |  |  |
 | `deleted_at` | `timestamp with time zone` | ✅ |  |  |  |
@@ -3984,8 +2862,6 @@
 
 **Foreign Keys:**
 
-- `users_permanent_address_id_fkey`: `permanent_address_id` → `addresses(id)`
-- `users_present_address_id_fkey`: `present_address_id` → `addresses(id)`
 - `users_referred_by_fkey`: `referred_by` → `users(id)`
 
 **Unique Constraints:**
@@ -4024,22 +2900,18 @@
 
 | Trigger | Table | Event | Action |
 |---------|-------|-------|--------|
-| `trigger_addresses_updated` | `addresses` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_admins_updated` | `admins` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_announcements_updated` | `announcements` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_bank_settings_updated` | `bank_settings` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_banks_updated` | `banks` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_blacklist_updated` | `blacklist` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_commission_rates_updated` | `commission_rates` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
+| `trigger_blacklist_updated` | `blocked_entities` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_conversations_updated` | `conversations` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_credit_score_factors_updated` | `credit_score_factors` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_credit_scores_updated` | `credit_scores` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_credit_tier_benefits_updated` | `credit_tier_benefits` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
+| `trigger_credit_tier_benefits_updated` | `credit_tiers` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_disputes_updated` | `disputes` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_dues_updated` | `dues` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_emi_schedules_updated` | `emi_schedules` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_faqs_updated` | `faqs` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_feature_flags_updated` | `feature_flags` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `update_feedback_timestamp` | `feedback` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_inventory_updated` | `inventory` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_late_fee_rules_updated` | `late_fee_rules` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
@@ -4047,26 +2919,19 @@
 | `trigger_loan_products_updated` | `loan_products` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_loan_repayments_updated` | `loan_repayments` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_loans_updated` | `loans` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_notification_templates_updated` | `notification_templates` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_payments_updated` | `payments` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_pos_sales_updated` | `pos_sales` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
+| `update_tier_feature_usage_timestamp` | `plan_feature_usage` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_product_categories_updated` | `product_categories` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_products_updated` | `products` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_reviews_updated` | `reviews` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
+| `trigger_pos_sales_updated` | `sales` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_scheduled_jobs_updated` | `scheduled_jobs` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_shop_bank_accounts_updated` | `shop_bank_accounts` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_shop_customers_updated` | `shop_customers` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_shop_settings_updated` | `shop_settings` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_shop_subscriptions_updated` | `shop_subscriptions` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_shop_working_hours_updated` | `shop_working_hours` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_shops_updated` | `shops` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `update_subscription_payments_timestamp` | `subscription_payments` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_support_tickets_updated` | `support_tickets` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_system_settings_updated` | `system_settings` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `update_tier_feature_usage_timestamp` | `tier_feature_usage` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_user_bank_accounts_updated` | `user_bank_accounts` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_user_devices_updated` | `user_devices` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_user_preferences_updated` | `user_preferences` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
+| `trigger_user_addresses_updated` | `user_addresses` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_audit_users` | `users` | INSERT | `EXECUTE FUNCTION audit_user_changes()` |
 | `trigger_audit_users` | `users` | DELETE | `EXECUTE FUNCTION audit_user_changes()` |
 | `trigger_audit_users` | `users` | UPDATE | `EXECUTE FUNCTION audit_user_changes()` |
@@ -4078,60 +2943,30 @@
 
 | Table | Index Name | Definition |
 |-------|-----------|------------|
-| `account_managers` | `account_managers_email_key` | `CREATE UNIQUE INDEX account_managers_email_key ON public.account_managers USING btree (email)` |
-| `account_managers` | `account_managers_pkey` | `CREATE UNIQUE INDEX account_managers_pkey ON public.account_managers USING btree (id)` |
-| `account_managers` | `idx_account_managers_active` | `CREATE INDEX idx_account_managers_active ON public.account_managers USING btree (is_active)` |
-| `addresses` | `addresses_pkey` | `CREATE UNIQUE INDEX addresses_pkey ON public.addresses USING btree (id)` |
-| `addresses` | `idx_addresses_district` | `CREATE INDEX idx_addresses_district ON public.addresses USING btree (district)` |
-| `addresses` | `idx_addresses_division` | `CREATE INDEX idx_addresses_division ON public.addresses USING btree (division)` |
-| `addresses` | `idx_addresses_thana` | `CREATE INDEX idx_addresses_thana ON public.addresses USING btree (thana)` |
-| `admin_audit_logs` | `admin_audit_logs_pkey` | `CREATE UNIQUE INDEX admin_audit_logs_pkey ON public.admin_audit_logs USING btree (id)` |
-| `admin_sessions` | `admin_sessions_pkey` | `CREATE UNIQUE INDEX admin_sessions_pkey ON public.admin_sessions USING btree (id)` |
-| `admin_sessions` | `idx_admin_sessions_admin` | `CREATE INDEX idx_admin_sessions_admin ON public.admin_sessions USING btree (admin_id)` |
+| `account_lockouts` | `account_lockouts_pkey` | `CREATE UNIQUE INDEX account_lockouts_pkey ON public.account_lockouts USING btree (entity_type, entity_id)` |
+| `account_lockouts` | `idx_account_lockouts_locked` | `CREATE INDEX idx_account_lockouts_locked ON public.account_lockouts USING btree (entity_type, entity_id, locked_until) WHERE (locked_until IS NOT NULL)` |
 | `admins` | `admins_email_key` | `CREATE UNIQUE INDEX admins_email_key ON public.admins USING btree (email)` |
 | `admins` | `admins_pkey` | `CREATE UNIQUE INDEX admins_pkey ON public.admins USING btree (id)` |
 | `admins` | `admins_username_key` | `CREATE UNIQUE INDEX admins_username_key ON public.admins USING btree (username)` |
 | `announcements` | `announcements_pkey` | `CREATE UNIQUE INDEX announcements_pkey ON public.announcements USING btree (id)` |
-| `api_keys` | `api_keys_api_key_key` | `CREATE UNIQUE INDEX api_keys_api_key_key ON public.api_keys USING btree (api_key)` |
-| `api_keys` | `api_keys_pkey` | `CREATE UNIQUE INDEX api_keys_pkey ON public.api_keys USING btree (id)` |
-| `api_request_logs` | `api_request_logs_pkey` | `CREATE UNIQUE INDEX api_request_logs_pkey ON public.api_request_logs USING btree (id)` |
-| `app_versions` | `app_versions_pkey` | `CREATE UNIQUE INDEX app_versions_pkey ON public.app_versions USING btree (id)` |
+| `app_config` | `app_config_config_key_key` | `CREATE UNIQUE INDEX app_config_config_key_key ON public.app_config USING btree (config_key)` |
+| `app_config` | `app_config_pkey` | `CREATE UNIQUE INDEX app_config_pkey ON public.app_config USING btree (id)` |
 | `audit_trails` | `audit_trails_pkey` | `CREATE UNIQUE INDEX audit_trails_pkey ON public.audit_trails USING btree (id)` |
 | `audit_trails` | `idx_audit_trails_actor` | `CREATE INDEX idx_audit_trails_actor ON public.audit_trails USING btree (actor_type, actor_id)` |
 | `audit_trails` | `idx_audit_trails_entity` | `CREATE INDEX idx_audit_trails_entity ON public.audit_trails USING btree (entity_type, entity_id)` |
-| `bank_commissions` | `bank_commissions_pkey` | `CREATE UNIQUE INDEX bank_commissions_pkey ON public.bank_commissions USING btree (id)` |
-| `bank_sessions` | `bank_sessions_pkey` | `CREATE UNIQUE INDEX bank_sessions_pkey ON public.bank_sessions USING btree (id)` |
-| `bank_sessions` | `idx_bank_sessions_bank` | `CREATE INDEX idx_bank_sessions_bank ON public.bank_sessions USING btree (bank_id)` |
-| `bank_settings` | `bank_settings_bank_id_key` | `CREATE UNIQUE INDEX bank_settings_bank_id_key ON public.bank_settings USING btree (bank_id)` |
-| `bank_settings` | `bank_settings_pkey` | `CREATE UNIQUE INDEX bank_settings_pkey ON public.bank_settings USING btree (id)` |
 | `banks` | `banks_bank_email_key` | `CREATE UNIQUE INDEX banks_bank_email_key ON public.banks USING btree (bank_email)` |
 | `banks` | `banks_bank_name_key` | `CREATE UNIQUE INDEX banks_bank_name_key ON public.banks USING btree (bank_name)` |
 | `banks` | `banks_pkey` | `CREATE UNIQUE INDEX banks_pkey ON public.banks USING btree (id)` |
-| `blacklist` | `blacklist_pkey` | `CREATE UNIQUE INDEX blacklist_pkey ON public.blacklist USING btree (id)` |
-| `blacklist` | `idx_blacklist_entity` | `CREATE INDEX idx_blacklist_entity ON public.blacklist USING btree (entity_type, entity_value)` |
-| `block_lists` | `block_lists_blocker_type_blocker_id_blocked_type_blocked_id_key` | `CREATE UNIQUE INDEX block_lists_blocker_type_blocker_id_blocked_type_blocked_id_key ON public.block_lists USING btree (blocker_type, blocker_id, blocked_type, blocked_id)` |
-| `block_lists` | `block_lists_pkey` | `CREATE UNIQUE INDEX block_lists_pkey ON public.block_lists USING btree (id)` |
-| `block_lists` | `idx_block_lists_blocked` | `CREATE INDEX idx_block_lists_blocked ON public.block_lists USING btree (blocked_type, blocked_id)` |
-| `block_lists` | `idx_block_lists_blocker` | `CREATE INDEX idx_block_lists_blocker ON public.block_lists USING btree (blocker_type, blocker_id)` |
-| `block_lists` | `idx_block_lists_created` | `CREATE INDEX idx_block_lists_created ON public.block_lists USING btree (created_at DESC)` |
-| `commission_rates` | `commission_rates_pkey` | `CREATE UNIQUE INDEX commission_rates_pkey ON public.commission_rates USING btree (id)` |
+| `blocked_entities` | `blacklist_pkey` | `CREATE UNIQUE INDEX blacklist_pkey ON public.blocked_entities USING btree (id)` |
+| `blocked_entities` | `idx_blacklist_entity` | `CREATE INDEX idx_blacklist_entity ON public.blocked_entities USING btree (entity_type, entity_value)` |
 | `conversations` | `conversations_pkey` | `CREATE UNIQUE INDEX conversations_pkey ON public.conversations USING btree (id)` |
 | `conversations` | `idx_conversations_active` | `CREATE INDEX idx_conversations_active ON public.conversations USING btree (is_active) WHERE (is_active = true)` |
-| `conversations` | `idx_conversations_p1` | `CREATE INDEX idx_conversations_p1 ON public.conversations USING btree (participant1_type, participant1_id)` |
-| `conversations` | `idx_conversations_p2` | `CREATE INDEX idx_conversations_p2 ON public.conversations USING btree (participant2_type, participant2_id)` |
 | `conversations` | `idx_conversations_participant1` | `CREATE INDEX idx_conversations_participant1 ON public.conversations USING btree (participant1_type, participant1_id, created_at DESC)` |
 | `conversations` | `idx_conversations_participant2` | `CREATE INDEX idx_conversations_participant2 ON public.conversations USING btree (participant2_type, participant2_id, created_at DESC)` |
 | `conversations` | `idx_conversations_participants` | `CREATE UNIQUE INDEX idx_conversations_participants ON public.conversations USING btree (participant1_type, participant1_id, participant2_type, participant2_id)` |
 | `coupon_usages` | `coupon_usages_pkey` | `CREATE UNIQUE INDEX coupon_usages_pkey ON public.coupon_usages USING btree (id)` |
 | `coupons` | `coupons_pkey` | `CREATE UNIQUE INDEX coupons_pkey ON public.coupons USING btree (id)` |
 | `coupons` | `coupons_shop_id_coupon_code_key` | `CREATE UNIQUE INDEX coupons_shop_id_coupon_code_key ON public.coupons USING btree (shop_id, coupon_code)` |
-| `credit_score_config` | `credit_score_config_config_key_key` | `CREATE UNIQUE INDEX credit_score_config_config_key_key ON public.credit_score_config USING btree (config_key)` |
-| `credit_score_config` | `credit_score_config_pkey` | `CREATE UNIQUE INDEX credit_score_config_pkey ON public.credit_score_config USING btree (id)` |
-| `credit_score_config` | `idx_credit_score_config_key` | `CREATE INDEX idx_credit_score_config_key ON public.credit_score_config USING btree (config_key)` |
-| `credit_score_config_history` | `credit_score_config_history_pkey` | `CREATE UNIQUE INDEX credit_score_config_history_pkey ON public.credit_score_config_history USING btree (id)` |
-| `credit_score_config_history` | `idx_credit_score_config_history_changed_at` | `CREATE INDEX idx_credit_score_config_history_changed_at ON public.credit_score_config_history USING btree (changed_at)` |
-| `credit_score_config_history` | `idx_credit_score_config_history_changed_by` | `CREATE INDEX idx_credit_score_config_history_changed_by ON public.credit_score_config_history USING btree (changed_by)` |
-| `credit_score_config_history` | `idx_credit_score_config_history_config_id` | `CREATE INDEX idx_credit_score_config_history_config_id ON public.credit_score_config_history USING btree (config_id)` |
 | `credit_score_disputes` | `credit_score_disputes_pkey` | `CREATE UNIQUE INDEX credit_score_disputes_pkey ON public.credit_score_disputes USING btree (id)` |
 | `credit_score_disputes` | `idx_credit_score_disputes_created_at` | `CREATE INDEX idx_credit_score_disputes_created_at ON public.credit_score_disputes USING btree (created_at)` |
 | `credit_score_disputes` | `idx_credit_score_disputes_resolved_by` | `CREATE INDEX idx_credit_score_disputes_resolved_by ON public.credit_score_disputes USING btree (resolved_by)` |
@@ -4145,37 +2980,31 @@
 | `credit_scores` | `credit_scores_pkey` | `CREATE UNIQUE INDEX credit_scores_pkey ON public.credit_scores USING btree (id)` |
 | `credit_scores` | `credit_scores_user_id_key` | `CREATE UNIQUE INDEX credit_scores_user_id_key ON public.credit_scores USING btree (user_id)` |
 | `credit_scores` | `idx_credit_scores_user` | `CREATE INDEX idx_credit_scores_user ON public.credit_scores USING btree (user_id)` |
-| `credit_tier_benefits` | `credit_tier_benefits_pkey` | `CREATE UNIQUE INDEX credit_tier_benefits_pkey ON public.credit_tier_benefits USING btree (id)` |
-| `credit_tier_benefits` | `credit_tier_benefits_tier_name_key` | `CREATE UNIQUE INDEX credit_tier_benefits_tier_name_key ON public.credit_tier_benefits USING btree (tier_name)` |
-| `currency_rates` | `currency_rates_pkey` | `CREATE UNIQUE INDEX currency_rates_pkey ON public.currency_rates USING btree (id)` |
-| `custom_report_history` | `custom_report_history_pkey` | `CREATE UNIQUE INDEX custom_report_history_pkey ON public.custom_report_history USING btree (id)` |
-| `custom_report_history` | `idx_custom_report_history_date` | `CREATE INDEX idx_custom_report_history_date ON public.custom_report_history USING btree (generated_at)` |
-| `custom_report_history` | `idx_custom_report_history_shop` | `CREATE INDEX idx_custom_report_history_shop ON public.custom_report_history USING btree (shop_id)` |
-| `custom_report_history` | `idx_custom_report_history_template` | `CREATE INDEX idx_custom_report_history_template ON public.custom_report_history USING btree (template_id)` |
-| `custom_report_templates` | `custom_report_templates_pkey` | `CREATE UNIQUE INDEX custom_report_templates_pkey ON public.custom_report_templates USING btree (id)` |
-| `custom_report_templates` | `idx_custom_report_templates_active` | `CREATE INDEX idx_custom_report_templates_active ON public.custom_report_templates USING btree (shop_id, is_active)` |
-| `custom_report_templates` | `idx_custom_report_templates_shop` | `CREATE INDEX idx_custom_report_templates_shop ON public.custom_report_templates USING btree (shop_id)` |
+| `credit_tiers` | `credit_tier_benefits_pkey` | `CREATE UNIQUE INDEX credit_tier_benefits_pkey ON public.credit_tiers USING btree (id)` |
+| `credit_tiers` | `credit_tier_benefits_tier_name_key` | `CREATE UNIQUE INDEX credit_tier_benefits_tier_name_key ON public.credit_tiers USING btree (tier_name)` |
 | `dispute_messages` | `dispute_messages_pkey` | `CREATE UNIQUE INDEX dispute_messages_pkey ON public.dispute_messages USING btree (id)` |
 | `disputes` | `disputes_dispute_code_key` | `CREATE UNIQUE INDEX disputes_dispute_code_key ON public.disputes USING btree (dispute_code)` |
 | `disputes` | `disputes_pkey` | `CREATE UNIQUE INDEX disputes_pkey ON public.disputes USING btree (id)` |
 | `disputes` | `idx_disputes_filed_by` | `CREATE INDEX idx_disputes_filed_by ON public.disputes USING btree (filed_by_type, filed_by_id)` |
 | `disputes` | `idx_disputes_status` | `CREATE INDEX idx_disputes_status ON public.disputes USING btree (status)` |
-| `due_items` | `due_items_pkey` | `CREATE UNIQUE INDEX due_items_pkey ON public.due_items USING btree (id)` |
+| `documents` | `documents_pkey` | `CREATE UNIQUE INDEX documents_pkey ON public.documents USING btree (id)` |
+| `documents` | `idx_documents_entity` | `CREATE INDEX idx_documents_entity ON public.documents USING btree (entity_type, entity_id)` |
+| `documents` | `idx_documents_status` | `CREATE INDEX idx_documents_status ON public.documents USING btree (verification_status)` |
 | `dues` | `dues_due_code_key` | `CREATE UNIQUE INDEX dues_due_code_key ON public.dues USING btree (due_code)` |
 | `dues` | `dues_pkey` | `CREATE UNIQUE INDEX dues_pkey ON public.dues USING btree (id)` |
 | `dues` | `idx_dues_code` | `CREATE INDEX idx_dues_code ON public.dues USING btree (due_code)` |
 | `dues` | `idx_dues_date` | `CREATE INDEX idx_dues_date ON public.dues USING btree (due_date)` |
+| `dues` | `idx_dues_pos_sale` | `CREATE INDEX idx_dues_pos_sale ON public.dues USING btree (sale_id) WHERE (sale_id IS NOT NULL)` |
 | `dues` | `idx_dues_shop` | `CREATE INDEX idx_dues_shop ON public.dues USING btree (shop_id)` |
 | `dues` | `idx_dues_status` | `CREATE INDEX idx_dues_status ON public.dues USING btree (status)` |
 | `dues` | `idx_dues_user` | `CREATE INDEX idx_dues_user ON public.dues USING btree (user_id)` |
-| `early_access_features` | `early_access_features_key_key` | `CREATE UNIQUE INDEX early_access_features_key_key ON public.early_access_features USING btree (key)` |
-| `early_access_features` | `early_access_features_pkey` | `CREATE UNIQUE INDEX early_access_features_pkey ON public.early_access_features USING btree (id)` |
-| `early_access_features` | `idx_early_access_features_active` | `CREATE INDEX idx_early_access_features_active ON public.early_access_features USING btree (is_active, enterprise_only)` |
-| `early_access_features` | `idx_early_access_features_key` | `CREATE INDEX idx_early_access_features_key ON public.early_access_features USING btree (key)` |
+| `email_campaigns` | `email_campaigns_pkey` | `CREATE UNIQUE INDEX email_campaigns_pkey ON public.email_campaigns USING btree (id)` |
+| `email_campaigns` | `idx_email_campaigns_status` | `CREATE INDEX idx_email_campaigns_status ON public.email_campaigns USING btree (status)` |
+| `email_queue` | `email_queue_pkey` | `CREATE UNIQUE INDEX email_queue_pkey ON public.email_queue USING btree (id)` |
+| `email_queue` | `idx_email_queue_campaign` | `CREATE INDEX idx_email_queue_campaign ON public.email_queue USING btree (campaign_id)` |
+| `email_queue` | `idx_email_queue_status` | `CREATE INDEX idx_email_queue_status ON public.email_queue USING btree (status)` |
 | `emi_schedules` | `emi_schedules_pkey` | `CREATE UNIQUE INDEX emi_schedules_pkey ON public.emi_schedules USING btree (id)` |
 | `faqs` | `faqs_pkey` | `CREATE UNIQUE INDEX faqs_pkey ON public.faqs USING btree (id)` |
-| `feature_flags` | `feature_flags_flag_name_key` | `CREATE UNIQUE INDEX feature_flags_flag_name_key ON public.feature_flags USING btree (flag_name)` |
-| `feature_flags` | `feature_flags_pkey` | `CREATE UNIQUE INDEX feature_flags_pkey ON public.feature_flags USING btree (id)` |
 | `feedback` | `feedback_pkey` | `CREATE UNIQUE INDEX feedback_pkey ON public.feedback USING btree (id)` |
 | `feedback` | `idx_feedback_category` | `CREATE INDEX idx_feedback_category ON public.feedback USING btree (category)` |
 | `feedback` | `idx_feedback_created` | `CREATE INDEX idx_feedback_created ON public.feedback USING btree (created_at DESC)` |
@@ -4183,6 +3012,12 @@
 | `feedback` | `idx_feedback_status` | `CREATE INDEX idx_feedback_status ON public.feedback USING btree (status)` |
 | `feedback` | `idx_feedback_submitter` | `CREATE INDEX idx_feedback_submitter ON public.feedback USING btree (submitter_type, submitter_id)` |
 | `generated_reports` | `generated_reports_pkey` | `CREATE UNIQUE INDEX generated_reports_pkey ON public.generated_reports USING btree (id)` |
+| `gps_locations` | `gps_locations_pkey` | `CREATE UNIQUE INDEX gps_locations_pkey ON public.gps_locations USING btree (id)` |
+| `gps_locations` | `idx_gps_actor` | `CREATE INDEX idx_gps_actor ON public.gps_locations USING btree (actor_id, captured_at DESC) WHERE (actor_id IS NOT NULL)` |
+| `gps_locations` | `idx_gps_expires` | `CREATE INDEX idx_gps_expires ON public.gps_locations USING btree (expires_at) WHERE (expires_at IS NOT NULL)` |
+| `gps_locations` | `idx_gps_location` | `CREATE INDEX idx_gps_location ON public.gps_locations USING btree (latitude, longitude)` |
+| `gps_locations` | `idx_gps_session` | `CREATE INDEX idx_gps_session ON public.gps_locations USING btree (session_id, captured_at DESC) WHERE (session_id IS NOT NULL)` |
+| `held_carts` | `held_carts_pkey` | `CREATE UNIQUE INDEX held_carts_pkey ON public.held_carts USING btree (id)` |
 | `industry_benchmarks` | `idx_industry_benchmarks_category` | `CREATE INDEX idx_industry_benchmarks_category ON public.industry_benchmarks USING btree (business_category)` |
 | `industry_benchmarks` | `idx_industry_benchmarks_district` | `CREATE INDEX idx_industry_benchmarks_district ON public.industry_benchmarks USING btree (district)` |
 | `industry_benchmarks` | `idx_industry_benchmarks_period` | `CREATE INDEX idx_industry_benchmarks_period ON public.industry_benchmarks USING btree (period_start, period_end)` |
@@ -4214,40 +3049,33 @@
 | `login_attempts` | `idx_login_attempts_ip` | `CREATE INDEX idx_login_attempts_ip ON public.login_attempts USING btree (ip_address)` |
 | `login_attempts` | `login_attempts_pkey` | `CREATE UNIQUE INDEX login_attempts_pkey ON public.login_attempts USING btree (id)` |
 | `messages` | `idx_messages_conversation` | `CREATE INDEX idx_messages_conversation ON public.messages USING btree (conversation_id, created_at DESC)` |
-| `messages` | `idx_messages_read_status` | `CREATE INDEX idx_messages_read_status ON public.messages USING btree (is_read, conversation_id) WHERE (is_read = false)` |
 | `messages` | `idx_messages_sender` | `CREATE INDEX idx_messages_sender ON public.messages USING btree (sender_type, sender_id, created_at DESC)` |
 | `messages` | `idx_messages_unread` | `CREATE INDEX idx_messages_unread ON public.messages USING btree (conversation_id, is_read) WHERE (is_read = false)` |
 | `messages` | `messages_pkey` | `CREATE UNIQUE INDEX messages_pkey ON public.messages USING btree (id)` |
-| `notification_queue` | `idx_notification_queue_scheduled` | `CREATE INDEX idx_notification_queue_scheduled ON public.notification_queue USING btree (scheduled_at)` |
-| `notification_queue` | `idx_notification_queue_status` | `CREATE INDEX idx_notification_queue_status ON public.notification_queue USING btree (status)` |
-| `notification_queue` | `notification_queue_pkey` | `CREATE UNIQUE INDEX notification_queue_pkey ON public.notification_queue USING btree (id)` |
-| `notification_templates` | `notification_templates_pkey` | `CREATE UNIQUE INDEX notification_templates_pkey ON public.notification_templates USING btree (id)` |
-| `notification_templates` | `notification_templates_template_code_key` | `CREATE UNIQUE INDEX notification_templates_template_code_key ON public.notification_templates USING btree (template_code)` |
+| `notifications` | `idx_notifications_priority` | `CREATE INDEX idx_notifications_priority ON public.notifications USING btree (priority) WHERE ((priority)::text = ANY ((ARRAY['HIGH'::character varying, 'URGENT'::character varying])::text[]))` |
 | `notifications` | `idx_notifications_recipient` | `CREATE INDEX idx_notifications_recipient ON public.notifications USING btree (recipient_type, recipient_id)` |
+| `notifications` | `idx_notifications_related` | `CREATE INDEX idx_notifications_related ON public.notifications USING btree (related_type, related_id) WHERE (related_type IS NOT NULL)` |
 | `notifications` | `notifications_pkey` | `CREATE UNIQUE INDEX notifications_pkey ON public.notifications USING btree (id)` |
 | `otp_verifications` | `idx_otp_entity` | `CREATE INDEX idx_otp_entity ON public.otp_verifications USING btree (entity_type, entity_id)` |
 | `otp_verifications` | `idx_otp_entity_purpose` | `CREATE INDEX idx_otp_entity_purpose ON public.otp_verifications USING btree (entity_type, entity_id, purpose)` |
 | `otp_verifications` | `idx_otp_purpose` | `CREATE INDEX idx_otp_purpose ON public.otp_verifications USING btree (purpose)` |
 | `otp_verifications` | `otp_verifications_pkey` | `CREATE UNIQUE INDEX otp_verifications_pkey ON public.otp_verifications USING btree (id)` |
-| `password_resets` | `idx_password_resets_entity` | `CREATE INDEX idx_password_resets_entity ON public.password_resets USING btree (entity_type, entity_id)` |
-| `password_resets` | `password_resets_pkey` | `CREATE UNIQUE INDEX password_resets_pkey ON public.password_resets USING btree (id)` |
-| `password_resets` | `password_resets_token_key` | `CREATE UNIQUE INDEX password_resets_token_key ON public.password_resets USING btree (token)` |
-| `payment_receipts` | `payment_receipts_pkey` | `CREATE UNIQUE INDEX payment_receipts_pkey ON public.payment_receipts USING btree (id)` |
-| `payment_receipts` | `payment_receipts_receipt_number_key` | `CREATE UNIQUE INDEX payment_receipts_receipt_number_key ON public.payment_receipts USING btree (receipt_number)` |
-| `payments` | `idx_payments_due` | `CREATE INDEX idx_payments_due ON public.payments USING btree (due_id)` |
-| `payments` | `idx_payments_shop` | `CREATE INDEX idx_payments_shop ON public.payments USING btree (shop_id)` |
+| `payments` | `idx_payments_created` | `CREATE INDEX idx_payments_created ON public.payments USING btree (created_at DESC)` |
+| `payments` | `idx_payments_due_id` | `CREATE INDEX idx_payments_due_id ON public.payments USING btree (due_id)` |
+| `payments` | `idx_payments_sale_id` | `CREATE INDEX idx_payments_sale_id ON public.payments USING btree (sale_id)` |
+| `payments` | `idx_payments_shop_id` | `CREATE INDEX idx_payments_shop_id ON public.payments USING btree (shop_id)` |
 | `payments` | `idx_payments_status` | `CREATE INDEX idx_payments_status ON public.payments USING btree (status)` |
-| `payments` | `idx_payments_user` | `CREATE INDEX idx_payments_user ON public.payments USING btree (user_id)` |
+| `payments` | `idx_payments_type` | `CREATE INDEX idx_payments_type ON public.payments USING btree (payment_type)` |
+| `payments` | `idx_payments_user_id` | `CREATE INDEX idx_payments_user_id ON public.payments USING btree (user_id)` |
 | `payments` | `payments_payment_code_key` | `CREATE UNIQUE INDEX payments_payment_code_key ON public.payments USING btree (payment_code)` |
 | `payments` | `payments_pkey` | `CREATE UNIQUE INDEX payments_pkey ON public.payments USING btree (id)` |
+| `plan_change_history` | `idx_tier_upgrade_history_date` | `CREATE INDEX idx_tier_upgrade_history_date ON public.plan_change_history USING btree (effective_date)` |
+| `plan_change_history` | `idx_tier_upgrade_history_shop` | `CREATE INDEX idx_tier_upgrade_history_shop ON public.plan_change_history USING btree (shop_id)` |
+| `plan_change_history` | `tier_upgrade_history_pkey` | `CREATE UNIQUE INDEX tier_upgrade_history_pkey ON public.plan_change_history USING btree (id)` |
+| `plan_feature_usage` | `idx_tier_feature_usage_shop` | `CREATE INDEX idx_tier_feature_usage_shop ON public.plan_feature_usage USING btree (shop_id)` |
+| `plan_feature_usage` | `tier_feature_usage_pkey` | `CREATE UNIQUE INDEX tier_feature_usage_pkey ON public.plan_feature_usage USING btree (id)` |
+| `plan_feature_usage` | `tier_feature_usage_shop_id_feature_key_key` | `CREATE UNIQUE INDEX tier_feature_usage_shop_id_feature_key_key ON public.plan_feature_usage USING btree (shop_id, feature_key)` |
 | `platform_revenue` | `platform_revenue_pkey` | `CREATE UNIQUE INDEX platform_revenue_pkey ON public.platform_revenue USING btree (id)` |
-| `pos_held_transactions` | `pos_held_transactions_pkey` | `CREATE UNIQUE INDEX pos_held_transactions_pkey ON public.pos_held_transactions USING btree (id)` |
-| `pos_payments` | `pos_payments_pkey` | `CREATE UNIQUE INDEX pos_payments_pkey ON public.pos_payments USING btree (id)` |
-| `pos_sale_items` | `pos_sale_items_pkey` | `CREATE UNIQUE INDEX pos_sale_items_pkey ON public.pos_sale_items USING btree (id)` |
-| `pos_sales` | `idx_pos_sales_shop` | `CREATE INDEX idx_pos_sales_shop ON public.pos_sales USING btree (shop_id)` |
-| `pos_sales` | `idx_pos_sales_user` | `CREATE INDEX idx_pos_sales_user ON public.pos_sales USING btree (user_id)` |
-| `pos_sales` | `pos_sales_pkey` | `CREATE UNIQUE INDEX pos_sales_pkey ON public.pos_sales USING btree (id)` |
-| `pos_sales` | `pos_sales_sale_code_key` | `CREATE UNIQUE INDEX pos_sales_sale_code_key ON public.pos_sales USING btree (sale_code)` |
 | `product_categories` | `product_categories_pkey` | `CREATE UNIQUE INDEX product_categories_pkey ON public.product_categories USING btree (id)` |
 | `product_images` | `product_images_pkey` | `CREATE UNIQUE INDEX product_images_pkey ON public.product_images USING btree (id)` |
 | `product_variants` | `product_variants_pkey` | `CREATE UNIQUE INDEX product_variants_pkey ON public.product_variants USING btree (id)` |
@@ -4256,36 +3084,28 @@
 | `products` | `products_pkey` | `CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)` |
 | `products` | `products_shop_id_barcode_key` | `CREATE UNIQUE INDEX products_shop_id_barcode_key ON public.products USING btree (shop_id, barcode)` |
 | `products` | `products_shop_id_sku_key` | `CREATE UNIQUE INDEX products_shop_id_sku_key ON public.products USING btree (shop_id, sku)` |
-| `report_definitions` | `report_definitions_pkey` | `CREATE UNIQUE INDEX report_definitions_pkey ON public.report_definitions USING btree (id)` |
-| `report_definitions` | `report_definitions_report_code_key` | `CREATE UNIQUE INDEX report_definitions_report_code_key ON public.report_definitions USING btree (report_code)` |
-| `review_reports` | `review_reports_pkey` | `CREATE UNIQUE INDEX review_reports_pkey ON public.review_reports USING btree (id)` |
 | `reviews` | `reviews_pkey` | `CREATE UNIQUE INDEX reviews_pkey ON public.reviews USING btree (id)` |
+| `sale_items` | `sale_items_pkey` | `CREATE UNIQUE INDEX sale_items_pkey ON public.sale_items USING btree (id)` |
+| `sales` | `idx_sales_cashier_id` | `CREATE INDEX idx_sales_cashier_id ON public.sales USING btree (cashier_id)` |
+| `sales` | `idx_sales_sale_type` | `CREATE INDEX idx_sales_sale_type ON public.sales USING btree (sale_type)` |
+| `sales` | `idx_sales_shop` | `CREATE INDEX idx_sales_shop ON public.sales USING btree (shop_id)` |
+| `sales` | `idx_sales_user` | `CREATE INDEX idx_sales_user ON public.sales USING btree (user_id)` |
+| `sales` | `sales_pkey` | `CREATE UNIQUE INDEX sales_pkey ON public.sales USING btree (id)` |
+| `sales` | `sales_sale_code_key` | `CREATE UNIQUE INDEX sales_sale_code_key ON public.sales USING btree (sale_code)` |
 | `saved_shops` | `saved_shops_pkey` | `CREATE UNIQUE INDEX saved_shops_pkey ON public.saved_shops USING btree (id)` |
 | `saved_shops` | `saved_shops_user_id_shop_id_key` | `CREATE UNIQUE INDEX saved_shops_user_id_shop_id_key ON public.saved_shops USING btree (user_id, shop_id)` |
-| `scheduled_job_logs` | `scheduled_job_logs_pkey` | `CREATE UNIQUE INDEX scheduled_job_logs_pkey ON public.scheduled_job_logs USING btree (id)` |
 | `scheduled_jobs` | `scheduled_jobs_job_name_key` | `CREATE UNIQUE INDEX scheduled_jobs_job_name_key ON public.scheduled_jobs USING btree (job_name)` |
 | `scheduled_jobs` | `scheduled_jobs_pkey` | `CREATE UNIQUE INDEX scheduled_jobs_pkey ON public.scheduled_jobs USING btree (id)` |
 | `schema_migrations` | `schema_migrations_filename_key` | `CREATE UNIQUE INDEX schema_migrations_filename_key ON public.schema_migrations USING btree (filename)` |
 | `schema_migrations` | `schema_migrations_pkey` | `CREATE UNIQUE INDEX schema_migrations_pkey ON public.schema_migrations USING btree (id)` |
-| `score_verification_logs` | `score_verification_logs_pkey` | `CREATE UNIQUE INDEX score_verification_logs_pkey ON public.score_verification_logs USING btree (id)` |
 | `security_alerts` | `idx_security_alerts_entity` | `CREATE INDEX idx_security_alerts_entity ON public.security_alerts USING btree (entity_type, entity_id)` |
 | `security_alerts` | `security_alerts_pkey` | `CREATE UNIQUE INDEX security_alerts_pkey ON public.security_alerts USING btree (id)` |
-| `settlement_items` | `settlement_items_pkey` | `CREATE UNIQUE INDEX settlement_items_pkey ON public.settlement_items USING btree (id)` |
-| `shop_account_manager` | `idx_shop_account_manager_manager` | `CREATE INDEX idx_shop_account_manager_manager ON public.shop_account_manager USING btree (manager_id)` |
-| `shop_account_manager` | `idx_shop_account_manager_shop` | `CREATE INDEX idx_shop_account_manager_shop ON public.shop_account_manager USING btree (shop_id)` |
-| `shop_account_manager` | `shop_account_manager_pkey` | `CREATE UNIQUE INDEX shop_account_manager_pkey ON public.shop_account_manager USING btree (id)` |
-| `shop_account_manager` | `shop_account_manager_shop_id_key` | `CREATE UNIQUE INDEX shop_account_manager_shop_id_key ON public.shop_account_manager USING btree (shop_id)` |
-| `shop_bank_accounts` | `shop_bank_accounts_pkey` | `CREATE UNIQUE INDEX shop_bank_accounts_pkey ON public.shop_bank_accounts USING btree (id)` |
-| `shop_bank_accounts` | `shop_bank_accounts_shop_id_account_type_account_number_key` | `CREATE UNIQUE INDEX shop_bank_accounts_shop_id_account_type_account_number_key ON public.shop_bank_accounts USING btree (shop_id, account_type, account_number)` |
+| `sessions` | `idx_sessions_active` | `CREATE INDEX idx_sessions_active ON public.sessions USING btree (is_active) WHERE (is_active = true)` |
+| `sessions` | `idx_sessions_actor` | `CREATE INDEX idx_sessions_actor ON public.sessions USING btree (actor_type, actor_id)` |
+| `sessions` | `idx_sessions_expires` | `CREATE INDEX idx_sessions_expires ON public.sessions USING btree (expires_at)` |
+| `sessions` | `sessions_pkey` | `CREATE UNIQUE INDEX sessions_pkey ON public.sessions USING btree (id)` |
 | `shop_customers` | `shop_customers_pkey` | `CREATE UNIQUE INDEX shop_customers_pkey ON public.shop_customers USING btree (id)` |
 | `shop_customers` | `shop_customers_shop_id_user_id_key` | `CREATE UNIQUE INDEX shop_customers_shop_id_user_id_key ON public.shop_customers USING btree (shop_id, user_id)` |
-| `shop_documents` | `shop_documents_pkey` | `CREATE UNIQUE INDEX shop_documents_pkey ON public.shop_documents USING btree (id)` |
-| `shop_early_access` | `idx_shop_early_access_feature` | `CREATE INDEX idx_shop_early_access_feature ON public.shop_early_access USING btree (feature_id)` |
-| `shop_early_access` | `idx_shop_early_access_shop` | `CREATE INDEX idx_shop_early_access_shop ON public.shop_early_access USING btree (shop_id)` |
-| `shop_early_access` | `shop_early_access_pkey` | `CREATE UNIQUE INDEX shop_early_access_pkey ON public.shop_early_access USING btree (id)` |
-| `shop_early_access` | `shop_early_access_shop_id_feature_id_key` | `CREATE UNIQUE INDEX shop_early_access_shop_id_feature_id_key ON public.shop_early_access USING btree (shop_id, feature_id)` |
-| `shop_sessions` | `idx_shop_sessions_shop` | `CREATE INDEX idx_shop_sessions_shop ON public.shop_sessions USING btree (shop_id)` |
-| `shop_sessions` | `shop_sessions_pkey` | `CREATE UNIQUE INDEX shop_sessions_pkey ON public.shop_sessions USING btree (id)` |
 | `shop_settings` | `shop_settings_pkey` | `CREATE UNIQUE INDEX shop_settings_pkey ON public.shop_settings USING btree (id)` |
 | `shop_settings` | `shop_settings_shop_id_key` | `CREATE UNIQUE INDEX shop_settings_shop_id_key ON public.shop_settings USING btree (shop_id)` |
 | `shop_settlements` | `shop_settlements_pkey` | `CREATE UNIQUE INDEX shop_settlements_pkey ON public.shop_settlements USING btree (id)` |
@@ -4295,9 +3115,8 @@
 | `shop_subscriptions` | `shop_subscriptions_pkey` | `CREATE UNIQUE INDEX shop_subscriptions_pkey ON public.shop_subscriptions USING btree (id)` |
 | `shop_types` | `shop_types_pkey` | `CREATE UNIQUE INDEX shop_types_pkey ON public.shop_types USING btree (id)` |
 | `shop_types` | `shop_types_type_name_key` | `CREATE UNIQUE INDEX shop_types_type_name_key ON public.shop_types USING btree (type_name)` |
-| `shop_working_hours` | `shop_working_hours_pkey` | `CREATE UNIQUE INDEX shop_working_hours_pkey ON public.shop_working_hours USING btree (id)` |
-| `shop_working_hours` | `shop_working_hours_shop_id_day_of_week_key` | `CREATE UNIQUE INDEX shop_working_hours_shop_id_day_of_week_key ON public.shop_working_hours USING btree (shop_id, day_of_week)` |
 | `shops` | `idx_shops_code` | `CREATE INDEX idx_shops_code ON public.shops USING btree (shop_code)` |
+| `shops` | `idx_shops_location` | `CREATE INDEX idx_shops_location ON public.shops USING btree (shop_latitude, shop_longitude) WHERE (shop_latitude IS NOT NULL)` |
 | `shops` | `idx_shops_owner` | `CREATE INDEX idx_shops_owner ON public.shops USING btree (owner_id)` |
 | `shops` | `idx_shops_status` | `CREATE INDEX idx_shops_status ON public.shops USING btree (status)` |
 | `shops` | `idx_shops_type` | `CREATE INDEX idx_shops_type ON public.shops USING btree (shop_type_id)` |
@@ -4322,29 +3141,15 @@
 | `support_tickets` | `idx_support_tickets_submitted_by` | `CREATE INDEX idx_support_tickets_submitted_by ON public.support_tickets USING btree (submitted_by_type, submitted_by_id)` |
 | `support_tickets` | `support_tickets_pkey` | `CREATE UNIQUE INDEX support_tickets_pkey ON public.support_tickets USING btree (id)` |
 | `support_tickets` | `support_tickets_ticket_code_key` | `CREATE UNIQUE INDEX support_tickets_ticket_code_key ON public.support_tickets USING btree (ticket_code)` |
-| `system_settings` | `system_settings_pkey` | `CREATE UNIQUE INDEX system_settings_pkey ON public.system_settings USING btree (id)` |
-| `system_settings` | `system_settings_setting_key_key` | `CREATE UNIQUE INDEX system_settings_setting_key_key ON public.system_settings USING btree (setting_key)` |
-| `tier_feature_usage` | `idx_tier_feature_usage_shop` | `CREATE INDEX idx_tier_feature_usage_shop ON public.tier_feature_usage USING btree (shop_id)` |
-| `tier_feature_usage` | `tier_feature_usage_pkey` | `CREATE UNIQUE INDEX tier_feature_usage_pkey ON public.tier_feature_usage USING btree (id)` |
-| `tier_feature_usage` | `tier_feature_usage_shop_id_feature_key_key` | `CREATE UNIQUE INDEX tier_feature_usage_shop_id_feature_key_key ON public.tier_feature_usage USING btree (shop_id, feature_key)` |
-| `tier_upgrade_history` | `idx_tier_upgrade_history_date` | `CREATE INDEX idx_tier_upgrade_history_date ON public.tier_upgrade_history USING btree (effective_date)` |
-| `tier_upgrade_history` | `idx_tier_upgrade_history_shop` | `CREATE INDEX idx_tier_upgrade_history_shop ON public.tier_upgrade_history USING btree (shop_id)` |
-| `tier_upgrade_history` | `tier_upgrade_history_pkey` | `CREATE UNIQUE INDEX tier_upgrade_history_pkey ON public.tier_upgrade_history USING btree (id)` |
-| `transaction_logs` | `idx_transaction_logs_entity` | `CREATE INDEX idx_transaction_logs_entity ON public.transaction_logs USING btree (entity_type, entity_id)` |
-| `transaction_logs` | `transaction_logs_pkey` | `CREATE UNIQUE INDEX transaction_logs_pkey ON public.transaction_logs USING btree (id)` |
-| `user_audit_log` | `idx_user_audit_log_changed_at` | `CREATE INDEX idx_user_audit_log_changed_at ON public.user_audit_log USING btree (changed_at)` |
-| `user_audit_log` | `idx_user_audit_log_operation` | `CREATE INDEX idx_user_audit_log_operation ON public.user_audit_log USING btree (operation)` |
-| `user_audit_log` | `idx_user_audit_log_user_id` | `CREATE INDEX idx_user_audit_log_user_id ON public.user_audit_log USING btree (user_id)` |
-| `user_audit_log` | `user_audit_log_pkey` | `CREATE UNIQUE INDEX user_audit_log_pkey ON public.user_audit_log USING btree (id)` |
-| `user_bank_accounts` | `user_bank_accounts_pkey` | `CREATE UNIQUE INDEX user_bank_accounts_pkey ON public.user_bank_accounts USING btree (id)` |
-| `user_bank_accounts` | `user_bank_accounts_user_id_account_type_account_number_key` | `CREATE UNIQUE INDEX user_bank_accounts_user_id_account_type_account_number_key ON public.user_bank_accounts USING btree (user_id, account_type, account_number)` |
+| `targeted_notifications` | `idx_targeted_notifications_status` | `CREATE INDEX idx_targeted_notifications_status ON public.targeted_notifications USING btree (status)` |
+| `targeted_notifications` | `targeted_notifications_pkey` | `CREATE UNIQUE INDEX targeted_notifications_pkey ON public.targeted_notifications USING btree (id)` |
+| `transaction_logs` | `audit_logs_pkey` | `CREATE UNIQUE INDEX audit_logs_pkey ON public.transaction_logs USING btree (id)` |
+| `transaction_logs` | `idx_audit_logs_entity` | `CREATE INDEX idx_audit_logs_entity ON public.transaction_logs USING btree (entity_type, entity_id)` |
+| `transaction_logs` | `idx_audit_logs_shop_id` | `CREATE INDEX idx_audit_logs_shop_id ON public.transaction_logs USING btree (shop_id)` |
+| `transaction_logs` | `idx_audit_logs_user_id` | `CREATE INDEX idx_audit_logs_user_id ON public.transaction_logs USING btree (user_id)` |
+| `user_addresses` | `idx_user_addresses_user_id` | `CREATE INDEX idx_user_addresses_user_id ON public.user_addresses USING btree (user_id)` |
+| `user_addresses` | `user_addresses_pkey` | `CREATE UNIQUE INDEX user_addresses_pkey ON public.user_addresses USING btree (user_id, address_type)` |
 | `user_credit_factors` | `user_credit_factors_pkey` | `CREATE UNIQUE INDEX user_credit_factors_pkey ON public.user_credit_factors USING btree (id)` |
-| `user_devices` | `user_devices_pkey` | `CREATE UNIQUE INDEX user_devices_pkey ON public.user_devices USING btree (id)` |
-| `user_documents` | `user_documents_pkey` | `CREATE UNIQUE INDEX user_documents_pkey ON public.user_documents USING btree (id)` |
-| `user_preferences` | `user_preferences_pkey` | `CREATE UNIQUE INDEX user_preferences_pkey ON public.user_preferences USING btree (id)` |
-| `user_preferences` | `user_preferences_user_id_key` | `CREATE UNIQUE INDEX user_preferences_user_id_key ON public.user_preferences USING btree (user_id)` |
-| `user_sessions` | `idx_user_sessions_user` | `CREATE INDEX idx_user_sessions_user ON public.user_sessions USING btree (user_id)` |
-| `user_sessions` | `user_sessions_pkey` | `CREATE UNIQUE INDEX user_sessions_pkey ON public.user_sessions USING btree (id)` |
 | `users` | `idx_users_email` | `CREATE INDEX idx_users_email ON public.users USING btree (email)` |
 | `users` | `idx_users_nid` | `CREATE INDEX idx_users_nid ON public.users USING btree (nid_number)` |
 | `users` | `idx_users_phone` | `CREATE INDEX idx_users_phone ON public.users USING btree (phone)` |
@@ -4365,60 +3170,13 @@
 
 ```mermaid
 erDiagram
-    account_managers {
-        uuid id PK
-        varchar_100_ name
-        varchar_255_ email
-        varchar_20_ phone
-        varchar_50_ timezone
-        jsonb working_hours
-        integer max_accounts
-        integer current_accounts
-        boolean is_active
-        timestamp_with_time_zone created_at
+    account_lockouts {
+        varchar_10_ entity_type PK
+        uuid entity_id PK
+        integer failed_attempts
+        timestamp_with_time_zone locked_until
+        timestamp_with_time_zone last_failed_at
         timestamp_with_time_zone updated_at
-    }
-    addresses {
-        integer id PK
-        varchar_20_ entity_type
-        uuid entity_id
-        text detailed_address
-        numeric_10_8_ latitude
-        numeric_11_8_ longitude
-        numeric_10_2_ accuracy
-        timestamp_with_time_zone location_timestamp
-        boolean is_verified
-        timestamp_with_time_zone verified_at
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-        varchar_100_ division
-        varchar_100_ district
-        varchar_100_ thana
-        varchar_100_ post_office
-    }
-    admin_audit_logs {
-        bigint id PK
-        uuid admin_id FK
-        varchar_15_ action_type
-        varchar_15_ target_type
-        uuid target_id
-        jsonb old_value
-        jsonb new_value
-        text description
-        inet ip_address
-        text user_agent
-        timestamp_with_time_zone created_at
-    }
-    admin_sessions {
-        varchar_255_ id PK
-        uuid admin_id FK
-        text device_info
-        inet ip_address
-        text user_agent
-        boolean is_active
-        timestamp_with_time_zone expires_at
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone last_activity
     }
     admins {
         uuid id PK
@@ -4433,8 +3191,6 @@ erDiagram
         varchar_15_ status
         timestamp_with_time_zone last_login
         inet last_login_ip
-        integer failed_login_attempts
-        timestamp_with_time_zone lockout_until
         uuid created_by FK
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
@@ -4455,49 +3211,21 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
-    api_keys {
+    app_config {
         integer id PK
-        varchar_15_ owner_type
-        uuid owner_id
-        varchar_100_ key_name
-        varchar_64_ api_key
-        varchar_255_ api_secret_hash
-        jsonb permissions
-        integer rate_limit
-        varchar_10_ rate_limit_period
-        jsonb ip_whitelist
-        timestamp_with_time_zone expires_at
-        boolean is_active
-        timestamp_with_time_zone last_used_at
-        uuid created_by FK
+        varchar_50_ config_key
+        varchar_255_ config_value
+        varchar_20_ value_type
+        text description
+        varchar_50_ min_allowed
+        varchar_50_ max_allowed
+        boolean is_editable
+        boolean requires_recalculation
+        uuid last_modified_by FK
+        timestamp_with_time_zone last_modified_at
         timestamp_with_time_zone created_at
-    }
-    api_request_logs {
-        bigint id PK
-        integer key_id FK
-        varchar_200_ endpoint
-        varchar_10_ method
-        inet request_ip
-        jsonb request_headers
-        jsonb request_body
-        integer response_status
-        integer response_time_ms
-        text error_message
-        timestamp_with_time_zone created_at
-    }
-    app_versions {
-        integer id PK
-        varchar_10_ platform
-        varchar_15_ app_type
-        varchar_20_ version_number
-        integer version_code
-        text release_notes
-        varchar_500_ download_url
-        varchar_20_ min_os_version
-        boolean is_mandatory
-        boolean is_active
-        timestamp_with_time_zone release_date
-        timestamp_with_time_zone created_at
+        varchar_50_ category
+        boolean is_public
     }
     audit_trails {
         bigint id PK
@@ -4513,45 +3241,6 @@ erDiagram
         text reason
         timestamp_with_time_zone created_at
     }
-    bank_commissions {
-        integer id PK
-        uuid loan_id FK
-        uuid bank_id FK
-        numeric_12_2_ loan_amount
-        numeric_4_2_ commission_rate
-        numeric_10_2_ commission_amount
-        varchar_10_ status
-        timestamp_with_time_zone paid_at
-        timestamp_with_time_zone created_at
-    }
-    bank_sessions {
-        varchar_255_ id PK
-        uuid bank_id FK
-        text device_info
-        inet ip_address
-        text user_agent
-        boolean is_active
-        timestamp_with_time_zone expires_at
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone last_activity
-    }
-    bank_settings {
-        integer id PK
-        uuid bank_id FK
-        numeric_12_2_ default_min_loan
-        numeric_12_2_ default_max_loan
-        numeric_5_2_ default_interest_rate
-        integer default_tenure_months
-        integer default_min_credit_score
-        boolean auto_approve_enabled
-        numeric_12_2_ auto_approve_max_amount
-        integer auto_approve_min_score
-        boolean notification_email
-        boolean notification_sms
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-        jsonb blocked_chats
-    }
     banks {
         uuid id PK
         varchar_100_ bank_name
@@ -4561,14 +3250,22 @@ erDiagram
         varchar_255_ bank_logo
         varchar_15_ status
         boolean email_verified
-        integer failed_login_attempts
-        timestamp_with_time_zone lockout_until
         timestamp_with_time_zone last_login
         inet last_login_ip
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
+        numeric_12_2_ default_min_loan
+        numeric_12_2_ default_max_loan
+        numeric_5_2_ default_interest_rate
+        integer default_tenure_months
+        integer default_min_credit_score
+        boolean auto_approve_enabled
+        numeric_12_2_ auto_approve_max_amount
+        integer auto_approve_min_score
+        boolean notification_email
+        jsonb blocked_chats
     }
-    blacklist {
+    blocked_entities {
         integer id PK
         varchar_10_ entity_type
         uuid entity_id
@@ -4581,31 +3278,6 @@ erDiagram
         boolean is_permanent
         timestamp_with_time_zone expires_at
         boolean is_active
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-    }
-    block_lists {
-        integer id PK
-        varchar_10_ blocker_type
-        uuid blocker_id
-        varchar_10_ blocked_type
-        uuid blocked_id
-        varchar_200_ reason
-        timestamp_with_time_zone created_at
-    }
-    commission_rates {
-        integer id PK
-        varchar_20_ commission_type
-        varchar_10_ applicable_to
-        varchar_15_ rate_type
-        numeric_10_4_ rate_value
-        jsonb tier_config
-        numeric_15_2_ min_amount
-        numeric_15_2_ max_amount
-        date effective_from
-        date effective_until
-        boolean is_active
-        uuid created_by FK
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
@@ -4635,7 +3307,6 @@ erDiagram
         uuid due_id FK
         numeric_10_2_ discount_amount
         numeric_10_2_ original_amount
-        numeric_10_2_ final_amount
         timestamp_with_time_zone used_at
     }
     coupons {
@@ -4653,32 +3324,6 @@ erDiagram
         timestamp_with_time_zone valid_until
         boolean is_active
         timestamp_with_time_zone created_at
-    }
-    credit_score_config {
-        integer id PK
-        varchar_50_ config_key
-        varchar_255_ config_value
-        varchar_20_ value_type
-        text description
-        varchar_50_ min_allowed
-        varchar_50_ max_allowed
-        boolean is_editable
-        boolean requires_recalculation
-        uuid last_modified_by FK
-        timestamp_with_time_zone last_modified_at
-        timestamp_with_time_zone created_at
-    }
-    credit_score_config_history {
-        bigint id PK
-        integer config_id FK
-        varchar_50_ config_key
-        varchar_255_ old_value
-        varchar_255_ new_value
-        text change_reason
-        uuid changed_by FK
-        timestamp_with_time_zone changed_at
-        inet ip_address
-        text user_agent
     }
     credit_score_disputes {
         bigint id PK
@@ -4723,7 +3368,6 @@ erDiagram
         varchar_15_ score_tier
         numeric_12_2_ credit_limit
         numeric_12_2_ used_credit
-        numeric_12_2_ available_credit
         integer total_transactions
         integer on_time_payments
         integer late_payments
@@ -4733,8 +3377,9 @@ erDiagram
         timestamp_with_time_zone next_calculation_at
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
+        numeric_12_2_ available_credit
     }
-    credit_tier_benefits {
+    credit_tiers {
         integer id PK
         varchar_15_ tier_name
         integer min_score
@@ -4744,39 +3389,6 @@ erDiagram
         numeric_12_2_ max_due_amount
         numeric_12_2_ max_loan_amount
         jsonb benefits
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-    }
-    currency_rates {
-        integer id PK
-        char_3_ base_currency
-        char_3_ target_currency
-        numeric_15_6_ buy_rate
-        numeric_15_6_ sell_rate
-        date effective_date
-        varchar_50_ source
-        boolean is_active
-        timestamp_with_time_zone created_at
-    }
-    custom_report_history {
-        uuid id PK
-        uuid template_id FK
-        uuid shop_id FK
-        date date_from
-        date date_to
-        jsonb filters
-        jsonb report_data
-        timestamp_with_time_zone generated_at
-    }
-    custom_report_templates {
-        uuid id PK
-        uuid shop_id FK
-        varchar_100_ name
-        text description
-        jsonb config
-        boolean is_active
-        timestamp_with_time_zone last_generated_at
-        integer generation_count
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
@@ -4813,14 +3425,18 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
-    due_items {
+    documents {
         integer id PK
-        uuid due_id FK
-        integer product_id FK
-        varchar_100_ item_name
-        numeric_10_2_ quantity
-        numeric_10_2_ unit_price
-        numeric_10_2_ total_price
+        varchar_10_ entity_type
+        uuid entity_id
+        varchar_20_ document_type
+        varchar_255_ file_path
+        integer file_size
+        varchar_50_ mime_type
+        varchar_15_ verification_status
+        uuid verified_by FK
+        timestamp_with_time_zone verified_at
+        text rejection_reason
         timestamp_with_time_zone created_at
     }
     dues {
@@ -4844,20 +3460,42 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
         timestamp_with_time_zone paid_at
+        uuid sale_id FK
     }
-    early_access_features {
+    email_campaigns {
         uuid id PK
-        varchar_100_ name
-        varchar_50_ key
-        text description
-        varchar_20_ status
-        date release_date
-        boolean is_active
-        boolean enterprise_only
-        text documentation_url
-        jsonb changelog
+        varchar_200_ subject
+        text html_content
+        text text_content
+        varchar_30_ target_audience
+        jsonb filters
+        varchar_100_ template_id
+        jsonb template_vars
+        integer recipient_count
+        integer sent_count
+        integer failed_count
+        integer open_count
+        timestamp_with_time_zone scheduled_at
+        uuid created_by FK
+        varchar_15_ status
+        timestamp_with_time_zone completed_at
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
+    }
+    email_queue {
+        bigint id PK
+        uuid campaign_id FK
+        varchar_255_ recipient_email
+        varchar_10_ recipient_type
+        uuid recipient_id
+        varchar_200_ subject
+        text html_content
+        text text_content
+        varchar_15_ status
+        integer attempts
+        text last_error
+        timestamp_with_time_zone sent_at
+        timestamp_with_time_zone created_at
     }
     emi_schedules {
         integer id PK
@@ -4890,19 +3528,6 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
-    feature_flags {
-        integer id PK
-        varchar_100_ flag_name
-        text description
-        boolean is_enabled
-        integer rollout_percentage
-        jsonb target_audience
-        jsonb conditions
-        timestamp_with_time_zone expires_at
-        uuid created_by FK
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-    }
     feedback {
         integer id PK
         varchar_10_ submitter_type
@@ -4923,7 +3548,6 @@ erDiagram
     }
     generated_reports {
         bigint id PK
-        integer report_id FK
         varchar_10_ generated_by_type
         uuid generated_by_id
         jsonb parameters_used
@@ -4932,6 +3556,34 @@ erDiagram
         varchar_15_ status
         text error_message
         timestamp_with_time_zone expires_at
+        timestamp_with_time_zone created_at
+    }
+    gps_locations {
+        bigint id PK
+        varchar_15_ actor_type
+        uuid actor_id
+        varchar_255_ session_id
+        numeric_10_8_ latitude
+        numeric_11_8_ longitude
+        numeric_10_2_ accuracy
+        numeric_10_2_ altitude
+        numeric_8_2_ speed
+        numeric_6_2_ heading
+        varchar_10_ source
+        timestamp_with_time_zone captured_at
+        timestamp_with_time_zone expires_at
+        timestamp_with_time_zone created_at
+    }
+    held_carts {
+        integer id PK
+        uuid shop_id FK
+        varchar_100_ hold_name
+        jsonb cart_data
+        uuid customer_id FK
+        varchar_100_ customer_name
+        text notes
+        timestamp_with_time_zone expires_at
+        boolean is_active
         timestamp_with_time_zone created_at
     }
     industry_benchmarks {
@@ -4961,11 +3613,11 @@ erDiagram
         integer variant_id FK
         integer stock_quantity
         integer reserved_quantity
-        integer available_quantity
         timestamp_with_time_zone last_restock_date
         integer last_restock_quantity
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
+        integer available_quantity
     }
     inventory_movements {
         bigint id PK
@@ -5043,7 +3695,6 @@ erDiagram
         varchar_20_ disbursement_code
         uuid loan_id FK
         uuid shop_id FK
-        integer shop_bank_account_id FK
         numeric_12_2_ amount
         varchar_15_ disbursement_method
         varchar_100_ bank_reference
@@ -5153,38 +3804,6 @@ erDiagram
         jsonb reactions
         varchar_15_ delivery_status
     }
-    notification_queue {
-        bigint id PK
-        varchar_10_ recipient_type
-        uuid recipient_id
-        varchar_50_ notification_type
-        varchar_10_ channel
-        varchar_200_ title
-        text message
-        jsonb data_payload
-        integer priority
-        varchar_15_ status
-        timestamp_with_time_zone scheduled_at
-        timestamp_with_time_zone sent_at
-        timestamp_with_time_zone delivered_at
-        integer retry_count
-        integer max_retries
-        text error_message
-        timestamp_with_time_zone created_at
-    }
-    notification_templates {
-        integer id PK
-        varchar_50_ template_code
-        varchar_100_ template_name
-        varchar_50_ notification_type
-        varchar_10_ channel
-        varchar_200_ subject
-        text body_template
-        jsonb variables
-        boolean is_active
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-    }
     notifications {
         bigint id PK
         varchar_10_ recipient_type
@@ -5199,13 +3818,15 @@ erDiagram
         timestamp_with_time_zone sent_at
         varchar_15_ delivery_status
         timestamp_with_time_zone created_at
+        varchar_50_ related_type
+        uuid related_id
+        varchar_10_ priority
     }
     otp_verifications {
         integer id PK
         varchar_10_ entity_type
         uuid entity_id
-        varchar_6_ otp_code
-        varchar_20_ otp_type
+        varchar_255_ code
         varchar_100_ sent_to
         boolean is_used
         timestamp_with_time_zone expires_at
@@ -5216,41 +3837,46 @@ erDiagram
         boolean is_verified
         timestamp_with_time_zone verified_at
     }
-    password_resets {
-        integer id PK
-        varchar_10_ entity_type
-        uuid entity_id
-        varchar_255_ token
-        timestamp_with_time_zone expires_at
-        boolean is_used
-        timestamp_with_time_zone created_at
-    }
-    payment_receipts {
-        integer id PK
-        uuid payment_id FK
-        varchar_50_ receipt_number
-        jsonb receipt_data
-        varchar_255_ file_path
-        boolean sent_to_email
-        boolean sent_to_sms
-        timestamp_with_time_zone created_at
-    }
     payments {
         uuid id PK
         varchar_20_ payment_code
+        uuid sale_id FK
         uuid due_id FK
         uuid user_id FK
         uuid shop_id FK
-        numeric_10_2_ amount
-        varchar_15_ payment_method
-        varchar_10_ payment_type
+        varchar_20_ payment_method
+        varchar_20_ payment_type
+        numeric_12_2_ amount
+        numeric_12_2_ change_amount
         varchar_100_ transaction_id
-        jsonb gateway_response
-        varchar_15_ status
-        varchar_10_ marked_by
-        timestamp_with_time_zone verified_at
         varchar_50_ receipt_number
         text notes
+        timestamp_with_time_zone verified_at
+        varchar_10_ marked_by
+        varchar_20_ status
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone updated_at
+    }
+    plan_change_history {
+        integer id PK
+        uuid shop_id FK
+        integer from_plan_id FK
+        integer to_plan_id FK
+        varchar_20_ change_type
+        numeric_10_2_ prorate_amount
+        date effective_date
+        text reason
+        varchar_20_ initiated_by
+        timestamp_with_time_zone created_at
+    }
+    plan_feature_usage {
+        integer id PK
+        uuid shop_id FK
+        varchar_50_ feature_key
+        integer usage_count
+        integer usage_limit
+        timestamp_with_time_zone last_reset_at
+        varchar_20_ reset_period
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
@@ -5268,60 +3894,6 @@ erDiagram
         date transaction_date
         text description
         timestamp_with_time_zone created_at
-    }
-    pos_held_transactions {
-        integer id PK
-        uuid shop_id FK
-        varchar_100_ hold_name
-        jsonb cart_data
-        uuid customer_id FK
-        varchar_100_ customer_name
-        text notes
-        timestamp_with_time_zone expires_at
-        boolean is_active
-        timestamp_with_time_zone created_at
-    }
-    pos_payments {
-        integer id PK
-        uuid sale_id FK
-        varchar_15_ payment_method
-        numeric_10_2_ amount
-        varchar_100_ transaction_id
-        jsonb gateway_response
-        uuid due_id FK
-        varchar_15_ status
-        timestamp_with_time_zone created_at
-    }
-    pos_sale_items {
-        integer id PK
-        uuid sale_id FK
-        integer product_id FK
-        integer variant_id FK
-        varchar_150_ product_name
-        numeric_10_2_ quantity
-        numeric_10_2_ unit_price
-        numeric_10_2_ discount_amount
-        numeric_10_2_ tax_amount
-        numeric_10_2_ total_price
-        timestamp_with_time_zone created_at
-    }
-    pos_sales {
-        uuid id PK
-        varchar_20_ sale_code
-        uuid shop_id FK
-        uuid user_id FK
-        varchar_100_ customer_name
-        varchar_15_ customer_phone
-        numeric_12_2_ subtotal
-        numeric_10_2_ discount_amount
-        varchar_15_ discount_type
-        numeric_10_2_ tax_amount
-        numeric_12_2_ total_amount
-        varchar_15_ payment_status
-        varchar_15_ sale_status
-        text notes
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
     }
     product_categories {
         integer id PK
@@ -5378,33 +3950,6 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
-    report_definitions {
-        integer id PK
-        varchar_100_ report_name
-        varchar_50_ report_code
-        text description
-        text query_template
-        jsonb parameters
-        varchar_30_ output_format
-        varchar_30_ accessible_by
-        boolean is_scheduled
-        jsonb schedule_config
-        boolean is_active
-        timestamp_with_time_zone created_at
-    }
-    review_reports {
-        integer id PK
-        integer review_id FK
-        varchar_10_ reported_by_type
-        uuid reported_by_id
-        varchar_15_ reason
-        text description
-        varchar_15_ status
-        uuid reviewed_by FK
-        timestamp_with_time_zone reviewed_at
-        text action_taken
-        timestamp_with_time_zone created_at
-    }
     reviews {
         integer id PK
         varchar_10_ reviewer_type
@@ -5421,6 +3966,39 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
+    sale_items {
+        integer id PK
+        uuid sale_id FK
+        integer product_id FK
+        integer variant_id FK
+        varchar_150_ product_name
+        numeric_10_2_ quantity
+        numeric_10_2_ unit_price
+        numeric_10_2_ discount_amount
+        numeric_10_2_ tax_amount
+        numeric_10_2_ total_price
+        timestamp_with_time_zone created_at
+    }
+    sales {
+        uuid id PK
+        varchar_20_ sale_code
+        uuid shop_id FK
+        uuid user_id FK
+        varchar_100_ customer_name
+        varchar_15_ customer_phone
+        numeric_12_2_ subtotal
+        numeric_10_2_ discount_amount
+        varchar_15_ discount_type
+        numeric_10_2_ tax_amount
+        numeric_12_2_ total_amount
+        varchar_15_ payment_status
+        varchar_15_ sale_status
+        text notes
+        timestamp_with_time_zone created_at
+        timestamp_with_time_zone updated_at
+        varchar_20_ sale_type
+        uuid cashier_id FK
+    }
     saved_shops {
         integer id PK
         uuid user_id FK
@@ -5428,17 +4006,6 @@ erDiagram
         varchar_50_ nickname
         text notes
         boolean is_favorite
-        timestamp_with_time_zone created_at
-    }
-    scheduled_job_logs {
-        bigint id PK
-        integer job_id FK
-        timestamp_with_time_zone started_at
-        timestamp_with_time_zone ended_at
-        varchar_10_ status
-        integer records_processed
-        text error_message
-        jsonb execution_details
         timestamp_with_time_zone created_at
     }
     scheduled_jobs {
@@ -5462,18 +4029,6 @@ erDiagram
         varchar_64_ checksum
         integer execution_time_ms
     }
-    score_verification_logs {
-        bigint id PK
-        uuid user_id FK
-        varchar_10_ verified_by_type
-        uuid verified_by_id
-        integer score_at_verification
-        varchar_20_ tier_at_verification
-        numeric_12_2_ credit_limit_shown
-        varchar_15_ verification_method
-        inet ip_address
-        timestamp_with_time_zone created_at
-    }
     security_alerts {
         bigint id PK
         varchar_10_ entity_type
@@ -5492,37 +4047,18 @@ erDiagram
         timestamp_with_time_zone notified_at
         timestamp_with_time_zone created_at
     }
-    settlement_items {
-        integer id PK
-        integer settlement_id FK
-        uuid payment_id FK
-        numeric_10_2_ amount
-        timestamp_with_time_zone created_at
-    }
-    shop_account_manager {
-        uuid id PK
-        uuid shop_id FK
-        uuid manager_id FK
-        timestamp_with_time_zone assigned_at
-        varchar_20_ priority
-        varchar_20_ preferred_contact
-        text notes
-    }
-    shop_bank_accounts {
-        integer id PK
-        uuid shop_id FK
-        varchar_10_ account_type
-        varchar_100_ account_holder_name
-        varchar_50_ account_number
-        varchar_100_ bank_name
-        varchar_100_ branch_name
-        varchar_9_ routing_number
-        boolean is_primary
-        boolean is_verified
-        timestamp_with_time_zone verified_at
+    sessions {
+        varchar_255_ id PK
+        varchar_10_ actor_type
+        uuid actor_id
+        text device_info
+        inet ip_address
+        text user_agent
         boolean is_active
+        boolean remember_me
+        timestamp_with_time_zone expires_at
         timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
+        timestamp_with_time_zone last_activity
     }
     shop_customers {
         integer id PK
@@ -5542,41 +4078,6 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
-    shop_documents {
-        integer id PK
-        uuid shop_id FK
-        varchar_20_ document_type
-        varchar_255_ file_path
-        integer file_size
-        varchar_50_ mime_type
-        varchar_15_ verification_status
-        uuid verified_by
-        timestamp_with_time_zone verified_at
-        text rejection_reason
-        timestamp_with_time_zone created_at
-    }
-    shop_early_access {
-        uuid id PK
-        uuid shop_id FK
-        uuid feature_id FK
-        varchar_20_ status
-        integer feedback_rating
-        text feedback_text
-        timestamp_with_time_zone enrolled_at
-        timestamp_with_time_zone last_used_at
-    }
-    shop_sessions {
-        varchar_255_ id PK
-        uuid shop_id FK
-        text device_info
-        inet ip_address
-        text user_agent
-        boolean is_active
-        boolean remember_me
-        timestamp_with_time_zone expires_at
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone last_activity
-    }
     shop_settings {
         integer id PK
         uuid shop_id FK
@@ -5587,23 +4088,15 @@ erDiagram
         boolean allow_partial_payment
         integer min_credit_score_required
         boolean notification_email
-        boolean notification_sms
         boolean notification_push
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
-        integer sms_sent_this_month
-        date sms_reset_date
-        integer api_calls_this_month
-        date api_reset_date
-        integer exports_this_month
-        date exports_reset_date
         jsonb blocked_chats
     }
     shop_settlements {
         integer id PK
         varchar_20_ settlement_code
         uuid shop_id FK
-        integer shop_bank_account_id FK
         numeric_12_2_ total_amount
         numeric_10_2_ platform_fee
         numeric_12_2_ net_amount
@@ -5643,18 +4136,6 @@ erDiagram
         boolean is_active
         timestamp_with_time_zone created_at
     }
-    shop_working_hours {
-        integer id PK
-        uuid shop_id FK
-        varchar_10_ day_of_week
-        boolean is_open
-        time_without_time_zone open_time
-        time_without_time_zone close_time
-        time_without_time_zone break_start
-        time_without_time_zone break_end
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-    }
     shops {
         uuid id PK
         varchar_20_ shop_code
@@ -5664,7 +4145,6 @@ erDiagram
         varchar_255_ password_hash
         varchar_15_ shop_phone
         integer shop_type_id FK
-        integer address_id FK
         varchar_12_ tin_number
         varchar_50_ trade_license_no
         varchar_255_ shop_logo
@@ -5674,12 +4154,19 @@ erDiagram
         uuid approved_by
         timestamp_with_time_zone approved_at
         boolean email_verified
-        integer failed_login_attempts
-        timestamp_with_time_zone lockout_until
         timestamp_with_time_zone last_login
         inet last_login_ip
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
+        varchar_100_ address_division
+        varchar_100_ address_district
+        varchar_100_ address_thana
+        varchar_100_ address_post_office
+        text address_details
+        boolean address_verified
+        timestamp_with_time_zone address_verified_at
+        numeric_10_8_ shop_latitude
+        numeric_11_8_ shop_longitude
     }
     subscription_payments {
         integer id PK
@@ -5717,13 +4204,6 @@ erDiagram
         timestamp_with_time_zone updated_at
         integer max_staff_accounts
         integer max_sms_per_month
-        boolean has_advanced_analytics
-        boolean has_api_access
-        boolean has_export_feature
-        boolean has_multi_branch
-        boolean has_bulk_operations
-        boolean has_custom_reports
-        boolean has_dedicated_support
         integer priority_level
         text description
         boolean popular
@@ -5772,45 +4252,26 @@ erDiagram
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
-    system_settings {
-        integer id PK
-        varchar_100_ setting_key
-        text setting_value
-        varchar_10_ setting_type
-        varchar_50_ category
-        text description
-        boolean is_public
-        boolean is_editable
-        uuid updated_by FK
+    targeted_notifications {
+        uuid id PK
+        varchar_200_ title
+        text message
+        varchar_10_ target_type
+        jsonb target_criteria
+        jsonb channels
+        varchar_10_ priority
+        integer recipient_count
+        integer sent_count
+        integer failed_count
+        uuid created_by FK
+        varchar_15_ status
+        timestamp_with_time_zone completed_at
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
-    }
-    tier_feature_usage {
-        integer id PK
-        uuid shop_id FK
-        varchar_50_ feature_key
-        integer usage_count
-        integer usage_limit
-        timestamp_with_time_zone last_reset_at
-        varchar_20_ reset_period
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-    }
-    tier_upgrade_history {
-        integer id PK
-        uuid shop_id FK
-        integer from_plan_id FK
-        integer to_plan_id FK
-        varchar_20_ change_type
-        numeric_10_2_ prorate_amount
-        date effective_date
-        text reason
-        varchar_20_ initiated_by
-        timestamp_with_time_zone created_at
     }
     transaction_logs {
         bigint id PK
-        varchar_15_ entity_type
+        varchar_20_ entity_type
         uuid entity_id
         varchar_50_ action
         varchar_50_ old_status
@@ -5822,34 +4283,19 @@ erDiagram
         inet ip_address
         text description
         timestamp_with_time_zone created_at
-    }
-    user_audit_log {
-        bigint id PK
-        varchar_10_ operation
-        uuid user_id
-        varchar_255_ user_email
-        varchar_15_ user_phone
-        varchar_30_ user_status
-        jsonb old_data
-        jsonb new_data
-        timestamp_with_time_zone changed_at
-        text changed_by
-        inet client_ip
-        text application_name
-    }
-    user_bank_accounts {
-        integer id PK
+        uuid shop_id FK
         uuid user_id FK
-        varchar_10_ account_type
-        varchar_100_ account_holder_name
-        varchar_50_ account_number
-        varchar_100_ bank_name
-        varchar_100_ branch_name
-        varchar_9_ routing_number
-        boolean is_primary
+    }
+    user_addresses {
+        uuid user_id PK
+        varchar_9_ address_type PK
+        varchar_100_ division
+        varchar_100_ district
+        varchar_100_ thana
+        varchar_100_ post_office
+        text detailed_address
         boolean is_verified
         timestamp_with_time_zone verified_at
-        boolean is_active
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
     }
@@ -5863,65 +4309,6 @@ erDiagram
         timestamp_with_time_zone calculated_at
         timestamp_with_time_zone created_at
     }
-    user_devices {
-        integer id PK
-        uuid user_id FK
-        varchar_100_ device_name
-        varchar_10_ device_type
-        varchar_50_ device_os
-        varchar_255_ device_token
-        varchar_255_ push_token
-        varchar_50_ browser
-        inet ip_address
-        boolean is_trusted
-        timestamp_with_time_zone last_active_at
-        boolean is_active
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-    }
-    user_documents {
-        integer id PK
-        uuid user_id FK
-        varchar_15_ document_type
-        varchar_255_ file_path
-        integer file_size
-        varchar_50_ mime_type
-        varchar_15_ verification_status
-        uuid verified_by
-        timestamp_with_time_zone verified_at
-        text rejection_reason
-        timestamp_with_time_zone created_at
-    }
-    user_preferences {
-        integer id PK
-        uuid user_id FK
-        varchar_5_ language
-        char_3_ currency
-        boolean notification_email
-        boolean notification_sms
-        boolean notification_push
-        boolean notification_due_reminder
-        boolean notification_payment_confirm
-        boolean notification_score_update
-        boolean notification_loan_updates
-        boolean notification_promotional
-        boolean dark_mode
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-        jsonb blocked_chats
-    }
-    user_sessions {
-        varchar_255_ id PK
-        uuid user_id FK
-        text device_info
-        inet ip_address
-        text user_agent
-        boolean is_active
-        boolean remember_me
-        timestamp_with_time_zone expires_at
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone last_activity
-    }
     users {
         uuid id PK
         varchar_50_ username
@@ -5932,8 +4319,6 @@ erDiagram
         varchar_50_ last_name
         varchar_10_ gender
         date date_of_birth
-        integer present_address_id FK
-        integer permanent_address_id FK
         varchar_17_ nid_number
         varchar_255_ profile_photo
         varchar_255_ qr_code
@@ -5943,8 +4328,6 @@ erDiagram
         boolean email_verified
         boolean phone_verified
         boolean nid_verified
-        integer failed_login_attempts
-        timestamp_with_time_zone lockout_until
         timestamp_with_time_zone last_login
         inet last_login_ip
         timestamp_with_time_zone deleted_at
@@ -5953,45 +4336,33 @@ erDiagram
         varchar_255_ cover_photo
         boolean terms_accepted
     }
-    admins ||--o{ admin_audit_logs : "admin_id"
-    admins ||--o{ admin_sessions : "admin_id"
     admins ||--o{ admins : "created_by"
     admins ||--o{ announcements : "created_by"
-    admins ||--o{ api_keys : "created_by"
-    api_keys ||--o{ api_request_logs : "key_id"
-    banks ||--o{ bank_commissions : "bank_id"
-    loans ||--o{ bank_commissions : "loan_id"
-    banks ||--o{ bank_sessions : "bank_id"
-    banks ||--o{ bank_settings : "bank_id"
-    admins ||--o{ blacklist : "blacklisted_by"
-    admins ||--o{ commission_rates : "created_by"
+    admins ||--o{ app_config : "last_modified_by"
+    admins ||--o{ blocked_entities : "blacklisted_by"
     messages ||--o{ conversations : "last_message_id"
     coupons ||--o{ coupon_usages : "coupon_id"
     dues ||--o{ coupon_usages : "due_id"
-    pos_sales ||--o{ coupon_usages : "sale_id"
+    sales ||--o{ coupon_usages : "sale_id"
     users ||--o{ coupon_usages : "user_id"
     shops ||--o{ coupons : "shop_id"
-    admins ||--o{ credit_score_config : "last_modified_by"
-    admins ||--o{ credit_score_config_history : "changed_by"
-    credit_score_config ||--o{ credit_score_config_history : "config_id"
     admins ||--o{ credit_score_disputes : "resolved_by"
     users ||--o{ credit_score_disputes : "user_id"
     users ||--o{ credit_score_history : "user_id"
     users ||--o{ credit_scores : "user_id"
-    shops ||--o{ custom_report_history : "shop_id"
-    custom_report_templates ||--o{ custom_report_history : "template_id"
-    shops ||--o{ custom_report_templates : "shop_id"
     disputes ||--o{ dispute_messages : "dispute_id"
     admins ||--o{ disputes : "assigned_to"
     admins ||--o{ disputes : "resolved_by"
-    dues ||--o{ due_items : "due_id"
-    products ||--o{ due_items : "product_id"
+    admins ||--o{ documents : "verified_by"
+    sales ||--o{ dues : "sale_id"
     shops ||--o{ dues : "shop_id"
     users ||--o{ dues : "user_id"
+    admins ||--o{ email_campaigns : "created_by"
+    email_campaigns ||--o{ email_queue : "campaign_id"
     loans ||--o{ emi_schedules : "loan_id"
     support_ticket_categories ||--o{ faqs : "category_id"
-    admins ||--o{ feature_flags : "created_by"
-    report_definitions ||--o{ generated_reports : "report_id"
+    users ||--o{ held_carts : "customer_id"
+    shops ||--o{ held_carts : "shop_id"
     products ||--o{ inventory : "product_id"
     shops ||--o{ inventory : "shop_id"
     product_variants ||--o{ inventory : "variant_id"
@@ -6005,7 +4376,6 @@ erDiagram
     shops ||--o{ loan_applications : "shop_id"
     users ||--o{ loan_applications : "user_id"
     loans ||--o{ loan_disbursements : "loan_id"
-    shop_bank_accounts ||--o{ loan_disbursements : "shop_bank_account_id"
     shops ||--o{ loan_disbursements : "shop_id"
     banks ||--o{ loan_products : "bank_id"
     emi_schedules ||--o{ loan_repayments : "emi_id"
@@ -6016,51 +4386,36 @@ erDiagram
     shops ||--o{ loans : "shop_id"
     users ||--o{ loans : "user_id"
     conversations ||--o{ messages : "conversation_id"
-    payments ||--o{ payment_receipts : "payment_id"
     dues ||--o{ payments : "due_id"
+    sales ||--o{ payments : "sale_id"
     shops ||--o{ payments : "shop_id"
     users ||--o{ payments : "user_id"
-    users ||--o{ pos_held_transactions : "customer_id"
-    shops ||--o{ pos_held_transactions : "shop_id"
-    dues ||--o{ pos_payments : "due_id"
-    pos_sales ||--o{ pos_payments : "sale_id"
-    products ||--o{ pos_sale_items : "product_id"
-    pos_sales ||--o{ pos_sale_items : "sale_id"
-    product_variants ||--o{ pos_sale_items : "variant_id"
-    shops ||--o{ pos_sales : "shop_id"
-    users ||--o{ pos_sales : "user_id"
+    subscription_plans ||--o{ plan_change_history : "from_plan_id"
+    shops ||--o{ plan_change_history : "shop_id"
+    subscription_plans ||--o{ plan_change_history : "to_plan_id"
+    shops ||--o{ plan_feature_usage : "shop_id"
     product_categories ||--o{ product_categories : "parent_category_id"
     shops ||--o{ product_categories : "shop_id"
     products ||--o{ product_images : "product_id"
     products ||--o{ product_variants : "product_id"
     product_categories ||--o{ products : "category_id"
     shops ||--o{ products : "shop_id"
-    reviews ||--o{ review_reports : "review_id"
-    admins ||--o{ review_reports : "reviewed_by"
     dues ||--o{ reviews : "due_id"
+    products ||--o{ sale_items : "product_id"
+    sales ||--o{ sale_items : "sale_id"
+    product_variants ||--o{ sale_items : "variant_id"
+    users ||--o{ sales : "cashier_id"
+    shops ||--o{ sales : "shop_id"
+    users ||--o{ sales : "user_id"
     shops ||--o{ saved_shops : "shop_id"
     users ||--o{ saved_shops : "user_id"
-    scheduled_jobs ||--o{ scheduled_job_logs : "job_id"
-    users ||--o{ score_verification_logs : "user_id"
     admins ||--o{ security_alerts : "resolved_by"
-    payments ||--o{ settlement_items : "payment_id"
-    shop_settlements ||--o{ settlement_items : "settlement_id"
-    account_managers ||--o{ shop_account_manager : "manager_id"
-    shops ||--o{ shop_account_manager : "shop_id"
-    shops ||--o{ shop_bank_accounts : "shop_id"
     shops ||--o{ shop_customers : "shop_id"
     users ||--o{ shop_customers : "user_id"
-    shops ||--o{ shop_documents : "shop_id"
-    early_access_features ||--o{ shop_early_access : "feature_id"
-    shops ||--o{ shop_early_access : "shop_id"
-    shops ||--o{ shop_sessions : "shop_id"
     shops ||--o{ shop_settings : "shop_id"
-    shop_bank_accounts ||--o{ shop_settlements : "shop_bank_account_id"
     shops ||--o{ shop_settlements : "shop_id"
     subscription_plans ||--o{ shop_subscriptions : "plan_id"
     shops ||--o{ shop_subscriptions : "shop_id"
-    shops ||--o{ shop_working_hours : "shop_id"
-    addresses ||--o{ shops : "address_id"
     users ||--o{ shops : "owner_id"
     shop_types ||--o{ shops : "shop_type_id"
     subscription_plans ||--o{ subscription_payments : "plan_id"
@@ -6070,20 +4425,12 @@ erDiagram
     support_tickets ||--o{ support_ticket_replies : "ticket_id"
     admins ||--o{ support_tickets : "assigned_to"
     support_ticket_categories ||--o{ support_tickets : "category_id"
-    admins ||--o{ system_settings : "updated_by"
-    shops ||--o{ tier_feature_usage : "shop_id"
-    subscription_plans ||--o{ tier_upgrade_history : "from_plan_id"
-    shops ||--o{ tier_upgrade_history : "shop_id"
-    subscription_plans ||--o{ tier_upgrade_history : "to_plan_id"
-    users ||--o{ user_bank_accounts : "user_id"
+    admins ||--o{ targeted_notifications : "created_by"
+    shops ||--o{ transaction_logs : "shop_id"
+    users ||--o{ transaction_logs : "user_id"
+    users ||--o{ user_addresses : "user_id"
     credit_score_factors ||--o{ user_credit_factors : "factor_id"
     users ||--o{ user_credit_factors : "user_id"
-    users ||--o{ user_devices : "user_id"
-    users ||--o{ user_documents : "user_id"
-    users ||--o{ user_preferences : "user_id"
-    users ||--o{ user_sessions : "user_id"
-    addresses ||--o{ users : "permanent_address_id"
-    addresses ||--o{ users : "present_address_id"
     users ||--o{ users : "referred_by"
 ```
 

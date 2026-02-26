@@ -318,8 +318,8 @@ const getSessions = asyncHandler(async (req, res) => {
 
     const sessions = await db.manyOrNone(
         `SELECT id, device_info, ip_address, user_agent, created_at, last_activity
-         FROM user_sessions
-         WHERE user_id = $1 AND is_active = TRUE AND expires_at > NOW()
+         FROM sessions
+         WHERE actor_type = 'USER' AND actor_id = $1 AND is_active = TRUE AND expires_at > NOW()
          ORDER BY last_activity DESC`,
         [req.user.id],
     );
@@ -339,7 +339,7 @@ const revokeSession = asyncHandler(async (req, res) => {
     const {db} = require("../../../config/database");
 
     const result = await db.result(
-        "UPDATE user_sessions SET is_active = FALSE WHERE id = $1 AND user_id = $2",
+        "UPDATE sessions SET is_active = FALSE WHERE id = $1 AND actor_type = 'USER' AND actor_id = $2",
         [sessionId, req.user.id],
     );
 

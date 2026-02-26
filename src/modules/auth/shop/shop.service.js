@@ -326,37 +326,32 @@ class ShopService {
                 ],
             );
 
-            // Create shop address using polymorphic addresses table
-            const address = await t.one(
-                `INSERT INTO addresses (
-                    entity_type, entity_id,
-                    division, district, thana, post_office, 
-                    detailed_address
-                ) VALUES ('SHOP', $1, $2, $3, $4, $5, $6)
-                RETURNING id`,
+            // Store address fields directly on the shops row
+            await t.none(
+                `UPDATE shops SET
+                    address_division    = $1,
+                    address_district    = $2,
+                    address_thana       = $3,
+                    address_post_office = $4,
+                    address_details     = $5
+                 WHERE id = $6`,
                 [
-                    newShop.id,
                     parsedAddress.division,
                     parsedAddress.district,
                     parsedAddress.thana,
                     parsedAddress.post_office || null,
                     parsedAddress.detailed_address,
+                    newShop.id,
                 ],
             );
-
-            // Link address to shop
-            await t.none(`UPDATE shops SET address_id = $1 WHERE id = $2`, [
-                address.id,
-                newShop.id,
-            ]);
 
             // Store documents in shop_documents table
             const tradeLicenseFile = files.trade_license_doc[0];
             const tinCertFile = files.tin_certificate_doc[0];
 
             await t.none(
-                `INSERT INTO shop_documents (shop_id, document_type, file_path, file_size, mime_type)
-                 VALUES ($1, 'TRADE_LICENSE', $2, $3, $4)`,
+                `INSERT INTO documents (entity_type, entity_id, document_type, file_path, file_size, mime_type)
+                 VALUES ('SHOP', $1, 'TRADE_LICENSE', $2, $3, $4)`,
                 [
                     newShop.id,
                     tradeLicenseFile.cloudinaryUrl || tradeLicenseFile.path,
@@ -366,8 +361,8 @@ class ShopService {
             );
 
             await t.none(
-                `INSERT INTO shop_documents (shop_id, document_type, file_path, file_size, mime_type)
-                 VALUES ($1, 'TIN_CERTIFICATE', $2, $3, $4)`,
+                `INSERT INTO documents (entity_type, entity_id, document_type, file_path, file_size, mime_type)
+                 VALUES ('SHOP', $1, 'TIN_CERTIFICATE', $2, $3, $4)`,
                 [
                     newShop.id,
                     tinCertFile.cloudinaryUrl || tinCertFile.path,
@@ -548,10 +543,11 @@ class ShopService {
 
         // Find shop by email or phone
         const shop = await db.oneOrNone(
-            `SELECT id, shop_name, shop_email as business_email, shop_phone as business_phone, password_hash,
-                    status, email_verified as is_email_verified, failed_login_attempts, lockout_until
-             FROM shops 
-             WHERE (shop_email = $1 OR shop_phone = $1)`,
+            `SELECT s.id, s.shop_name, s.shop_email AS business_email, s.shop_phone AS business_phone, s.password_hash,
+                    s.status, s.email_verified AS is_email_verified, al.failed_attempts, al.locked_until
+             FROM shops s
+             LEFT JOIN account_lockouts al ON al.entity_type = 'SHOP' AND al.entity_id = s.id
+             WHERE (s.shop_email = $1 OR s.shop_phone = $1)`,
             [identifier.toLowerCase()],
         );
 
@@ -560,9 +556,9 @@ class ShopService {
         }
 
         // Check if account is locked
-        if (shop.lockout_until && new Date(shop.lockout_until) > new Date()) {
+        if (shop.locked_until && new Date(shop.locked_until) > new Date()) {
             const remainingMinutes = Math.ceil(
-                (new Date(shop.lockout_until) - new Date()) / 60000,
+                (new Date(shop.locked_until) - new Date()) / 60000,
             );
             throw ApiError.forbidden(
                 `Account is locked. Try again in ${remainingMinutes} minutes.`,
@@ -577,21 +573,26 @@ class ShopService {
         if (!isValidPassword) {
             // Increment failed attempts
             await db.none(
-                `UPDATE shops 
-                 SET failed_login_attempts = failed_login_attempts + 1,
-                     lockout_until = CASE 
-                         WHEN failed_login_attempts + 1 >= $2 
-                         THEN NOW() + INTERVAL '${SHOP_LOCKOUT_MINUTES} minutes'
-                         ELSE lockout_until 
-                     END
-                 WHERE id = $1`,
+                `INSERT INTO account_lockouts (entity_type, entity_id, failed_attempts, locked_until, last_failed_at, updated_at)
+                 VALUES ('SHOP', $1, 1,
+                   CASE WHEN 1 >= $2 THEN NOW() + INTERVAL '${SHOP_LOCKOUT_MINUTES} minutes' ELSE NULL END,
+                   NOW(), NOW())
+                 ON CONFLICT (entity_type, entity_id) DO UPDATE SET
+                   failed_attempts = account_lockouts.failed_attempts + 1,
+                   locked_until    = CASE
+                     WHEN account_lockouts.failed_attempts + 1 >= $2
+                     THEN NOW() + INTERVAL '${SHOP_LOCKOUT_MINUTES} minutes'
+                     ELSE account_lockouts.locked_until
+                   END,
+                   last_failed_at  = NOW(),
+                   updated_at      = NOW()`,
                 [shop.id, SHOP_MAX_FAILED_ATTEMPTS],
             );
 
             // Log failed login attempt
             await this.logLoginEvent(shop.id, "LOGIN_FAILED", ip, device_info, {
                 reason: "Invalid password",
-                attempt_count: shop.failed_login_attempts + 1,
+                attempt_count: (shop.failed_attempts || 0) + 1,
             });
 
             throw ApiError.unauthorized("Invalid credentials");
@@ -628,7 +629,7 @@ class ShopService {
 
         // Reset failed attempts on successful password
         await db.none(
-            "UPDATE shops SET failed_login_attempts = 0, lockout_until = NULL WHERE id = $1",
+            "DELETE FROM account_lockouts WHERE entity_type = 'SHOP' AND entity_id = $1",
             [shop.id],
         );
 
@@ -727,8 +728,8 @@ class ShopService {
             );
 
             await db.none(
-                `INSERT INTO shop_sessions (id, shop_id, ip_address, user_agent, expires_at)
-                VALUES ($1, $2, $3, $4, $5)`,
+                `INSERT INTO sessions (id, actor_type, actor_id, ip_address, user_agent, expires_at)
+                VALUES ($1, 'SHOP', $2, $3, $4, $5)`,
                 [sessionToken, shop.id, ip, userAgent, expiresAt],
             );
 
@@ -808,7 +809,7 @@ class ShopService {
         if (refreshToken) {
             // Invalidate all sessions for security (or specific session if tracked)
             await db.none(
-                "UPDATE shop_sessions SET is_active = FALSE WHERE shop_id = $1",
+                "UPDATE sessions SET is_active = FALSE WHERE actor_type = 'SHOP' AND actor_id = $1",
                 [shopId],
             );
         }
@@ -825,8 +826,8 @@ class ShopService {
     static async getSessions(shopId) {
         const sessions = await db.manyOrNone(
             `SELECT id, device_info, ip_address, user_agent, created_at, last_activity
-             FROM shop_sessions
-             WHERE shop_id = $1 AND is_active = TRUE AND expires_at > NOW()
+             FROM sessions
+             WHERE actor_type = 'SHOP' AND actor_id = $1 AND is_active = TRUE AND expires_at > NOW()
              ORDER BY last_activity DESC`,
             [shopId],
         );
@@ -838,7 +839,7 @@ class ShopService {
      */
     static async revokeSession(shopId, sessionId) {
         const result = await db.result(
-            "DELETE FROM shop_sessions WHERE id = $1 AND shop_id = $2",
+            "DELETE FROM sessions WHERE id = $1 AND actor_type = 'SHOP' AND actor_id = $2",
             [sessionId, shopId],
         );
 
@@ -878,14 +879,14 @@ class ShopService {
 
         // Invalidate old tokens
         await db.none(
-            "UPDATE password_resets SET is_used = TRUE WHERE entity_type = 'SHOP' AND entity_id = $1",
+            "UPDATE otp_verifications SET is_used = TRUE WHERE entity_type = 'SHOP' AND entity_id = $1 AND purpose = 'RESET_TOKEN'",
             [shop.id],
         );
 
-        // Store token in Generic password_resets
+        // Store token in otp_verifications
         await db.none(
-            `INSERT INTO password_resets (entity_type, entity_id, token, expires_at)
-             VALUES ('SHOP', $1, $2, $3)`,
+            `INSERT INTO otp_verifications (entity_type, entity_id, code, expires_at, purpose, channel)
+             VALUES ('SHOP', $1, $2, $3, 'RESET_TOKEN', 'EMAIL')`,
             [shop.id, hashedToken, expiry],
         );
 
@@ -922,11 +923,11 @@ class ShopService {
 
         const hashedToken = this.hashToken(token);
 
-        // Verify token in password_resets
+        // Verify token in otp_verifications
         const reset = await db.oneOrNone(
             `SELECT id, entity_id as shop_id
-             FROM password_resets
-             WHERE token = $1 AND entity_type = 'SHOP' AND is_used = false AND expires_at > NOW()`,
+             FROM otp_verifications
+             WHERE code = $1 AND entity_type = 'SHOP' AND purpose = 'RESET_TOKEN' AND is_used = false AND expires_at > NOW()`,
             [hashedToken],
         );
 
@@ -951,13 +952,14 @@ class ShopService {
                 reset.shop_id,
             ]);
             await t.none(
-                "UPDATE password_resets SET is_used = true WHERE id = $1",
+                "UPDATE otp_verifications SET is_used = true WHERE id = $1",
                 [reset.id],
             );
             // Invalidate all sessions
-            await t.none("DELETE FROM shop_sessions WHERE shop_id = $1", [
-                reset.shop_id,
-            ]);
+            await t.none(
+                "DELETE FROM sessions WHERE actor_type = 'SHOP' AND actor_id = $1",
+                [reset.shop_id],
+            );
         });
 
         logger.info(`Shop password reset completed: ${reset.shop_id}`);

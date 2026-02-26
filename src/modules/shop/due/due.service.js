@@ -127,7 +127,7 @@ class ShopDueService {
             const tierLimit = await db.result(
                 `SELECT ctb.credit_limit 
          FROM credit_scores cs
-         JOIN credit_tier_benefits ctb ON ctb.tier_name = cs.score_tier
+         JOIN credit_tiers ctb ON ctb.tier_name = cs.score_tier
          WHERE cs.user_id = $1`,
                 [user_id],
             );
@@ -161,12 +161,28 @@ class ShopDueService {
         try {
             await client.query("BEGIN");
 
-            // Create due
+            // Create a standalone sales record (unifies dues with POS sales)
+            const saleCode =
+                "SD-" +
+                Date.now().toString(36).toUpperCase() +
+                Math.random().toString(36).substring(2, 5).toUpperCase();
+            const saleResult = await client.query(
+                `INSERT INTO sales (
+          sale_code, shop_id, user_id,
+          subtotal, discount_amount, discount_type, tax_amount, total_amount,
+          payment_status, sale_status, notes, sale_type
+        ) VALUES ($1, $2, $3, $4, 0, 'FIXED', 0, $4, 'DUE', 'COMPLETED', $5, 'STANDALONE_DUE')
+        RETURNING id`,
+                [saleCode, shopId, user_id, amount, description],
+            );
+            const saleId = saleResult.rows[0].id;
+
+            // Create due linked to the sales record
             const dueResult = await client.query(
                 `INSERT INTO dues (
           due_code, shop_id, user_id, original_amount, current_balance,
-          total_amount, description, due_date, grace_period_days, status
-        ) VALUES ($1, $2, $3, $4, $4, $4, $5, $6, $7, 'PENDING_APPROVAL')
+          total_amount, description, due_date, grace_period_days, status, sale_id
+        ) VALUES ($1, $2, $3, $4, $4, $4, $5, $6, $7, 'PENDING_APPROVAL', $8)
         RETURNING *`,
                 [
                     dueCode,
@@ -176,19 +192,22 @@ class ShopDueService {
                     description,
                     finalDueDate,
                     grace_period_days,
+                    saleId,
                 ],
             );
 
             const due = dueResult.rows[0];
 
-            // Create due items if provided
+            // Insert items into sale_items (unified table)
             if (items.length > 0) {
                 for (const item of items) {
                     await client.query(
-                        `INSERT INTO due_items (due_id, product_id, item_name, quantity, unit_price, total_price)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
+                        `INSERT INTO sale_items (
+             sale_id, product_id, product_name,
+             quantity, unit_price, discount_amount, tax_amount, total_price
+           ) VALUES ($1, $2, $3, $4, $5, 0, 0, $6)`,
                         [
-                            due.id,
+                            saleId,
                             item.product_id || null,
                             item.item_name,
                             item.quantity,
@@ -368,7 +387,9 @@ class ShopDueService {
         d.is_overdue, d.overdue_days, d.created_at, d.paid_at,
         u.id as user_id, u.first_name, u.last_name, u.username,
         u.phone, u.profile_photo,
-        (SELECT COUNT(*) FROM due_items di WHERE di.due_id = d.id) as item_count,
+        (SELECT COUNT(*) FROM sale_items si
+           JOIN sales s2 ON s2.id = si.sale_id
+           WHERE s2.id = d.sale_id) as item_count,
         (SELECT COALESCE(SUM(p.amount), 0) FROM payments p WHERE p.due_id = d.id AND p.status = 'COMPLETED') as paid_amount
       FROM dues d
       JOIN users u ON u.id = d.user_id
@@ -444,26 +465,26 @@ class ShopDueService {
 
         const due = dueResult.rows[0];
 
-        // Get due items
+        // Get due items (via the linked sale_items record)
         const itemsResult = await db.result(
             `SELECT 
-        di.id, di.product_id, di.item_name, di.quantity, 
-        di.unit_price, di.total_price,
+        si.id, si.product_id, si.product_name as item_name, si.quantity, 
+        si.unit_price, si.total_price,
         p.product_name, p.barcode
-      FROM due_items di
-      LEFT JOIN products p ON p.id = di.product_id
-      WHERE di.due_id = $1
-      ORDER BY di.id`,
-            [dueId],
+      FROM sale_items si
+      LEFT JOIN products p ON p.id = si.product_id
+      WHERE si.sale_id = $1
+      ORDER BY si.id`,
+            [due.sale_id],
         );
 
-        // Get payment history
+        // Get payment history (DUE_REPAYMENT entries)
         const paymentsResult = await db.result(
             `SELECT 
         id, payment_code, amount, payment_method, payment_type,
         status, marked_by, notes, created_at, verified_at
       FROM payments
-      WHERE due_id = $1
+      WHERE due_id = $1 AND payment_type = 'DUE_REPAYMENT'
       ORDER BY created_at DESC`,
             [dueId],
         );
@@ -591,12 +612,12 @@ class ShopDueService {
         try {
             await client.query("BEGIN");
 
-            // Create payment record
+            // Create payment record in unified payments table
             const paymentResult = await client.query(
                 `INSERT INTO payments (
           payment_code, due_id, user_id, shop_id, amount, 
           payment_method, payment_type, status, marked_by, notes, verified_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, 'PARTIAL', 'COMPLETED', 'SHOP', $7, NOW())
+        ) VALUES ($1, $2, $3, $4, $5, $6, 'DUE_REPAYMENT', 'COMPLETED', 'SHOP', $7, NOW())
         RETURNING *`,
                 [
                     paymentCode,

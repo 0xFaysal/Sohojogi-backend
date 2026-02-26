@@ -69,9 +69,11 @@ class AdminService {
 
         // Find admin by email only (no phone login for admins)
         const admin = await db.oneOrNone(
-            `SELECT id, username, full_name, email, password_hash, role,
-                    status, failed_login_attempts, lockout_until
-             FROM admins WHERE email = $1`,
+            `SELECT a.id, a.username, a.full_name, a.email, a.password_hash, a.role,
+                    a.status, al.failed_attempts, al.locked_until
+             FROM admins a
+             LEFT JOIN account_lockouts al ON al.entity_type = 'ADMIN' AND al.entity_id = a.id
+             WHERE a.email = $1`,
             [email.toLowerCase()],
         );
 
@@ -87,9 +89,9 @@ class AdminService {
         }
 
         // Check if account is locked
-        if (admin.lockout_until && new Date(admin.lockout_until) > new Date()) {
+        if (admin.locked_until && new Date(admin.locked_until) > new Date()) {
             const remainingMinutes = Math.ceil(
-                (new Date(admin.lockout_until) - new Date()) / 60000,
+                (new Date(admin.locked_until) - new Date()) / 60000,
             );
             await this.logSecurityEvent(admin.id, "LOGIN_BLOCKED_LOCKOUT", ip);
             throw ApiError.forbidden(
@@ -104,14 +106,19 @@ class AdminService {
         );
         if (!isValidPassword) {
             await db.none(
-                `UPDATE admins 
-                 SET failed_login_attempts = failed_login_attempts + 1,
-                     lockout_until = CASE 
-                         WHEN failed_login_attempts + 1 >= $2 
-                         THEN NOW() + INTERVAL '${ADMIN_LOCKOUT_MINUTES} minutes'
-                         ELSE lockout_until 
-                     END
-                 WHERE id = $1`,
+                `INSERT INTO account_lockouts (entity_type, entity_id, failed_attempts, locked_until, last_failed_at, updated_at)
+                 VALUES ('ADMIN', $1, 1,
+                   CASE WHEN 1 >= $2 THEN NOW() + INTERVAL '${ADMIN_LOCKOUT_MINUTES} minutes' ELSE NULL END,
+                   NOW(), NOW())
+                 ON CONFLICT (entity_type, entity_id) DO UPDATE SET
+                   failed_attempts = account_lockouts.failed_attempts + 1,
+                   locked_until    = CASE
+                     WHEN account_lockouts.failed_attempts + 1 >= $2
+                     THEN NOW() + INTERVAL '${ADMIN_LOCKOUT_MINUTES} minutes'
+                     ELSE account_lockouts.locked_until
+                   END,
+                   last_failed_at  = NOW(),
+                   updated_at      = NOW()`,
                 [admin.id, ADMIN_MAX_FAILED_ATTEMPTS],
             );
 
@@ -133,7 +140,7 @@ class AdminService {
 
         // Reset failed attempts
         await db.none(
-            "UPDATE admins SET failed_login_attempts = 0, lockout_until = NULL WHERE id = $1",
+            "DELETE FROM account_lockouts WHERE entity_type = 'ADMIN' AND entity_id = $1",
             [admin.id],
         );
 
@@ -194,8 +201,8 @@ class AdminService {
         );
 
         await db.none(
-            `INSERT INTO admin_sessions (id, admin_id, ip_address, user_agent, expires_at)
-             VALUES ($1, $2, $3, $4, $5)`,
+            `INSERT INTO sessions (id, actor_type, actor_id, ip_address, user_agent, expires_at)
+             VALUES ($1, 'ADMIN', $2, $3, $4, $5)`,
             [hashedSessionToken, admin_id, ip, userAgent, expiresAt],
         );
 
@@ -268,38 +275,12 @@ class AdminService {
 
     static async logSecurityEvent(adminId, eventType, ip, details = null) {
         try {
-            // Map event types to valid action_type and target_type for admin_audit_logs
-            // action_type: LOGIN, LOGOUT, CREATE, UPDATE, DELETE, APPROVE, REJECT, SUSPEND, RESOLVE, EXPORT
-            // target_type: USER, SHOP, BANK, ADMIN, DISPUTE, SETTING, LOAN, TRANSACTION
-            const actionMap = {
-                LOGIN_FAILED_UNKNOWN_EMAIL: {action: "LOGIN", target: "ADMIN"},
-                LOGIN_BLOCKED_LOCKOUT: {action: "LOGIN", target: "ADMIN"},
-                LOGIN_FAILED_WRONG_PASSWORD: {action: "LOGIN", target: "ADMIN"},
-                LOGIN_BLOCKED_INACTIVE: {action: "LOGIN", target: "ADMIN"},
-                LOGIN_2FA_SENT: {action: "LOGIN", target: "ADMIN"},
-                LOGIN_SUCCESS: {action: "LOGIN", target: "ADMIN"},
-                LOGOUT: {action: "LOGOUT", target: "ADMIN"},
-                PASSWORD_CHANGED: {action: "UPDATE", target: "ADMIN"},
-                SESSION_REVOKED: {action: "DELETE", target: "ADMIN"},
-                ADMIN_CREATED: {action: "CREATE", target: "ADMIN"},
-                ADMIN_UPDATED: {action: "UPDATE", target: "ADMIN"},
-                SHOP_APPROVED: {action: "APPROVE", target: "SHOP"},
-                SHOP_REJECTED: {action: "REJECT", target: "SHOP"},
-                BANK_CREATED: {action: "CREATE", target: "BANK"},
-            };
-
-            const mapped = actionMap[eventType] || {
-                action: eventType.substring(0, 15),
-                target: "ADMIN",
-            };
-
             await db.none(
-                `INSERT INTO admin_audit_logs (admin_id, action_type, target_type, ip_address, description, created_at)
-                 VALUES ($1, $2, $3, $4, $5, NOW())`,
+                `INSERT INTO audit_trails (actor_type, actor_id, action, entity_type, ip_address, reason, created_at)
+                 VALUES ('ADMIN', $1, $2, 'ADMIN', $3, $4, NOW())`,
                 [
                     adminId,
-                    mapped.action,
-                    mapped.target,
+                    eventType,
                     ip,
                     details ? JSON.stringify(details) : null,
                 ],
@@ -341,9 +322,10 @@ class AdminService {
                 adminId,
             ]);
             // Invalidate all sessions for security
-            await t.none("DELETE FROM admin_sessions WHERE admin_id = $1", [
-                adminId,
-            ]);
+            await t.none(
+                "DELETE FROM sessions WHERE actor_type = 'ADMIN' AND actor_id = $1",
+                [adminId],
+            );
         });
 
         await this.logSecurityEvent(adminId, "PASSWORD_CHANGED", ip);
@@ -407,7 +389,7 @@ class AdminService {
     static async logout(adminId, refreshToken, ip) {
         // Invalidate all sessions for this admin
         await db.none(
-            "UPDATE admin_sessions SET is_active = FALSE WHERE admin_id = $1",
+            "UPDATE sessions SET is_active = FALSE WHERE actor_type = 'ADMIN' AND actor_id = $1",
             [adminId],
         );
 
@@ -426,8 +408,8 @@ class AdminService {
     static async getSessions(adminId) {
         const sessions = await db.manyOrNone(
             `SELECT id, device_info, ip_address, user_agent, created_at, last_activity
-             FROM admin_sessions
-             WHERE admin_id = $1 AND is_active = TRUE AND expires_at > NOW()
+             FROM sessions
+             WHERE actor_type = 'ADMIN' AND actor_id = $1 AND is_active = TRUE AND expires_at > NOW()
              ORDER BY last_activity DESC`,
             [adminId],
         );
@@ -440,7 +422,7 @@ class AdminService {
      */
     static async revokeSession(adminId, sessionId, ip) {
         const result = await db.result(
-            "DELETE FROM admin_sessions WHERE id = $1 AND admin_id = $2",
+            "DELETE FROM sessions WHERE id = $1 AND actor_type = 'ADMIN' AND actor_id = $2",
             [sessionId, adminId],
         );
 
@@ -620,11 +602,12 @@ class AdminService {
                     st.type_name as shop_type,
                     u.first_name as owner_first_name, u.last_name as owner_last_name,
                     u.email as owner_email, u.phone as owner_phone,
-                    a.division, a.district, a.thana
+                    s.address_division AS division,
+                    s.address_district AS district,
+                    s.address_thana    AS thana
              FROM shops s
              JOIN shop_types st ON st.id = s.shop_type_id
              JOIN users u ON u.id = s.owner_id
-             LEFT JOIN addresses a ON a.id = s.address_id
              WHERE s.status = 'EMAIL_VERIFIED' AND s.email_verified = true
              ORDER BY s.created_at ASC
              LIMIT $1 OFFSET $2`,
@@ -812,16 +795,16 @@ class AdminService {
         const offset = (page - 1) * limit;
 
         const logs = await db.manyOrNone(
-            `SELECT action_type as event_type, ip_address, description as details, created_at
-             FROM admin_audit_logs 
-             WHERE admin_id = $1
+            `SELECT action as event_type, entity_type, entity_id, ip_address, reason as details, created_at
+             FROM audit_trails
+             WHERE actor_type = 'ADMIN' AND actor_id = $1
              ORDER BY created_at DESC
              LIMIT $2 OFFSET $3`,
             [adminId, limit, offset],
         );
 
         const total = await db.one(
-            "SELECT COUNT(*) as count FROM admin_audit_logs WHERE admin_id = $1",
+            "SELECT COUNT(*) as count FROM audit_trails WHERE actor_type = 'ADMIN' AND actor_id = $1",
             [adminId],
         );
 

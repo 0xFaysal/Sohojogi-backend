@@ -5,7 +5,7 @@
  *
  * Tables used:
  *   support_tickets, support_ticket_replies, support_ticket_categories,
- *   admins, users, shops, banks, admin_audit_logs, notifications
+ *   admins, users, shops, banks, audit_trails, notifications
  */
 
 const {db} = require("../../../config/database");
@@ -31,9 +31,9 @@ class AdminSupportService {
             ? actionType
             : "UPDATE";
         await db.none(
-            `INSERT INTO admin_audit_logs
-                (admin_id, action_type, target_type, target_id, description, ip_address)
-             VALUES ($1, $2, 'DISPUTE', $3, $4, '0.0.0.0'::inet)`,
+            `INSERT INTO audit_trails
+                (actor_type, actor_id, action, entity_type, entity_id, reason, ip_address)
+             VALUES ('ADMIN', $1, $2, 'DISPUTE', $3, $4, '0.0.0.0'::inet)`,
             [adminId, mapped, targetId, description],
         );
     }

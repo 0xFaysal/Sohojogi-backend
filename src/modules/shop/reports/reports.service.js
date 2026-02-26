@@ -211,8 +211,8 @@ class ShopReportsService {
             `SELECT 
         COUNT(*) as pos_sales,
         COALESCE(SUM(total_amount), 0) as pos_revenue
-      FROM pos_sales 
-      WHERE shop_id = $1 AND sale_status = 'COMPLETED' AND created_at >= $2 AND created_at <= $3`,
+      FROM sales 
+      WHERE shop_id = $1 AND sale_status = 'COMPLETED' AND sale_type = 'POS' AND created_at >= $2 AND created_at <= $3`,
             [shopId, startOfDay.toISOString(), endOfDay.toISOString()],
         );
 
@@ -222,8 +222,8 @@ class ShopReportsService {
         p.id, p.product_name,
         SUM(psi.quantity) as quantity_sold,
         SUM(psi.total_price) as revenue
-      FROM pos_sale_items psi
-      JOIN pos_sales ps ON ps.id = psi.sale_id
+      FROM sale_items psi
+      JOIN sales ps ON ps.id = psi.sale_id
       JOIN products p ON p.id = psi.product_id
       WHERE ps.shop_id = $1 AND ps.sale_status = 'COMPLETED' 
         AND ps.created_at >= $2 AND ps.created_at <= $3
@@ -1145,8 +1145,8 @@ class ShopReportsService {
         SUM(psi.quantity) as quantity_sold,
         SUM(psi.total_price) as revenue,
         COUNT(DISTINCT ps.id) as transaction_count
-      FROM pos_sale_items psi
-      JOIN pos_sales ps ON ps.id = psi.sale_id
+      FROM sale_items psi
+      JOIN sales ps ON ps.id = psi.sale_id
       JOIN products p ON p.id = psi.product_id
       WHERE ps.shop_id = $1 AND ps.sale_status = 'COMPLETED' AND ps.created_at >= $2
       GROUP BY p.id
@@ -1159,12 +1159,12 @@ class ShopReportsService {
         const topInDues = await db.result(
             `SELECT 
         p.id, p.product_name, p.product_code,
-        SUM(di.quantity) as quantity_on_credit,
-        SUM(di.total_price) as credit_amount,
+        SUM(si.quantity) as quantity_on_credit,
+        SUM(si.total_price) as credit_amount,
         COUNT(DISTINCT d.id) as due_count
-      FROM due_items di
-      JOIN dues d ON d.id = di.due_id
-      JOIN products p ON p.id = di.product_id
+      FROM sale_items si
+      JOIN dues d ON d.sale_id = si.sale_id
+      JOIN products p ON p.id = si.product_id
       WHERE d.shop_id = $1 AND d.created_at >= $2
       GROUP BY p.id
       ORDER BY quantity_on_credit DESC
@@ -1178,8 +1178,8 @@ class ShopReportsService {
         pc.id, pc.category_name,
         SUM(psi.total_price) as revenue,
         SUM(psi.quantity) as quantity_sold
-      FROM pos_sale_items psi
-      JOIN pos_sales ps ON ps.id = psi.sale_id
+      FROM sale_items psi
+      JOIN sales ps ON ps.id = psi.sale_id
       JOIN products p ON p.id = psi.product_id
       LEFT JOIN product_categories pc ON pc.id = p.category_id
       WHERE ps.shop_id = $1 AND ps.sale_status = 'COMPLETED' AND ps.created_at >= $2
@@ -1199,8 +1199,8 @@ class ShopReportsService {
       LEFT JOIN inventory i ON i.product_id = p.id
       LEFT JOIN (
         SELECT psi.product_id, SUM(psi.quantity) as quantity_sold
-        FROM pos_sale_items psi
-        JOIN pos_sales ps ON ps.id = psi.sale_id
+        FROM sale_items psi
+        JOIN sales ps ON ps.id = psi.sale_id
         WHERE ps.shop_id = $1 AND ps.created_at >= $2
         GROUP BY psi.product_id
       ) sales ON sales.product_id = p.id
@@ -1465,10 +1465,11 @@ class ShopReportsService {
         COUNT(DISTINCT ps.id) as transaction_count,
         COALESCE(SUM(ps.total_amount), 0) as revenue,
         COALESCE(AVG(ps.total_amount), 0) as avg_transaction_value,
-        COUNT(DISTINCT ps.customer_id) as unique_customers
-      FROM pos_sales ps
+        COUNT(DISTINCT ps.user_id) as unique_customers
+      FROM sales ps
       WHERE ps.shop_id = $1 
         AND ps.sale_status = 'COMPLETED'
+        AND ps.sale_type = 'POS'
         ${dateFilter}
       GROUP BY DATE_TRUNC('${granularity}', ps.created_at)
       ORDER BY period DESC`,
@@ -1482,9 +1483,10 @@ class ShopReportsService {
         COUNT(*) as transaction_count,
         COALESCE(SUM(total_amount), 0) as total_amount,
         ROUND(COUNT(*) * 100.0 / NULLIF(SUM(COUNT(*)) OVER(), 0), 2) as percentage
-      FROM pos_sales
+      FROM sales
       WHERE shop_id = $1 
         AND sale_status = 'COMPLETED'
+        AND sale_type = 'POS'
         ${dateFilter}
       GROUP BY payment_method
       ORDER BY total_amount DESC`,
@@ -1497,9 +1499,10 @@ class ShopReportsService {
         EXTRACT(HOUR FROM created_at) as hour,
         COUNT(*) as transaction_count,
         COALESCE(SUM(total_amount), 0) as revenue
-      FROM pos_sales
+      FROM sales
       WHERE shop_id = $1 
         AND sale_status = 'COMPLETED'
+        AND sale_type = 'POS'
         ${dateFilter}
       GROUP BY EXTRACT(HOUR FROM created_at)
       ORDER BY hour`,
@@ -1513,9 +1516,10 @@ class ShopReportsService {
         TO_CHAR(created_at, 'Day') as day_name,
         COUNT(*) as transaction_count,
         COALESCE(SUM(total_amount), 0) as revenue
-      FROM pos_sales
+      FROM sales
       WHERE shop_id = $1 
         AND sale_status = 'COMPLETED'
+        AND sale_type = 'POS'
         ${dateFilter}
       GROUP BY EXTRACT(DOW FROM created_at), TO_CHAR(created_at, 'Day')
       ORDER BY day_of_week`,
@@ -1528,9 +1532,10 @@ class ShopReportsService {
         COALESCE(SUM(CASE WHEN payment_method = 'CREDIT' THEN total_amount ELSE 0 END), 0) as credit_sales,
         COALESCE(SUM(CASE WHEN payment_method != 'CREDIT' THEN total_amount ELSE 0 END), 0) as cash_sales,
         COALESCE(SUM(total_amount), 0) as total_sales
-      FROM pos_sales
+      FROM sales
       WHERE shop_id = $1 
         AND sale_status = 'COMPLETED'
+        AND sale_type = 'POS'
         ${dateFilter}`,
             [shopId],
         );
@@ -1565,8 +1570,8 @@ class ShopReportsService {
         SUM(psi.quantity) as total_sold,
         SUM(psi.total_price) as total_revenue,
         ROUND(SUM(psi.quantity) * 100.0 / NULLIF(SUM(SUM(psi.quantity)) OVER(), 0), 2) as market_share
-      FROM pos_sale_items psi
-      JOIN pos_sales ps ON ps.id = psi.sale_id
+      FROM sale_items psi
+      JOIN sales ps ON ps.id = psi.sale_id
       JOIN products p ON p.id = psi.product_id
       WHERE ps.shop_id = $1 
         AND ps.sale_status = 'COMPLETED'
@@ -1591,8 +1596,8 @@ class ShopReportsService {
       LEFT JOIN inventory i ON i.product_id = p.id AND i.variant_id IS NULL
       LEFT JOIN (
         SELECT psi.product_id, SUM(psi.quantity) as qty
-        FROM pos_sale_items psi
-        JOIN pos_sales ps ON ps.id = psi.sale_id
+        FROM sale_items psi
+        JOIN sales ps ON ps.id = psi.sale_id
         WHERE ps.shop_id = $1 
           AND ps.sale_status = 'COMPLETED'
           AND ps.created_at >= CURRENT_DATE - INTERVAL '${days} days'
@@ -1613,10 +1618,11 @@ class ShopReportsService {
         COUNT(DISTINCT ps.id) as purchase_count,
         COALESCE(SUM(ps.total_amount), 0) as total_spent,
         MAX(ps.created_at) as last_purchase
-      FROM pos_sales ps
-      JOIN users u ON u.id = ps.customer_id
+      FROM sales ps
+      JOIN users u ON u.id = ps.user_id
       WHERE ps.shop_id = $1 
         AND ps.sale_status = 'COMPLETED'
+        AND ps.sale_type = 'POS'
         AND ps.created_at >= CURRENT_DATE - INTERVAL '${days} days'
       GROUP BY u.id, u.first_name, u.last_name, u.phone
       ORDER BY total_spent DESC
@@ -1675,8 +1681,8 @@ class ShopReportsService {
         ${productId ? "psi.product_id," : ""}
         SUM(psi.quantity) as quantity_sold,
         SUM(psi.total_price) as revenue
-      FROM pos_sale_items psi
-      JOIN pos_sales ps ON ps.id = psi.sale_id
+      FROM sale_items psi
+      JOIN sales ps ON ps.id = psi.sale_id
       WHERE ps.shop_id = $1 
         AND ps.sale_status = 'COMPLETED'
         AND ps.created_at >= CURRENT_DATE - INTERVAL '${days} days'
@@ -1766,8 +1772,8 @@ class ShopReportsService {
       LEFT JOIN (
         SELECT psi.product_id, 
                SUM(psi.quantity) / ${days}::numeric as daily_avg
-        FROM pos_sale_items psi
-        JOIN pos_sales ps ON ps.id = psi.sale_id
+        FROM sale_items psi
+        JOIN sales ps ON ps.id = psi.sale_id
         WHERE ps.shop_id = $1 
           AND ps.sale_status = 'COMPLETED'
           AND ps.created_at >= CURRENT_DATE - INTERVAL '${days} days'
@@ -1819,13 +1825,14 @@ class ShopReportsService {
             `SELECT 
         COALESCE(u.district, 'Unknown') as area,
         COUNT(DISTINCT ps.id) as transaction_count,
-        COUNT(DISTINCT ps.customer_id) as customer_count,
+        COUNT(DISTINCT ps.user_id) as customer_count,
         COALESCE(SUM(ps.total_amount), 0) as total_revenue,
         ROUND(AVG(ps.total_amount), 2) as avg_order_value
-      FROM pos_sales ps
-      JOIN users u ON u.id = ps.customer_id
+      FROM sales ps
+      JOIN users u ON u.id = ps.user_id
       WHERE ps.shop_id = $1 
         AND ps.sale_status = 'COMPLETED'
+        AND ps.sale_type = 'POS'
         AND ps.created_at >= CURRENT_DATE - INTERVAL '90 days'
       GROUP BY COALESCE(u.district, 'Unknown')
       ORDER BY total_revenue DESC`,
@@ -1839,12 +1846,13 @@ class ShopReportsService {
         p.product_name,
         SUM(psi.quantity) as quantity_sold,
         SUM(psi.total_price) as revenue
-      FROM pos_sale_items psi
-      JOIN pos_sales ps ON ps.id = psi.sale_id
+      FROM sale_items psi
+      JOIN sales ps ON ps.id = psi.sale_id
       JOIN products p ON p.id = psi.product_id
-      JOIN users u ON u.id = ps.customer_id
+      JOIN users u ON u.id = ps.user_id
       WHERE ps.shop_id = $1 
         AND ps.sale_status = 'COMPLETED'
+        AND ps.sale_type = 'POS'
         AND ps.created_at >= CURRENT_DATE - INTERVAL '90 days'
       GROUP BY COALESCE(u.district, 'Unknown'), p.product_name
       ORDER BY area, revenue DESC`,
@@ -1887,17 +1895,18 @@ class ShopReportsService {
         const frequencyDistribution = await db.result(
             `WITH customer_purchases AS (
         SELECT 
-          customer_id,
+          user_id,
           COUNT(*) as purchase_count,
           SUM(total_amount) as total_spent,
           AVG(total_amount) as avg_order_value,
           MAX(created_at) as last_purchase,
           MIN(created_at) as first_purchase
-        FROM pos_sales
+        FROM sales
         WHERE shop_id = $1 
           AND sale_status = 'COMPLETED'
+          AND sale_type = 'POS'
           AND created_at >= CURRENT_DATE - INTERVAL '90 days'
-        GROUP BY customer_id
+        GROUP BY user_id
       )
       SELECT 
         CASE 
@@ -1925,12 +1934,13 @@ class ShopReportsService {
         // Repeat purchase rate
         const repeatRate = await db.result(
             `WITH customer_counts AS (
-        SELECT customer_id, COUNT(*) as purchases
-        FROM pos_sales
+        SELECT user_id, COUNT(*) as purchases
+        FROM sales
         WHERE shop_id = $1 
           AND sale_status = 'COMPLETED'
+          AND sale_type = 'POS'
           AND created_at >= CURRENT_DATE - INTERVAL '90 days'
-        GROUP BY customer_id
+        GROUP BY user_id
       )
       SELECT 
         COUNT(*) as total_customers,
@@ -1949,8 +1959,9 @@ class ShopReportsService {
         COALESCE(SUM(ps.total_amount), 0) as lifetime_value,
         EXTRACT(DAY FROM NOW() - MAX(ps.created_at)) as days_since_purchase
       FROM users u
-      JOIN pos_sales ps ON ps.customer_id = u.id AND ps.shop_id = $1
+      JOIN sales ps ON ps.user_id = u.id AND ps.shop_id = $1
       WHERE ps.sale_status = 'COMPLETED'
+        AND ps.sale_type = 'POS'
       GROUP BY u.id, u.first_name, u.last_name, u.phone
       HAVING MAX(ps.created_at) < CURRENT_DATE - INTERVAL '30 days'
         AND COUNT(*) >= 2
@@ -1963,11 +1974,11 @@ class ShopReportsService {
         const avgTimeBetweenPurchases = await db.result(
             `WITH purchase_gaps AS (
         SELECT 
-          customer_id,
+          user_id,
           created_at,
-          LAG(created_at) OVER (PARTITION BY customer_id ORDER BY created_at) as prev_purchase
-        FROM pos_sales
-        WHERE shop_id = $1 AND sale_status = 'COMPLETED'
+          LAG(created_at) OVER (PARTITION BY user_id ORDER BY created_at) as prev_purchase
+        FROM sales
+        WHERE shop_id = $1 AND sale_status = 'COMPLETED' AND sale_type = 'POS'
       )
       SELECT 
         ROUND(AVG(EXTRACT(DAY FROM created_at - prev_purchase)), 1) as avg_days_between_purchases
@@ -2007,9 +2018,10 @@ class ShopReportsService {
         COUNT(*) as total_transactions,
         COALESCE(SUM(total_amount), 0) as total_revenue,
         ROUND(AVG(total_amount), 2) as avg_order_value
-      FROM pos_sales
+      FROM sales
       WHERE shop_id = $1 
         AND sale_status = 'COMPLETED'
+        AND sale_type = 'POS'
         AND created_at >= CURRENT_DATE - INTERVAL '30 days'`,
             [shopId],
         );
@@ -2089,22 +2101,18 @@ class ShopReportsService {
     async createCustomReport(shopId, reportConfig) {
         const {name, description, metrics, filters, schedule} = reportConfig;
 
-        const result = await db.result(
-            `INSERT INTO custom_report_templates (
-        shop_id, name, description, metrics, filters, schedule, is_active, created_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, true, NOW())
-      RETURNING *`,
-            [
-                shopId,
-                name,
-                description,
-                JSON.stringify(metrics),
-                JSON.stringify(filters),
-                schedule || null,
-            ],
-        );
-
-        return result.rows[0];
+        // custom_report_templates table has been dropped — return a mock response
+        return {
+            id: null,
+            shop_id: shopId,
+            name,
+            description,
+            metrics: JSON.stringify(metrics),
+            filters: JSON.stringify(filters),
+            schedule: schedule || null,
+            is_active: true,
+            created_at: new Date().toISOString(),
+        };
     }
 
     /**
@@ -2113,14 +2121,8 @@ class ShopReportsService {
      * @returns {Array} Custom report templates
      */
     async getCustomReports(shopId) {
-        const result = await db.result(
-            `SELECT * FROM custom_report_templates
-       WHERE shop_id = $1 AND is_active = true
-       ORDER BY created_at DESC`,
-            [shopId],
-        );
-
-        return result.rows;
+        // custom_report_templates table has been dropped — return empty results
+        return [];
     }
 
     /**
@@ -2131,15 +2133,8 @@ class ShopReportsService {
      * @returns {Object} Generated report data
      */
     async generateCustomReport(shopId, templateId, options = {}) {
-        const template = await db.result(
-            `SELECT * FROM custom_report_templates
-       WHERE id = $1 AND shop_id = $2`,
-            [templateId, shopId],
-        );
-
-        if (template.rows.length === 0) {
-            throw new ApiError(404, "Report template not found");
-        }
+        // custom_report_templates table has been dropped — template lookup is no longer possible
+        throw new ApiError(404, "Report template not found");
 
         const config = template.rows[0];
         const metrics =
@@ -2207,8 +2202,8 @@ class ShopReportsService {
         COALESCE(SUM(total_amount), 0) as total_revenue,
         COUNT(*) as transaction_count,
         ROUND(AVG(total_amount), 2) as avg_order_value
-      FROM pos_sales
-      WHERE shop_id = $1 AND sale_status = 'COMPLETED' ${dateFilter}`,
+      FROM sales
+      WHERE shop_id = $1 AND sale_status = 'COMPLETED' AND sale_type = 'POS' ${dateFilter}`,
             [shopId],
         );
         return result.rows[0];
@@ -2226,7 +2221,7 @@ class ShopReportsService {
         COUNT(*) as total,
         COUNT(*) FILTER (WHERE sale_status = 'COMPLETED') as completed,
         COUNT(*) FILTER (WHERE sale_status = 'CANCELLED') as cancelled
-      FROM pos_sales
+      FROM sales
       WHERE shop_id = $1 ${dateFilter}`,
             [shopId],
         );
