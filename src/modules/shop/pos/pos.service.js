@@ -1006,9 +1006,10 @@ class ShopPOSService {
 
             // Send purchase receipt email to customer (non-blocking)
             if (customer_id) {
-                db.result("SELECT email, first_name, last_name FROM users WHERE id = $1", [
-                    customer_id,
-                ])
+                db.result(
+                    "SELECT email, first_name, last_name FROM users WHERE id = $1",
+                    [customer_id],
+                )
                     .then((result) => {
                         const user = result.rows[0];
                         if (user?.email) {
@@ -1029,7 +1030,9 @@ class ShopPOSService {
                                     payment_status: paymentStatus,
                                     due_amount: dueAmount,
                                     customer_name:
-                                        (user.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : null) ||
+                                        (user.first_name
+                                            ? `${user.first_name} ${user.last_name || ""}`.trim()
+                                            : null) ||
                                         customer_name ||
                                         "Valued Customer",
                                     created_at: saleResult.rows[0].created_at,
@@ -1054,11 +1057,19 @@ class ShopPOSService {
             if (dueId && customer_id) {
                 try {
                     const creditScoreService = require("../../user/credit-score/creditScore.service");
-                    creditScoreService.calculateUserScore(customer_id).catch((err) =>
-                        logger.warn("Failed to recalculate credit score after POS sale:", err.message)
-                    );
+                    creditScoreService
+                        .calculateUserScore(customer_id)
+                        .catch((err) =>
+                            logger.warn(
+                                "Failed to recalculate credit score after POS sale:",
+                                err.message,
+                            ),
+                        );
                 } catch (err) {
-                    logger.warn("Credit score service not available:", err.message);
+                    logger.warn(
+                        "Credit score service not available:",
+                        err.message,
+                    );
                 }
             }
 

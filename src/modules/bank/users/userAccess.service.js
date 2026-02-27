@@ -137,9 +137,7 @@ class BankUserAccessService {
                 on_time_payments: user.on_time_payments
                     ? parseInt(user.on_time_payments)
                     : 0,
-                defaults: user.defaults
-                    ? parseInt(user.defaults)
-                    : 0,
+                defaults: user.defaults ? parseInt(user.defaults) : 0,
                 last_calculated: user.last_calculated_at,
                 tier: user.tier_name
                     ? {
