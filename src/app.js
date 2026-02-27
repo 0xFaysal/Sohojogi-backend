@@ -52,6 +52,14 @@ const {
 const {reviewsRoutes: shopReviewsRoutes} = require("./modules/shop/reviews");
 const sslCallbackRoutes = require("./modules/common/ssl-callback.routes");
 
+// Bank Module routes (dashboard, applications, reports, loan-products, campaigns)
+const {dashboardRoutes: bankDashboardRoutes} = require("./modules/bank/dashboard");
+const {applicationsRoutes: bankApplicationsRoutes} = require("./modules/bank/applications");
+const {reportsRoutes: bankReportsRoutes} = require("./modules/bank/reports");
+const {loanProductsRoutes: bankLoanProductsRoutes} = require("./modules/bank/loan-products");
+const {campaignsRoutes: bankCampaignsRoutes} = require("./modules/bank/campaigns");
+const {loanProductsController: publicLoanProductsController} = require("./modules/bank/loan-products");
+
 // Import services
 const CleanupService = require("./services/cleanup.service");
 
@@ -210,6 +218,47 @@ app.use(
 app.use(
     `/api/${config.app.apiVersion}/bank/notifications`,
     createBankNotificationRoutes(authenticateBank),
+);
+
+// Bank Dashboard routes (overview stats, monthly history, top borrowers)
+app.use(
+    `/api/${config.app.apiVersion}/bank/dashboard`,
+    authenticateBank,
+    bankDashboardRoutes,
+);
+
+// Bank Applications routes (loan applications, user details, credit history)
+app.use(
+    `/api/${config.app.apiVersion}/bank/applications`,
+    authenticateBank,
+    bankApplicationsRoutes,
+);
+
+// Bank Reports routes (loan summary, disbursement, repayment reports)
+app.use(
+    `/api/${config.app.apiVersion}/bank/reports`,
+    authenticateBank,
+    bankReportsRoutes,
+);
+
+// Bank Loan Products routes (loan schemes, products management)
+app.use(
+    `/api/${config.app.apiVersion}/bank/loan-products`,
+    authenticateBank,
+    bankLoanProductsRoutes,
+);
+
+// Bank Campaigns routes (targeted notifications, email campaigns)
+app.use(
+    `/api/${config.app.apiVersion}/bank/campaigns`,
+    authenticateBank,
+    bankCampaignsRoutes,
+);
+
+// Public Loan Products route (for users to view available loan products - no auth required)
+app.get(
+    `/api/${config.app.apiVersion}/loan-products/public`,
+    publicLoanProductsController.getPublicLoanProducts,
 );
 
 // Admin routes (login, platform management, approvals)
