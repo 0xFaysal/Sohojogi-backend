@@ -161,6 +161,24 @@ async function processCallback(req, res, expectedType) {
 
                     await client.query("COMMIT");
 
+                    // Auto-recalculate credit score after SSL payment (non-blocking)
+                    try {
+                        const creditScoreService = require("../../modules/user/credit-score/creditScore.service");
+                        creditScoreService
+                            .calculateUserScore(payment.user_id)
+                            .catch((err) =>
+                                logger.warn(
+                                    "Credit score recalc after SSL payment failed:",
+                                    err.message,
+                                ),
+                            );
+                    } catch (err) {
+                        logger.warn(
+                            "Credit score service not available:",
+                            err.message,
+                        );
+                    }
+
                     logger.info(
                         `SSLCommerz: Payment completed - tran_id: ${tran_id}, amount: ${paymentAmount}`,
                     );
@@ -324,6 +342,25 @@ router.post("/ipn", async (req, res) => {
                     );
 
                     await client.query("COMMIT");
+
+                    // Auto-recalculate credit score after IPN payment (non-blocking)
+                    try {
+                        const creditScoreService = require("../../modules/user/credit-score/creditScore.service");
+                        creditScoreService
+                            .calculateUserScore(payment.user_id)
+                            .catch((err) =>
+                                logger.warn(
+                                    "Credit score recalc after IPN payment failed:",
+                                    err.message,
+                                ),
+                            );
+                    } catch (err) {
+                        logger.warn(
+                            "Credit score service not available:",
+                            err.message,
+                        );
+                    }
+
                     return res.status(200).json({status: "COMPLETED"});
                 } catch (err) {
                     await client.query("ROLLBACK");

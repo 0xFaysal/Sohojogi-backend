@@ -38,6 +38,7 @@
 const {db, pool} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 const socketService = require("../../../services/socket.service");
+const emailService = require("../../../services/email.service");
 const logger = require("../../../utils/logger");
 
 class ShopPOSService {
@@ -1002,6 +1003,52 @@ class ShopPOSService {
             }
 
             await client.query("COMMIT");
+
+            // Send purchase receipt email to customer (non-blocking)
+            if (customer_id) {
+                db.result("SELECT email, full_name FROM users WHERE id = $1", [
+                    customer_id,
+                ])
+                    .then((result) => {
+                        const user = result.rows[0];
+                        if (user?.email) {
+                            emailService
+                                .sendPurchaseReceiptEmail(user.email, {
+                                    sale_code: saleCode,
+                                    shop_name: shopName,
+                                    items: processedItems.map((i) => ({
+                                        product_name: i.product_name,
+                                        quantity: i.quantity,
+                                        unit_price: i.unit_price,
+                                        total_price: i.total_price,
+                                    })),
+                                    payments: processedPayments,
+                                    subtotal,
+                                    discount_amount: appliedDiscount,
+                                    total_amount: totalAmount,
+                                    payment_status: paymentStatus,
+                                    due_amount: dueAmount,
+                                    customer_name:
+                                        user.full_name ||
+                                        customer_name ||
+                                        "Valued Customer",
+                                    created_at: saleResult.rows[0].created_at,
+                                })
+                                .catch((err) =>
+                                    logger.warn(
+                                        "Failed to send purchase receipt email:",
+                                        err.message,
+                                    ),
+                                );
+                        }
+                    })
+                    .catch((err) =>
+                        logger.warn(
+                            "Failed to fetch customer email for receipt:",
+                            err.message,
+                        ),
+                    );
+            }
 
             return {
                 sale_id: saleId,

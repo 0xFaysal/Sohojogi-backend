@@ -3,9 +3,9 @@
  * Handles all email sending functionality using Nodemailer
  */
 
-const nodemailer = require('nodemailer');
-const config = require('../config');
-const logger = require('../utils/logger');
+const nodemailer = require("nodemailer");
+const config = require("../config");
+const logger = require("../utils/logger");
 
 class EmailService {
     constructor() {
@@ -33,7 +33,7 @@ class EmailService {
         } else {
             // Fallback: Log emails in development
             logger.warn(
-                "Email service not configured. Emails will be logged only."
+                "Email service not configured. Emails will be logged only.",
             );
             this.transporter = null;
         }
@@ -523,7 +523,7 @@ emailService.sendShopRejected = async function (to, shopName, reason) {
 emailService.sendBankWelcome = async function (
     to,
     bankName,
-    temporaryPassword
+    temporaryPassword,
 ) {
     const loginUrl = `${
         config.app.frontendUrl || "http://localhost:3000"
@@ -612,20 +612,26 @@ emailService.sendBankWelcome = async function (
 /**
  * Send generic notification email
  */
-emailService.sendNotificationEmail = async function (to, notification, recipientName = 'User') {
+emailService.sendNotificationEmail = async function (
+    to,
+    notification,
+    recipientName = "User",
+) {
     const notificationStyles = {
-        TRANSACTION: { color: '#667eea', icon: '💳', bgColor: '#f0f3ff' },
-        PAYMENT: { color: '#27ae60', icon: '💰', bgColor: '#f0fff4' },
-        REMINDER: { color: '#f39c12', icon: '⏰', bgColor: '#fff9e6' },
-        SCORE: { color: '#9b59b6', icon: '📊', bgColor: '#f8f0ff' },
-        SECURITY: { color: '#e74c3c', icon: '🔒', bgColor: '#fff0f0' },
-        SYSTEM: { color: '#3498db', icon: '📢', bgColor: '#f0f8ff' },
-        PROMOTION: { color: '#1abc9c', icon: '🎁', bgColor: '#f0fffc' },
-        ACHIEVEMENT: { color: '#f1c40f', icon: '🏆', bgColor: '#fffcf0' },
-        DEFAULT: { color: '#667eea', icon: '🔔', bgColor: '#f8f9fa' }
+        TRANSACTION: {color: "#667eea", icon: "💳", bgColor: "#f0f3ff"},
+        PAYMENT: {color: "#27ae60", icon: "💰", bgColor: "#f0fff4"},
+        REMINDER: {color: "#f39c12", icon: "⏰", bgColor: "#fff9e6"},
+        SCORE: {color: "#9b59b6", icon: "📊", bgColor: "#f8f0ff"},
+        SECURITY: {color: "#e74c3c", icon: "🔒", bgColor: "#fff0f0"},
+        SYSTEM: {color: "#3498db", icon: "📢", bgColor: "#f0f8ff"},
+        PROMOTION: {color: "#1abc9c", icon: "🎁", bgColor: "#f0fffc"},
+        ACHIEVEMENT: {color: "#f1c40f", icon: "🏆", bgColor: "#fffcf0"},
+        DEFAULT: {color: "#667eea", icon: "🔔", bgColor: "#f8f9fa"},
     };
 
-    const style = notificationStyles[notification.notification_type] || notificationStyles.DEFAULT;
+    const style =
+        notificationStyles[notification.notification_type] ||
+        notificationStyles.DEFAULT;
 
     const html = `
 <!DOCTYPE html>
@@ -658,13 +664,17 @@ emailService.sendNotificationEmail = async function (to, notification, recipient
                                 <p style="margin: 0; color: #666666; font-size: 16px; line-height: 1.6;">${notification.message}</p>
                             </div>
                             
-                            ${notification.action_url ? `
+                            ${
+                                notification.action_url
+                                    ? `
                             <div style="text-align: center; margin: 30px 0;">
                                 <a href="${notification.action_url}" style="display: inline-block; padding: 15px 40px; background: ${style.color}; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
-                                    ${notification.action_text || 'View Details'}
+                                    ${notification.action_text || "View Details"}
                                 </a>
                             </div>
-                            ` : ''}
+                            `
+                                    : ""
+                            }
                             
                             <p style="margin: 30px 0 0 0; color: #999999; font-size: 14px; line-height: 1.5;">
                                 This notification was sent from your SOHOJOGI account. You can manage your notification preferences in your account settings.
@@ -679,7 +689,7 @@ emailService.sendNotificationEmail = async function (to, notification, recipient
                                 © ${new Date().getFullYear()} SOHOJOGI. All rights reserved.
                             </p>
                             <p style="margin: 10px 0 0 0; color: #999999; font-size: 12px;">
-                                <a href="${config.app.frontendUrl || 'http://localhost:3000'}/settings/notifications" style="color: #667eea; text-decoration: none;">Manage Notification Settings</a>
+                                <a href="${config.app.frontendUrl || "http://localhost:3000"}/settings/notifications" style="color: #667eea; text-decoration: none;">Manage Notification Settings</a>
                             </p>
                         </td>
                     </tr>
@@ -698,7 +708,7 @@ ${notification.title}
 
 ${notification.message}
 
-${notification.action_url ? `View more: ${notification.action_url}` : ''}
+${notification.action_url ? `View more: ${notification.action_url}` : ""}
 
 ---
 © ${new Date().getFullYear()} SOHOJOGI
@@ -708,18 +718,33 @@ ${notification.action_url ? `View more: ${notification.action_url}` : ''}
         to,
         subject: `${style.icon} ${notification.title}`,
         text,
-        html
+        html,
     });
 };
 
 /**
  * Send payment reminder email
  */
-emailService.sendPaymentReminderEmail = async function (to, reminderData, recipientName = 'User') {
-    const { shop_name, amount, due_date, due_code, days_until_due } = reminderData;
-    
-    const urgencyColor = days_until_due <= 1 ? '#e74c3c' : days_until_due <= 3 ? '#f39c12' : '#27ae60';
-    const urgencyText = days_until_due <= 1 ? 'Urgent!' : days_until_due <= 3 ? 'Due Soon' : 'Upcoming';
+emailService.sendPaymentReminderEmail = async function (
+    to,
+    reminderData,
+    recipientName = "User",
+) {
+    const {shop_name, amount, due_date, due_code, days_until_due} =
+        reminderData;
+
+    const urgencyColor =
+        days_until_due <= 1
+            ? "#e74c3c"
+            : days_until_due <= 3
+              ? "#f39c12"
+              : "#27ae60";
+    const urgencyText =
+        days_until_due <= 1
+            ? "Urgent!"
+            : days_until_due <= 3
+              ? "Due Soon"
+              : "Upcoming";
 
     const html = `
 <!DOCTYPE html>
@@ -775,9 +800,9 @@ emailService.sendPaymentReminderEmail = async function (to, reminderData, recipi
                                     <tr>
                                         <td style="padding: 10px 0;">
                                             <span style="color: #999; font-size: 14px;">Due Date</span><br>
-                                            <span style="color: #333; font-size: 18px;">${new Date(due_date).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                                            <span style="color: #333; font-size: 18px;">${new Date(due_date).toLocaleDateString("en-US", {weekday: "long", year: "numeric", month: "long", day: "numeric"})}</span>
                                             <span style="display: block; color: ${urgencyColor}; font-size: 14px; margin-top: 5px;">
-                                                ${days_until_due === 0 ? '⚠️ Due Today!' : days_until_due === 1 ? '⚠️ Due Tomorrow!' : `📅 ${days_until_due} days remaining`}
+                                                ${days_until_due === 0 ? "⚠️ Due Today!" : days_until_due === 1 ? "⚠️ Due Tomorrow!" : `📅 ${days_until_due} days remaining`}
                                             </span>
                                         </td>
                                     </tr>
@@ -785,7 +810,7 @@ emailService.sendPaymentReminderEmail = async function (to, reminderData, recipi
                             </div>
 
                             <div style="text-align: center; margin: 30px 0;">
-                                <a href="${config.app.frontendUrl || 'http://localhost:3000'}/dashboard/user/dues" style="display: inline-block; padding: 15px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                                <a href="${config.app.frontendUrl || "http://localhost:3000"}/dashboard/user/dues" style="display: inline-block; padding: 15px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
                                     View My Dues
                                 </a>
                             </div>
@@ -832,24 +857,35 @@ Paying on time helps improve your credit score!
 
     return this.sendEmail({
         to,
-        subject: `⏰ Payment Reminder: ৳${parseFloat(amount).toLocaleString()} due ${days_until_due === 0 ? 'today' : days_until_due === 1 ? 'tomorrow' : `in ${days_until_due} days`}`,
+        subject: `⏰ Payment Reminder: ৳${parseFloat(amount).toLocaleString()} due ${days_until_due === 0 ? "today" : days_until_due === 1 ? "tomorrow" : `in ${days_until_due} days`}`,
         text,
-        html
+        html,
     });
 };
 
 /**
  * Send security alert email
  */
-emailService.sendSecurityAlertEmail = async function (to, alertData, recipientName = 'User') {
-    const { alert_type, severity, description, ip_address, device_info, location } = alertData;
-    
+emailService.sendSecurityAlertEmail = async function (
+    to,
+    alertData,
+    recipientName = "User",
+) {
+    const {
+        alert_type,
+        severity,
+        description,
+        ip_address,
+        device_info,
+        location,
+    } = alertData;
+
     const severityColors = {
-        HIGH: '#e74c3c',
-        MEDIUM: '#f39c12',
-        LOW: '#3498db'
+        HIGH: "#e74c3c",
+        MEDIUM: "#f39c12",
+        LOW: "#3498db",
     };
-    
+
     const color = severityColors[severity] || severityColors.MEDIUM;
 
     const html = `
@@ -884,28 +920,40 @@ emailService.sendSecurityAlertEmail = async function (to, alertData, recipientNa
                             
                             <!-- Alert Details Card -->
                             <div style="background-color: #fff0f0; border: 1px solid ${color}; border-radius: 12px; padding: 25px; margin: 20px 0;">
-                                <h3 style="margin: 0 0 15px 0; color: ${color}; font-size: 18px;">${alert_type.replace(/_/g, ' ')}</h3>
+                                <h3 style="margin: 0 0 15px 0; color: ${color}; font-size: 18px;">${alert_type.replace(/_/g, " ")}</h3>
                                 <p style="margin: 0 0 20px 0; color: #666666; font-size: 16px; line-height: 1.6;">${description}</p>
                                 
                                 <table style="width: 100%; border-collapse: collapse;">
-                                    ${ip_address ? `
+                                    ${
+                                        ip_address
+                                            ? `
                                     <tr>
                                         <td style="padding: 8px 0; color: #999; font-size: 14px; width: 100px;">IP Address:</td>
                                         <td style="padding: 8px 0; color: #333; font-size: 14px; font-family: monospace;">${ip_address}</td>
                                     </tr>
-                                    ` : ''}
-                                    ${device_info ? `
+                                    `
+                                            : ""
+                                    }
+                                    ${
+                                        device_info
+                                            ? `
                                     <tr>
                                         <td style="padding: 8px 0; color: #999; font-size: 14px;">Device:</td>
                                         <td style="padding: 8px 0; color: #333; font-size: 14px;">${device_info}</td>
                                     </tr>
-                                    ` : ''}
-                                    ${location ? `
+                                    `
+                                            : ""
+                                    }
+                                    ${
+                                        location
+                                            ? `
                                     <tr>
                                         <td style="padding: 8px 0; color: #999; font-size: 14px;">Location:</td>
                                         <td style="padding: 8px 0; color: #333; font-size: 14px;">${location}</td>
                                     </tr>
-                                    ` : ''}
+                                    `
+                                            : ""
+                                    }
                                     <tr>
                                         <td style="padding: 8px 0; color: #999; font-size: 14px;">Time:</td>
                                         <td style="padding: 8px 0; color: #333; font-size: 14px;">${new Date().toLocaleString()}</td>
@@ -923,7 +971,7 @@ emailService.sendSecurityAlertEmail = async function (to, alertData, recipientNa
                             </div>
 
                             <div style="text-align: center; margin: 30px 0;">
-                                <a href="${config.app.frontendUrl || 'http://localhost:3000'}/settings/security" style="display: inline-block; padding: 15px 40px; background: ${color}; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                                <a href="${config.app.frontendUrl || "http://localhost:3000"}/settings/security" style="display: inline-block; padding: 15px 40px; background: ${color}; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
                                     Review Account Security
                                 </a>
                             </div>
@@ -958,9 +1006,9 @@ We detected unusual activity on your SOHOJOGI account:
 
 Alert Type: ${alert_type}
 Description: ${description}
-${ip_address ? `IP Address: ${ip_address}` : ''}
-${device_info ? `Device: ${device_info}` : ''}
-${location ? `Location: ${location}` : ''}
+${ip_address ? `IP Address: ${ip_address}` : ""}
+${device_info ? `Device: ${device_info}` : ""}
+${location ? `Location: ${location}` : ""}
 Time: ${new Date().toLocaleString()}
 
 If this wasn't you:
@@ -973,22 +1021,26 @@ If this wasn't you:
 
     return this.sendEmail({
         to,
-        subject: `🔒 Security Alert: ${alert_type.replace(/_/g, ' ')}`,
+        subject: `🔒 Security Alert: ${alert_type.replace(/_/g, " ")}`,
         text,
-        html
+        html,
     });
 };
 
 /**
  * Send credit score change notification email
  */
-emailService.sendScoreChangeEmail = async function (to, scoreData, recipientName = 'User') {
-    const { old_score, new_score, change_reason } = scoreData;
+emailService.sendScoreChangeEmail = async function (
+    to,
+    scoreData,
+    recipientName = "User",
+) {
+    const {old_score, new_score, change_reason} = scoreData;
     const scoreDiff = new_score - old_score;
     const isIncrease = scoreDiff > 0;
-    
-    const color = isIncrease ? '#27ae60' : '#e74c3c';
-    const icon = isIncrease ? '📈' : '📉';
+
+    const color = isIncrease ? "#27ae60" : "#e74c3c";
+    const icon = isIncrease ? "📈" : "📉";
 
     const html = `
 <!DOCTYPE html>
@@ -1007,7 +1059,7 @@ emailService.sendScoreChangeEmail = async function (to, scoreData, recipientName
                     <tr>
                         <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, ${color} 0%, ${color}cc 100%); border-radius: 8px 8px 0 0;">
                             <span style="font-size: 48px;">${icon}</span>
-                            <h1 style="margin: 10px 0 0 0; color: #ffffff; font-size: 24px; font-weight: bold;">Credit Score ${isIncrease ? 'Increased' : 'Decreased'}</h1>
+                            <h1 style="margin: 10px 0 0 0; color: #ffffff; font-size: 24px; font-weight: bold;">Credit Score ${isIncrease ? "Increased" : "Decreased"}</h1>
                         </td>
                     </tr>
                     
@@ -1016,7 +1068,7 @@ emailService.sendScoreChangeEmail = async function (to, scoreData, recipientName
                         <td style="padding: 40px;">
                             <p style="margin: 0 0 20px 0; color: #666666; font-size: 16px;">Hi ${recipientName},</p>
                             <p style="margin: 0 0 30px 0; color: #666666; font-size: 16px; line-height: 1.6;">
-                                ${isIncrease ? 'Great news! Your credit score has improved!' : 'Your credit score has changed. Here are the details:'}
+                                ${isIncrease ? "Great news! Your credit score has improved!" : "Your credit score has changed. Here are the details:"}
                             </p>
                             
                             <!-- Score Display -->
@@ -1037,33 +1089,41 @@ emailService.sendScoreChangeEmail = async function (to, scoreData, recipientName
                                     </tr>
                                 </table>
                                 
-                                <div style="display: inline-block; padding: 10px 25px; background-color: ${isIncrease ? '#f0fff4' : '#fff0f0'}; border-radius: 25px; margin-top: 20px;">
-                                    <span style="color: ${color}; font-size: 18px; font-weight: bold;">${isIncrease ? '+' : ''}${scoreDiff} points</span>
+                                <div style="display: inline-block; padding: 10px 25px; background-color: ${isIncrease ? "#f0fff4" : "#fff0f0"}; border-radius: 25px; margin-top: 20px;">
+                                    <span style="color: ${color}; font-size: 18px; font-weight: bold;">${isIncrease ? "+" : ""}${scoreDiff} points</span>
                                 </div>
                             </div>
                             
-                            ${change_reason ? `
+                            ${
+                                change_reason
+                                    ? `
                             <div style="background-color: #f8f9fa; border-radius: 8px; padding: 20px; margin: 20px 0;">
                                 <p style="margin: 0; color: #666666; font-size: 14px;">
                                     <strong>Reason:</strong> ${change_reason}
                                 </p>
                             </div>
-                            ` : ''}
+                            `
+                                    : ""
+                            }
 
                             <div style="text-align: center; margin: 30px 0;">
-                                <a href="${config.app.frontendUrl || 'http://localhost:3000'}/dashboard/user/credit-score" style="display: inline-block; padding: 15px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                                <a href="${config.app.frontendUrl || "http://localhost:3000"}/dashboard/user/credit-score" style="display: inline-block; padding: 15px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
                                     View Score Details
                                 </a>
                             </div>
                             
-                            ${!isIncrease ? `
+                            ${
+                                !isIncrease
+                                    ? `
                             <p style="margin: 30px 0 0 0; color: #999999; font-size: 14px; line-height: 1.5;">
                                 💡 <strong>Tips to improve your score:</strong><br>
                                 • Pay your dues on time<br>
                                 • Maintain regular transactions<br>
                                 • Keep your account information updated
                             </p>
-                            ` : ''}
+                            `
+                                    : ""
+                            }
                         </td>
                     </tr>
                     
@@ -1084,7 +1144,7 @@ emailService.sendScoreChangeEmail = async function (to, scoreData, recipientName
     `;
 
     const text = `
-Credit Score ${isIncrease ? 'Increased' : 'Decreased'}
+Credit Score ${isIncrease ? "Increased" : "Decreased"}
 
 Hi ${recipientName},
 
@@ -1092,35 +1152,48 @@ Your credit score has changed:
 
 Previous Score: ${old_score}
 New Score: ${new_score}
-Change: ${isIncrease ? '+' : ''}${scoreDiff} points
+Change: ${isIncrease ? "+" : ""}${scoreDiff} points
 
-${change_reason ? `Reason: ${change_reason}` : ''}
+${change_reason ? `Reason: ${change_reason}` : ""}
 
 © ${new Date().getFullYear()} SOHOJOGI
     `;
 
     return this.sendEmail({
         to,
-        subject: `${icon} Your Credit Score ${isIncrease ? 'Increased' : 'Decreased'}: ${old_score} → ${new_score}`,
+        subject: `${icon} Your Credit Score ${isIncrease ? "Increased" : "Decreased"}: ${old_score} → ${new_score}`,
         text,
-        html
+        html,
     });
 };
 
 /**
  * Send transaction notification email
  */
-emailService.sendTransactionEmail = async function (to, transactionData, recipientName = 'User') {
-    const { transaction_type, amount, shop_name, status, due_code } = transactionData;
-    
+emailService.sendTransactionEmail = async function (
+    to,
+    transactionData,
+    recipientName = "User",
+) {
+    const {transaction_type, amount, shop_name, status, due_code} =
+        transactionData;
+
     const typeConfig = {
-        DUE_CREATED: { color: '#f39c12', icon: '📝', title: 'New Due Recorded' },
-        PAYMENT_RECEIVED: { color: '#27ae60', icon: '✅', title: 'Payment Confirmed' },
-        PAYMENT_PENDING: { color: '#3498db', icon: '⏳', title: 'Payment Pending' },
-        DUE_APPROVED: { color: '#27ae60', icon: '✓', title: 'Due Approved' },
-        DEFAULT: { color: '#667eea', icon: '💳', title: 'Transaction Update' }
+        DUE_CREATED: {color: "#f39c12", icon: "📝", title: "New Due Recorded"},
+        PAYMENT_RECEIVED: {
+            color: "#27ae60",
+            icon: "✅",
+            title: "Payment Confirmed",
+        },
+        PAYMENT_PENDING: {
+            color: "#3498db",
+            icon: "⏳",
+            title: "Payment Pending",
+        },
+        DUE_APPROVED: {color: "#27ae60", icon: "✓", title: "Due Approved"},
+        DEFAULT: {color: "#667eea", icon: "💳", title: "Transaction Update"},
     };
-    
+
     const config_data = typeConfig[transaction_type] || typeConfig.DEFAULT;
 
     const html = `
@@ -1158,14 +1231,18 @@ emailService.sendTransactionEmail = async function (to, transactionData, recipie
                                             <span style="color: #333; font-size: 18px; font-weight: bold;">${shop_name}</span>
                                         </td>
                                     </tr>
-                                    ${due_code ? `
+                                    ${
+                                        due_code
+                                            ? `
                                     <tr>
                                         <td style="padding: 10px 0; border-bottom: 1px solid #eee;">
                                             <span style="color: #999; font-size: 14px;">Due Code</span><br>
                                             <span style="color: #333; font-size: 16px; font-family: monospace;">${due_code}</span>
                                         </td>
                                     </tr>
-                                    ` : ''}
+                                    `
+                                            : ""
+                                    }
                                     <tr>
                                         <td style="padding: 10px 0; border-bottom: 1px solid #eee;">
                                             <span style="color: #999; font-size: 14px;">Amount</span><br>
@@ -1175,14 +1252,14 @@ emailService.sendTransactionEmail = async function (to, transactionData, recipie
                                     <tr>
                                         <td style="padding: 10px 0;">
                                             <span style="color: #999; font-size: 14px;">Status</span><br>
-                                            <span style="display: inline-block; padding: 5px 15px; background-color: ${config_data.color}20; color: ${config_data.color}; border-radius: 20px; font-size: 14px; font-weight: bold;">${status || transaction_type.replace(/_/g, ' ')}</span>
+                                            <span style="display: inline-block; padding: 5px 15px; background-color: ${config_data.color}20; color: ${config_data.color}; border-radius: 20px; font-size: 14px; font-weight: bold;">${status || transaction_type.replace(/_/g, " ")}</span>
                                         </td>
                                     </tr>
                                 </table>
                             </div>
 
                             <div style="text-align: center; margin: 30px 0;">
-                                <a href="${config.app.frontendUrl || 'http://localhost:3000'}/dashboard/user/transactions" style="display: inline-block; padding: 15px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
+                                <a href="${config.app.frontendUrl || "http://localhost:3000"}/dashboard/user/transactions" style="display: inline-block; padding: 15px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 16px;">
                                     View Transactions
                                 </a>
                             </div>
@@ -1212,9 +1289,9 @@ Hi ${recipientName},
 
 Transaction Details:
 Shop: ${shop_name}
-${due_code ? `Due Code: ${due_code}` : ''}
+${due_code ? `Due Code: ${due_code}` : ""}
 Amount: ৳${parseFloat(amount).toLocaleString()}
-Status: ${status || transaction_type.replace(/_/g, ' ')}
+Status: ${status || transaction_type.replace(/_/g, " ")}
 
 © ${new Date().getFullYear()} SOHOJOGI
     `;
@@ -1223,7 +1300,260 @@ Status: ${status || transaction_type.replace(/_/g, ' ')}
         to,
         subject: `${config_data.icon} ${config_data.title}: ৳${parseFloat(amount).toLocaleString()} - ${shop_name}`,
         text,
-        html
+        html,
+    });
+};
+
+/**
+ * Send purchase receipt email after POS sale
+ * @param {string} to - Customer email
+ * @param {Object} receiptData - Receipt details
+ * @param {string} receiptData.sale_code - Sale reference code
+ * @param {string} receiptData.shop_name - Shop name
+ * @param {Array}  receiptData.items - [{product_name, quantity, unit_price, total_price}]
+ * @param {Array}  receiptData.payments - [{method, amount}]
+ * @param {number} receiptData.subtotal
+ * @param {number} receiptData.discount_amount
+ * @param {number} receiptData.total_amount
+ * @param {string} receiptData.payment_status - PAID/PARTIAL/DUE/PENDING
+ * @param {number} receiptData.due_amount
+ * @param {string} receiptData.customer_name
+ * @param {string} receiptData.created_at
+ */
+emailService.sendPurchaseReceiptEmail = async function (to, receiptData) {
+    const {
+        sale_code,
+        shop_name,
+        items = [],
+        payments = [],
+        subtotal,
+        discount_amount = 0,
+        total_amount,
+        payment_status,
+        due_amount = 0,
+        customer_name = "Valued Customer",
+        created_at,
+    } = receiptData;
+
+    const saleDate = created_at
+        ? new Date(created_at).toLocaleString("en-BD", {
+              dateStyle: "medium",
+              timeStyle: "short",
+          })
+        : new Date().toLocaleString("en-BD", {
+              dateStyle: "medium",
+              timeStyle: "short",
+          });
+
+    const statusColors = {
+        PAID: "#27ae60",
+        PARTIAL: "#f39c12",
+        DUE: "#e74c3c",
+        PENDING: "#3498db",
+    };
+    const statusColor = statusColors[payment_status] || "#667eea";
+
+    const itemsHtml = items
+        .map(
+            (i) => `
+        <tr>
+            <td style="padding: 10px 12px; border-bottom: 1px solid #eee; color: #333; font-size: 14px;">${i.product_name}</td>
+            <td style="padding: 10px 12px; border-bottom: 1px solid #eee; color: #666; font-size: 14px; text-align: center;">${i.quantity}</td>
+            <td style="padding: 10px 12px; border-bottom: 1px solid #eee; color: #666; font-size: 14px; text-align: right;">৳${parseFloat(i.unit_price).toLocaleString()}</td>
+            <td style="padding: 10px 12px; border-bottom: 1px solid #eee; color: #333; font-size: 14px; text-align: right; font-weight: 600;">৳${parseFloat(i.total_price).toLocaleString()}</td>
+        </tr>
+    `,
+        )
+        .join("");
+
+    const paymentsHtml = payments
+        .map(
+            (p) => `
+        <tr>
+            <td style="padding: 6px 0; color: #666; font-size: 14px;">${p.method.replace(/_/g, " ")}</td>
+            <td style="padding: 6px 0; color: #333; font-size: 14px; text-align: right; font-weight: 600;">৳${parseFloat(p.amount).toLocaleString()}</td>
+        </tr>
+    `,
+        )
+        .join("");
+
+    const html = `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Purchase Receipt - SOHOJOGI</title>
+</head>
+<body style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4;">
+    <table role="presentation" style="width: 100%; border-collapse: collapse;">
+        <tr>
+            <td align="center" style="padding: 40px 0;">
+                <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                    <!-- Header -->
+                    <tr>
+                        <td style="padding: 30px 40px; text-align: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px 8px 0 0;">
+                            <span style="font-size: 40px;">🧾</span>
+                            <h1 style="margin: 8px 0 0 0; color: #ffffff; font-size: 22px; font-weight: bold;">Purchase Receipt</h1>
+                            <p style="margin: 5px 0 0 0; color: rgba(255,255,255,0.85); font-size: 14px;">${shop_name}</p>
+                        </td>
+                    </tr>
+
+                    <!-- Sale Info -->
+                    <tr>
+                        <td style="padding: 30px 40px 15px 40px;">
+                            <p style="margin: 0 0 10px 0; color: #666; font-size: 14px;">Hi ${customer_name},</p>
+                            <p style="margin: 0 0 20px 0; color: #666; font-size: 14px;">Thank you for your purchase! Here is your receipt:</p>
+
+                            <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px;">
+                                <tr>
+                                    <td style="padding: 6px 0; color: #999; font-size: 13px;">Sale Code</td>
+                                    <td style="padding: 6px 0; text-align: right; color: #333; font-size: 13px; font-family: monospace; font-weight: bold;">${sale_code}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 6px 0; color: #999; font-size: 13px;">Date</td>
+                                    <td style="padding: 6px 0; text-align: right; color: #333; font-size: 13px;">${saleDate}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 6px 0; color: #999; font-size: 13px;">Status</td>
+                                    <td style="padding: 6px 0; text-align: right;">
+                                        <span style="display: inline-block; padding: 3px 12px; background-color: ${statusColor}20; color: ${statusColor}; border-radius: 12px; font-size: 12px; font-weight: bold;">${payment_status}</span>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- Items Table -->
+                    <tr>
+                        <td style="padding: 0 40px;">
+                            <table style="width: 100%; border-collapse: collapse; background-color: #f8f9fa; border-radius: 8px; overflow: hidden;">
+                                <thead>
+                                    <tr style="background-color: #eef0f5;">
+                                        <th style="padding: 12px; text-align: left; color: #555; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Item</th>
+                                        <th style="padding: 12px; text-align: center; color: #555; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Qty</th>
+                                        <th style="padding: 12px; text-align: right; color: #555; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Price</th>
+                                        <th style="padding: 12px; text-align: right; color: #555; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${itemsHtml}
+                                </tbody>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- Totals -->
+                    <tr>
+                        <td style="padding: 20px 40px;">
+                            <table style="width: 100%; border-collapse: collapse;">
+                                <tr>
+                                    <td style="padding: 6px 0; color: #999; font-size: 14px;">Subtotal</td>
+                                    <td style="padding: 6px 0; color: #333; font-size: 14px; text-align: right;">৳${parseFloat(subtotal).toLocaleString()}</td>
+                                </tr>
+                                ${
+                                    discount_amount > 0
+                                        ? `
+                                <tr>
+                                    <td style="padding: 6px 0; color: #27ae60; font-size: 14px;">Discount</td>
+                                    <td style="padding: 6px 0; color: #27ae60; font-size: 14px; text-align: right;">-৳${parseFloat(discount_amount).toLocaleString()}</td>
+                                </tr>`
+                                        : ""
+                                }
+                                <tr style="border-top: 2px solid #333;">
+                                    <td style="padding: 12px 0; color: #333; font-size: 18px; font-weight: bold;">Total</td>
+                                    <td style="padding: 12px 0; color: #333; font-size: 18px; font-weight: bold; text-align: right;">৳${parseFloat(total_amount).toLocaleString()}</td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- Payments Breakdown -->
+                    <tr>
+                        <td style="padding: 0 40px 20px 40px;">
+                            <div style="background-color: #f0f4ff; border-radius: 8px; padding: 15px 20px;">
+                                <p style="margin: 0 0 10px 0; color: #555; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">Payment Breakdown</p>
+                                <table style="width: 100%; border-collapse: collapse;">
+                                    ${paymentsHtml}
+                                    ${
+                                        due_amount > 0
+                                            ? `
+                                    <tr>
+                                        <td style="padding: 6px 0; color: #e74c3c; font-size: 14px; font-weight: 600;">Due Balance</td>
+                                        <td style="padding: 6px 0; color: #e74c3c; font-size: 14px; font-weight: 600; text-align: right;">৳${parseFloat(due_amount).toLocaleString()}</td>
+                                    </tr>`
+                                            : ""
+                                    }
+                                </table>
+                            </div>
+                        </td>
+                    </tr>
+
+                    <!-- View Details Button -->
+                    <tr>
+                        <td style="padding: 10px 40px 30px 40px; text-align: center;">
+                            <a href="${config.app.frontendUrl || "http://localhost:3000"}/dashboard/user/transactions" style="display: inline-block; padding: 14px 35px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 15px;">
+                                View Transaction Details
+                            </a>
+                        </td>
+                    </tr>
+
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding: 25px 40px; background-color: #f8f9fa; border-radius: 0 0 8px 8px; text-align: center;">
+                            <p style="margin: 0 0 5px 0; color: #999; font-size: 12px;">Thank you for shopping at ${shop_name}!</p>
+                            <p style="margin: 0; color: #bbb; font-size: 11px;">© ${new Date().getFullYear()} SOHOJOGI. All rights reserved.</p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+    `;
+
+    const itemsText = items
+        .map(
+            (i) =>
+                `  ${i.product_name} x${i.quantity} — ৳${parseFloat(i.unit_price).toLocaleString()} = ৳${parseFloat(i.total_price).toLocaleString()}`,
+        )
+        .join("\n");
+
+    const paymentsText = payments
+        .map(
+            (p) =>
+                `  ${p.method.replace(/_/g, " ")}: ৳${parseFloat(p.amount).toLocaleString()}`,
+        )
+        .join("\n");
+
+    const text = `
+Purchase Receipt — ${shop_name}
+
+Hi ${customer_name},
+
+Sale Code: ${sale_code}
+Date: ${saleDate}
+Status: ${payment_status}
+
+Items:
+${itemsText}
+
+Subtotal: ৳${parseFloat(subtotal).toLocaleString()}${discount_amount > 0 ? `\nDiscount: -৳${parseFloat(discount_amount).toLocaleString()}` : ""}
+Total: ৳${parseFloat(total_amount).toLocaleString()}
+
+Payments:
+${paymentsText}${due_amount > 0 ? `\nDue Balance: ৳${parseFloat(due_amount).toLocaleString()}` : ""}
+
+Thank you for shopping at ${shop_name}!
+© ${new Date().getFullYear()} SOHOJOGI
+    `;
+
+    return this.sendEmail({
+        to,
+        subject: `🧾 Purchase Receipt from ${shop_name} — ৳${parseFloat(total_amount).toLocaleString()} (${sale_code})`,
+        text,
+        html,
     });
 };
 

@@ -2458,6 +2458,245 @@ class ShopReportsService {
         );
         return nextMonth.toISOString().split("T")[0];
     }
+
+    // ========================================
+    // PRO: Profit Margin Report
+    // ========================================
+
+    /**
+     * Get profit margin analysis per product
+     * Compares selling_price vs cost_price for all sold products
+     * @param {string} shopId - Shop UUID
+     * @param {Object} options - { days, page, limit }
+     * @returns {Object} Profit margins per product + summary
+     */
+    async getProfitMarginReport(shopId, options = {}) {
+        const {days = 30, page = 1, limit = 20} = options;
+        const offset = (page - 1) * limit;
+
+        // Per-product profit margins
+        const [products, summary, countResult] = await Promise.all([
+            db.manyOrNone(
+                `SELECT 
+                    p.id, p.product_name, p.product_code,
+                    p.cost_price, p.selling_price,
+                    COALESCE(p.selling_price, 0) - COALESCE(p.cost_price, 0) as unit_margin,
+                    CASE WHEN COALESCE(p.selling_price, 0) > 0 
+                        THEN ROUND(((COALESCE(p.selling_price, 0) - COALESCE(p.cost_price, 0)) / p.selling_price * 100), 2)
+                        ELSE 0 END as margin_percentage,
+                    COALESCE(SUM(si.quantity), 0) as total_sold,
+                    COALESCE(SUM(si.total_price), 0) as total_revenue,
+                    COALESCE(SUM(si.quantity * COALESCE(p.cost_price, 0)), 0) as total_cost,
+                    COALESCE(SUM(si.total_price), 0) - COALESCE(SUM(si.quantity * COALESCE(p.cost_price, 0)), 0) as total_profit
+                FROM products p
+                LEFT JOIN sale_items si ON si.product_id = p.id
+                LEFT JOIN sales s ON s.id = si.sale_id 
+                    AND s.sale_status = 'COMPLETED'
+                    AND s.created_at >= CURRENT_DATE - INTERVAL '${days} days'
+                WHERE p.shop_id = $1 AND p.is_active = true
+                GROUP BY p.id, p.product_name, p.product_code, p.cost_price, p.selling_price
+                ORDER BY total_profit DESC
+                LIMIT $2 OFFSET $3`,
+                [shopId, limit, offset],
+            ),
+
+            // Overall summary
+            db.one(
+                `SELECT 
+                    COALESCE(SUM(si.total_price), 0) as total_revenue,
+                    COALESCE(SUM(si.quantity * COALESCE(p.cost_price, 0)), 0) as total_cost,
+                    COALESCE(SUM(si.total_price), 0) - COALESCE(SUM(si.quantity * COALESCE(p.cost_price, 0)), 0) as total_profit,
+                    CASE WHEN COALESCE(SUM(si.total_price), 0) > 0
+                        THEN ROUND(((SUM(si.total_price) - SUM(si.quantity * COALESCE(p.cost_price, 0))) / SUM(si.total_price) * 100), 2)
+                        ELSE 0 END as overall_margin_pct
+                FROM sale_items si
+                INNER JOIN sales s ON s.id = si.sale_id
+                INNER JOIN products p ON p.id = si.product_id
+                WHERE s.shop_id = $1 
+                    AND s.sale_status = 'COMPLETED'
+                    AND s.created_at >= CURRENT_DATE - INTERVAL '${days} days'`,
+                [shopId],
+            ),
+
+            db.one(
+                `SELECT COUNT(DISTINCT p.id) as total
+                FROM products p
+                WHERE p.shop_id = $1 AND p.is_active = true`,
+                [shopId],
+            ),
+        ]);
+
+        return {
+            summary: {
+                total_revenue: parseFloat(summary.total_revenue),
+                total_cost: parseFloat(summary.total_cost),
+                total_profit: parseFloat(summary.total_profit),
+                overall_margin_percentage: parseFloat(
+                    summary.overall_margin_pct,
+                ),
+                period_days: days,
+            },
+            products: products.map((p) => ({
+                id: p.id,
+                product_name: p.product_name,
+                product_code: p.product_code,
+                cost_price: parseFloat(p.cost_price || 0),
+                selling_price: parseFloat(p.selling_price || 0),
+                unit_margin: parseFloat(p.unit_margin),
+                margin_percentage: parseFloat(p.margin_percentage),
+                total_sold: parseInt(p.total_sold),
+                total_revenue: parseFloat(p.total_revenue),
+                total_cost: parseFloat(p.total_cost),
+                total_profit: parseFloat(p.total_profit),
+            })),
+            pagination: {
+                total: parseInt(countResult.total),
+                page,
+                limit,
+                total_pages: Math.ceil(parseInt(countResult.total) / limit),
+            },
+        };
+    }
+
+    // ========================================
+    // PRO: Customer Retention Analytics
+    // ========================================
+
+    /**
+     * Get customer retention metrics
+     * Compares new vs returning customers, calculates retention rates
+     * @param {string} shopId - Shop UUID
+     * @param {Object} options - { days }
+     * @returns {Object} Retention metrics
+     */
+    async getCustomerRetentionReport(shopId, options = {}) {
+        const {days = 30} = options;
+
+        const [retentionData, cohortData, topRetained] = await Promise.all([
+            // New vs returning customers in the period
+            db.one(
+                `WITH period_customers AS (
+                    SELECT DISTINCT user_id
+                    FROM sales
+                    WHERE shop_id = $1 
+                        AND sale_status = 'COMPLETED'
+                        AND created_at >= CURRENT_DATE - INTERVAL '${days} days'
+                        AND user_id IS NOT NULL
+                ),
+                first_purchase AS (
+                    SELECT user_id, MIN(created_at) as first_visit
+                    FROM sales
+                    WHERE shop_id = $1 AND sale_status = 'COMPLETED' AND user_id IS NOT NULL
+                    GROUP BY user_id
+                )
+                SELECT 
+                    COUNT(DISTINCT pc.user_id) as total_customers,
+                    COUNT(DISTINCT pc.user_id) FILTER (
+                        WHERE fp.first_visit >= CURRENT_DATE - INTERVAL '${days} days'
+                    ) as new_customers,
+                    COUNT(DISTINCT pc.user_id) FILTER (
+                        WHERE fp.first_visit < CURRENT_DATE - INTERVAL '${days} days'
+                    ) as returning_customers
+                FROM period_customers pc
+                INNER JOIN first_purchase fp ON fp.user_id = pc.user_id`,
+                [shopId],
+            ),
+
+            // Monthly retention cohorts (last 6 months)
+            db.manyOrNone(
+                `WITH monthly_cohort AS (
+                    SELECT 
+                        user_id,
+                        DATE_TRUNC('month', MIN(created_at)) as cohort_month
+                    FROM sales
+                    WHERE shop_id = $1 AND sale_status = 'COMPLETED' AND user_id IS NOT NULL
+                    GROUP BY user_id
+                ),
+                activity AS (
+                    SELECT DISTINCT
+                        user_id,
+                        DATE_TRUNC('month', created_at) as activity_month
+                    FROM sales
+                    WHERE shop_id = $1 AND sale_status = 'COMPLETED' AND user_id IS NOT NULL
+                )
+                SELECT 
+                    TO_CHAR(mc.cohort_month, 'Mon YYYY') as cohort,
+                    COUNT(DISTINCT mc.user_id) as cohort_size,
+                    COUNT(DISTINCT a.user_id) FILTER (
+                        WHERE a.activity_month >= CURRENT_DATE - INTERVAL '${days} days'
+                    ) as still_active
+                FROM monthly_cohort mc
+                LEFT JOIN activity a ON a.user_id = mc.user_id
+                WHERE mc.cohort_month >= CURRENT_DATE - INTERVAL '6 months'
+                GROUP BY mc.cohort_month
+                ORDER BY mc.cohort_month ASC`,
+                [shopId],
+            ),
+
+            // Top retained customers (most transactions)
+            db.manyOrNone(
+                `SELECT 
+                    sc.user_id,
+                    u.first_name, u.last_name, u.phone,
+                    sc.transaction_count,
+                    sc.current_due_balance,
+                    sc.total_due_paid,
+                    sc.last_transaction_date
+                FROM shop_customers sc
+                INNER JOIN users u ON u.id = sc.user_id
+                WHERE sc.shop_id = $1
+                ORDER BY sc.transaction_count DESC
+                LIMIT 10`,
+                [shopId],
+            ),
+        ]);
+
+        const totalCustomers = parseInt(retentionData.total_customers) || 0;
+        const newCustomers = parseInt(retentionData.new_customers) || 0;
+        const returningCustomers =
+            parseInt(retentionData.returning_customers) || 0;
+
+        return {
+            summary: {
+                total_active_customers: totalCustomers,
+                new_customers: newCustomers,
+                returning_customers: returningCustomers,
+                retention_rate:
+                    totalCustomers > 0
+                        ? Math.round(
+                              (returningCustomers / totalCustomers) * 100,
+                          )
+                        : 0,
+                new_customer_rate:
+                    totalCustomers > 0
+                        ? Math.round((newCustomers / totalCustomers) * 100)
+                        : 0,
+                period_days: days,
+            },
+            cohorts: cohortData.map((c) => ({
+                cohort: c.cohort,
+                cohort_size: parseInt(c.cohort_size),
+                still_active: parseInt(c.still_active),
+                retention_rate:
+                    parseInt(c.cohort_size) > 0
+                        ? Math.round(
+                              (parseInt(c.still_active) /
+                                  parseInt(c.cohort_size)) *
+                                  100,
+                          )
+                        : 0,
+            })),
+            top_customers: topRetained.map((c) => ({
+                user_id: c.user_id,
+                name: `${c.first_name} ${c.last_name}`.trim(),
+                phone: c.phone,
+                transaction_count: parseInt(c.transaction_count),
+                current_due: parseFloat(c.current_due_balance || 0),
+                total_paid: parseFloat(c.total_due_paid || 0),
+                last_active: c.last_transaction_date,
+            })),
+        };
+    }
 }
 
 module.exports = new ShopReportsService();

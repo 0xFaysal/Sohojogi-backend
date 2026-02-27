@@ -33,6 +33,15 @@ const ApiError = require("../../../utils/ApiError");
 const sslcommerzService = require("../../../services/sslcommerz.service");
 const socketService = require("../../../services/socket.service");
 
+// Lazy-loaded to avoid circular dependency
+let _creditScoreService = null;
+function getCreditScoreService() {
+    if (!_creditScoreService) {
+        _creditScoreService = require("../credit-score/creditScore.service");
+    }
+    return _creditScoreService;
+}
+
 class TransactionsService {
     /**
      * ==========================================
@@ -1003,6 +1012,20 @@ class TransactionsService {
             // Update customer stats
             await this._updateCustomerStats(due.shop_id, userId);
 
+            // Auto-recalculate credit score after payment (non-blocking)
+            try {
+                getCreditScoreService()
+                    .calculateUserScore(userId)
+                    .catch((err) =>
+                        logger.warn(
+                            "Credit score recalc after payment failed:",
+                            err.message,
+                        ),
+                    );
+            } catch (err) {
+                logger.warn("Credit score service not available:", err.message);
+            }
+
             return result;
         } catch (error) {
             logger.error("Error processing partial payment:", error);
@@ -1114,6 +1137,10 @@ class TransactionsService {
                 "USER",
             );
 
+            const gatewayUrl =
+                sslResult.redirectGatewayURL ||
+                sslResult.GatewayPageURL ||
+                null;
             return {
                 payment: {
                     id: payment.payment_id,
@@ -1122,7 +1149,8 @@ class TransactionsService {
                     status: sslResult.success ? "INITIATED" : "PENDING",
                     transaction_id: transactionId,
                 },
-                redirect_url: sslResult.redirectGatewayURL || null,
+                redirect_url: gatewayUrl,
+                gateway_url: gatewayUrl,
                 ssl_configured: sslcommerzService.isConfigured(),
             };
         } catch (error) {
@@ -1608,6 +1636,72 @@ class TransactionsService {
                 [userId],
             );
 
+            // Spending by shop (used as category breakdown in dashboard)
+            const spendingByShop = await db.manyOrNone(
+                `SELECT 
+          s.shop_name as name,
+          SUM(d.original_amount) as amount,
+          COUNT(*) as transaction_count
+        FROM dues d
+        INNER JOIN shops s ON d.shop_id = s.id
+        WHERE d.user_id = $1 AND d.created_at > NOW() - INTERVAL '${interval}'
+        GROUP BY s.id, s.shop_name
+        ORDER BY amount DESC
+        LIMIT 5`,
+                [userId],
+            );
+
+            // Calculate percentages for spending breakdown
+            const totalSpent = spendingByShop.reduce(
+                (sum, row) => sum + parseFloat(row.amount || 0),
+                0,
+            );
+            const spendingByCategory = spendingByShop.map((row) => ({
+                name: row.name,
+                amount: parseFloat(row.amount || 0),
+                percentage:
+                    totalSpent > 0
+                        ? Math.round(
+                              (parseFloat(row.amount || 0) / totalSpent) * 100,
+                          )
+                        : 0,
+                transaction_count: parseInt(row.transaction_count),
+            }));
+
+            // Top 5 purchased products
+            const topProducts = await db.manyOrNone(
+                `SELECT 
+                    si.product_name,
+                    SUM(si.quantity) as total_quantity,
+                    SUM(si.total_price) as total_spent,
+                    COUNT(DISTINCT s.id) as purchase_count,
+                    MAX(s.created_at) as last_purchased
+                FROM sale_items si
+                INNER JOIN sales s ON si.sale_id = s.id
+                WHERE s.user_id = $1 
+                  AND s.created_at > NOW() - INTERVAL '${interval}'
+                  AND s.payment_status != 'CANCELLED'
+                GROUP BY si.product_name
+                ORDER BY total_quantity DESC
+                LIMIT 5`,
+                [userId],
+            );
+
+            // Monthly spending trend (last 12 months)
+            const monthlyTrend = await db.manyOrNone(
+                `SELECT 
+                    DATE_TRUNC('month', created_at) as month,
+                    TO_CHAR(DATE_TRUNC('month', created_at), 'Mon YYYY') as month_label,
+                    COALESCE(SUM(original_amount), 0) as total_amount,
+                    COUNT(*) as transaction_count
+                FROM dues
+                WHERE user_id = $1 
+                  AND created_at > NOW() - INTERVAL '12 months'
+                GROUP BY DATE_TRUNC('month', created_at)
+                ORDER BY month ASC`,
+                [userId],
+            );
+
             return {
                 period,
                 stats: {
@@ -1620,6 +1714,21 @@ class TransactionsService {
                 },
                 payment_methods: paymentMethods,
                 top_shops: topShops,
+                spending_by_category: spendingByCategory,
+                total_spent: totalSpent,
+                top_products: topProducts.map((p) => ({
+                    product_name: p.product_name,
+                    total_quantity: parseInt(p.total_quantity),
+                    total_spent: parseFloat(p.total_spent),
+                    purchase_count: parseInt(p.purchase_count),
+                    last_purchased: p.last_purchased,
+                })),
+                monthly_trend: monthlyTrend.map((m) => ({
+                    month: m.month,
+                    month_label: m.month_label,
+                    total_amount: parseFloat(m.total_amount),
+                    transaction_count: parseInt(m.transaction_count),
+                })),
                 payment_timeliness: {
                     on_time: parseInt(paymentTimeliness.on_time),
                     late: parseInt(paymentTimeliness.late),

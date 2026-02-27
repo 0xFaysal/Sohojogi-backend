@@ -2,7 +2,7 @@
  * Shop Reports Routes
  * ===================
  * API endpoints for shop analytics and reporting
- * 
+ *
  * Features Covered:
  * - S-RPT-001: Dashboard [H]
  * - S-RPT-002: Daily Report [H]
@@ -16,13 +16,13 @@
  * - S-RPT-010: Trending Items [L]
  */
 
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const reportsController = require('./reports.controller');
-const validation = require('./reports.validation');
-const validate = require('../../../middlewares/validate');
-const { authenticateShop } = require('../../../middlewares/shopAuth');
-const { generalLimiter } = require('../../../middlewares/rateLimiter');
+const reportsController = require("./reports.controller");
+const validation = require("./reports.validation");
+const validate = require("../../../middlewares/validate");
+const {authenticateShop} = require("../../../middlewares/shopAuth");
+const {generalLimiter} = require("../../../middlewares/rateLimiter");
 const {
     requireFeature,
     requireTier,
@@ -55,7 +55,7 @@ router.get(
     "/daily",
     generalLimiter,
     validate(validation.dailyReportQuery, "query"),
-    reportsController.getDailyReport
+    reportsController.getDailyReport,
 );
 
 /**
@@ -67,7 +67,7 @@ router.get(
     "/weekly",
     generalLimiter,
     validate(validation.weeklyReportQuery, "query"),
-    reportsController.getWeeklyReport
+    reportsController.getWeeklyReport,
 );
 
 /**
@@ -79,7 +79,7 @@ router.get(
     "/monthly",
     generalLimiter,
     validate(validation.monthlyReportQuery, "query"),
-    reportsController.getMonthlyReport
+    reportsController.getMonthlyReport,
 );
 
 /**
@@ -91,7 +91,7 @@ router.get(
     "/yearly",
     generalLimiter,
     validate(validation.yearlyReportQuery, "query"),
-    reportsController.getYearlyReport
+    reportsController.getYearlyReport,
 );
 
 // ========================================
@@ -107,7 +107,7 @@ router.get(
     "/customers",
     generalLimiter,
     validate(validation.customerAnalyticsQuery, "query"),
-    reportsController.getCustomerAnalytics
+    reportsController.getCustomerAnalytics,
 );
 
 /**
@@ -126,7 +126,7 @@ router.get(
     "/collection",
     generalLimiter,
     validate(validation.collectionReportQuery, "query"),
-    reportsController.getCollectionReport
+    reportsController.getCollectionReport,
 );
 
 // ========================================
@@ -143,7 +143,7 @@ router.get(
     generalLimiter,
     requireFeature("trending_products"), // PRO+ feature
     validate(validation.trendingItemsQuery, "query"),
-    reportsController.getTrendingItems
+    reportsController.getTrendingItems,
 );
 
 /**
@@ -156,7 +156,7 @@ router.get(
     generalLimiter,
     requireFeature("export_pdf"), // PRO+ feature
     validate(validation.exportDataQuery, "query"),
-    reportsController.exportData
+    reportsController.exportData,
 );
 
 // ========================================
@@ -173,7 +173,7 @@ router.get(
     generalLimiter,
     requireFeature("advanced_analytics"), // PRO+ feature
     validate(validation.advancedAnalyticsQuery, "query"),
-    reportsController.getAdvancedAnalytics
+    reportsController.getAdvancedAnalytics,
 );
 
 /**
@@ -186,7 +186,7 @@ router.get(
     generalLimiter,
     requireFeature("sales_insights"), // PRO+ feature
     validate(validation.salesInsightsQuery, "query"),
-    reportsController.getSalesInsights
+    reportsController.getSalesInsights,
 );
 
 /**
@@ -199,7 +199,7 @@ router.get(
     generalLimiter,
     requireFeature("demand_forecasting"), // PRO+ feature
     validate(validation.demandForecastQuery, "query"),
-    reportsController.getDemandForecast
+    reportsController.getDemandForecast,
 );
 
 /**
@@ -211,7 +211,7 @@ router.get(
     "/analytics/area-demand",
     generalLimiter,
     requireFeature("area_demand_insights"), // PRO+ feature
-    reportsController.getAreaDemandInsights
+    reportsController.getAreaDemandInsights,
 );
 
 /**
@@ -223,7 +223,31 @@ router.get(
     "/analytics/customer-behavior",
     generalLimiter,
     requireFeature("customer_behavior_patterns"), // PRO+ feature
-    reportsController.getCustomerBehaviorPatterns
+    reportsController.getCustomerBehaviorPatterns,
+);
+
+/**
+ * @route   GET /api/v1/shop/reports/analytics/profit-margin
+ * @desc    Get profit margin analysis per product
+ * @access  Private (Shop - PRO/ENTERPRISE only)
+ */
+router.get(
+    "/analytics/profit-margin",
+    generalLimiter,
+    requireFeature("advanced_analytics"), // PRO+ feature
+    reportsController.getProfitMarginReport,
+);
+
+/**
+ * @route   GET /api/v1/shop/reports/analytics/customer-retention
+ * @desc    Get customer retention metrics (new vs returning, cohorts)
+ * @access  Private (Shop - PRO/ENTERPRISE only)
+ */
+router.get(
+    "/analytics/customer-retention",
+    generalLimiter,
+    requireFeature("advanced_analytics"), // PRO+ feature
+    reportsController.getCustomerRetentionReport,
 );
 
 // ========================================
@@ -239,7 +263,7 @@ router.get(
     "/enterprise/competitor-trends",
     generalLimiter,
     requireFeature("competitor_trends"), // ENTERPRISE only
-    reportsController.getCompetitorTrends
+    reportsController.getCompetitorTrends,
 );
 
 /**
@@ -251,7 +275,7 @@ router.get(
     "/enterprise/custom-reports",
     generalLimiter,
     requireFeature("custom_reports"), // ENTERPRISE only
-    reportsController.getCustomReports
+    reportsController.getCustomReports,
 );
 
 /**
@@ -264,7 +288,7 @@ router.post(
     generalLimiter,
     requireFeature("custom_reports"), // ENTERPRISE only
     validate(validation.createCustomReportBody, "body"),
-    reportsController.createCustomReport
+    reportsController.createCustomReport,
 );
 
 /**
@@ -278,7 +302,7 @@ router.post(
     requireFeature("custom_reports"), // ENTERPRISE only
     validate(validation.templateIdParam, "params"),
     validate(validation.generateCustomReportBody, "body"),
-    reportsController.generateCustomReport
+    reportsController.generateCustomReport,
 );
 
 /**
@@ -291,7 +315,7 @@ router.get(
     generalLimiter,
     requireFeature("white_label_reports"), // ENTERPRISE only
     validate(validation.whiteLabelReportParams, "params"),
-    reportsController.getWhiteLabelReport
+    reportsController.getWhiteLabelReport,
 );
 
 /**
@@ -303,7 +327,7 @@ router.get(
     "/enterprise/early-access",
     generalLimiter,
     requireFeature("early_feature_access"), // ENTERPRISE only
-    reportsController.getEarlyAccessFeatures
+    reportsController.getEarlyAccessFeatures,
 );
 
 /**
@@ -315,7 +339,7 @@ router.get(
     "/enterprise/account-manager",
     generalLimiter,
     requireFeature("dedicated_support"), // ENTERPRISE only
-    reportsController.getAccountManager
+    reportsController.getAccountManager,
 );
 
 module.exports = router;

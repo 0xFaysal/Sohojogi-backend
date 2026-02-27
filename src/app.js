@@ -198,6 +198,14 @@ app.use(
 // Bank routes (login, profile - banks are created by admin)
 app.use(`/api/${config.app.apiVersion}/bank`, bankRoutes);
 
+// Bank User Access routes (search users, view profiles, financial data, credit history)
+const bankUserAccessRoutes = require("./modules/bank/users/userAccess.routes");
+app.use(
+    `/api/${config.app.apiVersion}/bank/users`,
+    authenticateBank,
+    bankUserAccessRoutes,
+);
+
 // Bank Notifications routes
 app.use(
     `/api/${config.app.apiVersion}/bank/notifications`,
