@@ -723,7 +723,7 @@ class ShopPOSService {
                         `INSERT INTO inventory_movements (
               inventory_id, product_id, shop_id, movement_type, quantity,
               quantity_before, quantity_after, reference_type, reference_id
-            ) VALUES ($1, $2, $3, 'SALE', $4, $5, $6, 'POS_SALE', $7)`,
+            ) VALUES ($1, $2, $3, 'SALE', $4, $5, $6, 'SALE', $7)`,
                         [
                             invResult.rows[0].id,
                             item.product_id,
@@ -1006,7 +1006,7 @@ class ShopPOSService {
 
             // Send purchase receipt email to customer (non-blocking)
             if (customer_id) {
-                db.result("SELECT email, full_name FROM users WHERE id = $1", [
+                db.result("SELECT email, first_name, last_name FROM users WHERE id = $1", [
                     customer_id,
                 ])
                     .then((result) => {
@@ -1029,7 +1029,7 @@ class ShopPOSService {
                                     payment_status: paymentStatus,
                                     due_amount: dueAmount,
                                     customer_name:
-                                        user.full_name ||
+                                        (user.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : null) ||
                                         customer_name ||
                                         "Valued Customer",
                                     created_at: saleResult.rows[0].created_at,
@@ -1048,6 +1048,18 @@ class ShopPOSService {
                             err.message,
                         ),
                     );
+            }
+
+            // Trigger credit score recalculation if a due was created (non-blocking)
+            if (dueId && customer_id) {
+                try {
+                    const creditScoreService = require("../../user/credit-score/creditScore.service");
+                    creditScoreService.calculateUserScore(customer_id).catch((err) =>
+                        logger.warn("Failed to recalculate credit score after POS sale:", err.message)
+                    );
+                } catch (err) {
+                    logger.warn("Credit score service not available:", err.message);
+                }
             }
 
             return {
@@ -1392,7 +1404,7 @@ class ShopPOSService {
                         `INSERT INTO inventory_movements (
               inventory_id, product_id, shop_id, movement_type, quantity,
               quantity_before, quantity_after, reference_type, reference_id, notes
-            ) VALUES ($1, $2, $3, 'VOID_REVERSAL', $4, $5, $6, 'POS_VOID', $7, $8)`,
+            ) VALUES ($1, $2, $3, 'RETURN', $4, $5, $6, 'RETURN', $7, $8)`,
                         [
                             invResult.rows[0].id,
                             item.product_id,

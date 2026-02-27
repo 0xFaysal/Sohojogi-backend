@@ -82,8 +82,8 @@ class BankUserAccessService {
                 u.address_division, u.address_district, u.address_upazila,
                 u.address_details, u.is_verified, u.nid_verified,
                 u.created_at,
-                cs.current_score, cs.max_credit_limit, cs.used_credit,
-                cs.total_dues_taken, cs.total_dues_paid, cs.total_defaults,
+                cs.current_score, cs.credit_limit, cs.used_credit,
+                cs.total_transactions, cs.on_time_payments, cs.defaults,
                 cs.last_calculated_at,
                 ct.tier_name, ct.min_score, ct.max_score, ct.credit_limit_multiplier,
                 ct.benefits as tier_benefits
@@ -121,24 +121,24 @@ class BankUserAccessService {
             },
             credit_score: {
                 score: user.current_score ? parseInt(user.current_score) : null,
-                max_credit_limit: user.max_credit_limit
-                    ? parseFloat(user.max_credit_limit)
+                max_credit_limit: user.credit_limit
+                    ? parseFloat(user.credit_limit)
                     : 0,
                 used_credit: user.used_credit
                     ? parseFloat(user.used_credit)
                     : 0,
-                available_credit: user.max_credit_limit
-                    ? parseFloat(user.max_credit_limit) -
+                available_credit: user.credit_limit
+                    ? parseFloat(user.credit_limit) -
                       parseFloat(user.used_credit || 0)
                     : 0,
-                total_dues_taken: user.total_dues_taken
-                    ? parseInt(user.total_dues_taken)
+                total_transactions: user.total_transactions
+                    ? parseInt(user.total_transactions)
                     : 0,
-                total_dues_paid: user.total_dues_paid
-                    ? parseInt(user.total_dues_paid)
+                on_time_payments: user.on_time_payments
+                    ? parseInt(user.on_time_payments)
                     : 0,
-                total_defaults: user.total_defaults
-                    ? parseInt(user.total_defaults)
+                defaults: user.defaults
+                    ? parseInt(user.defaults)
                     : 0,
                 last_calculated: user.last_calculated_at,
                 tier: user.tier_name
@@ -346,7 +346,7 @@ class BankUserAccessService {
             db.manyOrNone(
                 `SELECT 
                     csh.id, csh.old_score, csh.new_score, csh.score_change,
-                    csh.change_reason, csh.factor_details,
+                    csh.change_reason, csh.factor_breakdown,
                     csh.created_at
                 FROM credit_score_history csh
                 WHERE csh.user_id = $1
@@ -381,7 +381,7 @@ class BankUserAccessService {
                 new_score: parseInt(h.new_score),
                 change: parseInt(h.score_change),
                 reason: h.change_reason,
-                factor_details: h.factor_details,
+                factor_details: h.factor_breakdown,
                 date: h.created_at,
             })),
             pagination: {
