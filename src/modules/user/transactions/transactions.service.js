@@ -33,6 +33,15 @@ const ApiError = require("../../../utils/ApiError");
 const sslcommerzService = require("../../../services/sslcommerz.service");
 const socketService = require("../../../services/socket.service");
 
+// Lazy-loaded to avoid circular deps
+let _notificationsService = null;
+function getNotificationsService() {
+    if (!_notificationsService) {
+        _notificationsService = require("../../common/notifications/notifications.service").notificationsService;
+    }
+    return _notificationsService;
+}
+
 // Lazy-loaded to avoid circular dependency
 let _creditScoreService = null;
 function getCreditScoreService() {
@@ -539,6 +548,11 @@ class TransactionsService {
                 logger.warn("Socket emit failed:", e.message);
             }
 
+            // Send email notification to shop (non-blocking)
+            getNotificationsService()
+                .sendEmailToEntity("SHOP", due.shop_id, "Due Approved", approveMsg)
+                .catch((e) => logger.warn("Email notify failed:", e.message));
+
             return result;
         } catch (error) {
             logger.error("Error approving transaction:", error);
@@ -621,6 +635,11 @@ class TransactionsService {
             } catch (e) {
                 logger.warn("Socket emit failed:", e.message);
             }
+
+            // Send email notification to shop (non-blocking)
+            getNotificationsService()
+                .sendEmailToEntity("SHOP", due.shop_id, "Due Rejected", rejectMsg)
+                .catch((e) => logger.warn("Email notify failed:", e.message));
 
             return result;
         } catch (error) {

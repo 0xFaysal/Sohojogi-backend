@@ -125,6 +125,21 @@ const deleteCampaign = asyncHandler(async (req, res) => {
 });
 
 /**
+ * Relaunch a sent campaign (creates fresh copy and sends immediately)
+ * POST /api/v1/bank/campaigns/:id/relaunch
+ */
+const relaunchCampaign = asyncHandler(async (req, res) => {
+    const bankId = req.bank.id;
+    const campaignId = req.params.id;
+
+    const campaign = await campaignsService.relaunchCampaign(campaignId, bankId);
+
+    res.status(201).json(
+        ApiResponse.created({ campaign }, "Campaign relaunched and sent successfully")
+    );
+});
+
+/**
  * Get campaign statistics
  * GET /api/v1/bank/campaigns/stats
  */
@@ -160,6 +175,7 @@ module.exports = {
     createCampaign,
     updateCampaign,
     sendCampaign,
+    relaunchCampaign,
     deleteCampaign,
     getCampaignStats,
     getAudiencePreview,

@@ -108,6 +108,18 @@ router.post(
 );
 
 /**
+ * @route   POST /api/v1/bank/campaigns/:id/relaunch
+ * @desc    Relaunch a sent campaign as a fresh copy
+ * @access  Bank (authenticated)
+ */
+router.post(
+    "/:id/relaunch",
+    generalLimiter,
+    validate(campaignsValidation.campaignIdParam),
+    campaignsController.relaunchCampaign
+);
+
+/**
  * @route   DELETE /api/v1/bank/campaigns/:id
  * @desc    Delete campaign
  * @access  Bank (authenticated)

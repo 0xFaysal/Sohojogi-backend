@@ -17,6 +17,7 @@ const {db, pool} = require("../../config/database");
 const sslcommerzService = require("../../services/sslcommerz.service");
 const config = require("../../config");
 const logger = require("../../utils/logger");
+const {notificationsService} = require("./notifications/notifications.service");
 
 /**
  * Process an SSLCommerz callback (success, fail, or cancel)
@@ -161,6 +162,16 @@ async function processCallback(req, res, expectedType) {
 
                     await client.query("COMMIT");
 
+                    // Send email notifications (non-blocking)
+                    const userSuccessMsg = `Your payment of ৳${paymentAmount} via SSLCommerz has been completed. Remaining balance: ৳${Math.max(0, newBalance)}`;
+                    const shopSuccessMsg = `Online payment of ৳${paymentAmount} received via SSLCommerz for due ${payment.due_code || payment.due_id}`;
+                    notificationsService
+                        .sendEmailToEntity("USER", payment.user_id, "Payment Successful", userSuccessMsg)
+                        .catch((e) => logger.warn("SSL payment user email failed:", e.message));
+                    notificationsService
+                        .sendEmailToEntity("SHOP", payment.shop_id, "Online Payment Received", shopSuccessMsg)
+                        .catch((e) => logger.warn("SSL payment shop email failed:", e.message));
+
                     // Auto-recalculate credit score after SSL payment (non-blocking)
                     try {
                         const creditScoreService = require("../../modules/user/credit-score/creditScore.service");
@@ -240,6 +251,12 @@ async function processCallback(req, res, expectedType) {
                     payment.id,
                 ],
             );
+
+            // Send email notification to user (non-blocking)
+            notificationsService
+                .sendEmailToEntity("USER", payment.user_id, "Payment Failed",
+                    `Your payment of ৳${paymentAmount} via SSLCommerz failed. Please try again.`)
+                .catch((e) => logger.warn("SSL payment fail email failed:", e.message));
 
             logger.info(`SSLCommerz: Payment failed - tran_id: ${tran_id}`);
             return res.redirect(
