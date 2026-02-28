@@ -29,6 +29,15 @@ const socketService = require("../../../services/socket.service");
 const logger = require("../../../utils/logger");
 const {generateCode} = require("../../../utils/helpers");
 
+// Lazy-loaded to avoid circular deps
+let _notificationsService = null;
+function getNotificationsService() {
+    if (!_notificationsService) {
+        _notificationsService = require("../../common/notifications/notifications.service").notificationsService;
+    }
+    return _notificationsService;
+}
+
 class ShopDueService {
     /**
      * Generate unique due code
@@ -251,6 +260,11 @@ class ShopDueService {
             } catch (e) {
                 logger.warn("Socket emit failed:", e.message);
             }
+
+            // Send email notification to user (non-blocking)
+            getNotificationsService()
+                .sendEmailToEntity("USER", user_id, "New Due Request", dueNotifMsg)
+                .catch((e) => logger.warn("Email notify failed:", e.message));
 
             // Get complete due with items
             return this.getDueDetails(shopId, due.id);
@@ -679,6 +693,11 @@ class ShopDueService {
                 logger.warn("Socket emit failed:", e.message);
             }
 
+            // Send email notification to user (non-blocking)
+            getNotificationsService()
+                .sendEmailToEntity("USER", due.user_id, "Payment Recorded", payNotifMsg)
+                .catch((e) => logger.warn("Email notify failed:", e.message));
+
             return this.getDueDetails(shopId, dueId);
         } catch (error) {
             await client.query("ROLLBACK");
@@ -868,6 +887,11 @@ class ShopDueService {
                 logger.warn("Socket emit failed:", e.message);
             }
 
+            // Send email notification to user (non-blocking)
+            getNotificationsService()
+                .sendEmailToEntity("USER", due.user_id, "Due Cancelled", cancelMsg)
+                .catch((e) => logger.warn("Email notify failed:", e.message));
+
             return this.getDueDetails(shopId, dueId);
         } catch (error) {
             await client.query("ROLLBACK");
@@ -981,6 +1005,11 @@ class ShopDueService {
                 logger.warn("Socket emit failed:", e.message);
             }
 
+            // Send email notification to user (non-blocking)
+            getNotificationsService()
+                .sendEmailToEntity("USER", due.user_id, "Due Date Extended", extendMsg)
+                .catch((e) => logger.warn("Email notify failed:", e.message));
+
             return this.getDueDetails(shopId, dueId);
         } catch (error) {
             await client.query("ROLLBACK");
@@ -1044,6 +1073,11 @@ class ShopDueService {
         } catch (e) {
             logger.warn("Socket emit failed:", e.message);
         }
+
+        // Send email notification to user (non-blocking)
+        getNotificationsService()
+            .sendEmailToEntity("USER", due.user_id, "Payment Reminder", reminderMessage)
+            .catch((e) => logger.warn("Email notify failed:", e.message));
 
         return {
             success: true,

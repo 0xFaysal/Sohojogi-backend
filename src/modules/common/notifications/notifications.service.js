@@ -1635,29 +1635,55 @@ class CommonNotificationsService {
     }
 
     /**
-     * Queue email notification
+     * Public convenience method — send an email to a specific entity.
+     * Does NOT insert a notifications row; use after a raw INSERT.
+     * Non-blocking: errors are logged but not thrown.
+     */
+    async sendEmailToEntity(entityType, entityId, title, message) {
+        try {
+            await this._queueEmailNotification(entityType, entityId, {
+                id: null,
+                title,
+                message,
+                notification_type: title,
+            });
+        } catch (err) {
+            logger.warn(
+                `sendEmailToEntity failed for ${entityType}:${entityId}: ${err.message}`,
+            );
+        }
+    }
+
+    /**
+     * Queue / send email notification
      */
     async _queueEmailNotification(entityType, entityId, notification) {
         let email;
+        let recipientName = "";
 
         if (entityType === "USER") {
             const user = await db.oneOrNone(
-                "SELECT email FROM users WHERE id = $1",
+                "SELECT email, first_name, last_name FROM users WHERE id = $1",
                 [entityId],
             );
             email = user?.email;
+            recipientName = [user?.first_name, user?.last_name]
+                .filter(Boolean)
+                .join(" ");
         } else if (entityType === "SHOP") {
             const shop = await db.oneOrNone(
-                "SELECT shop_email FROM shops WHERE id = $1",
+                "SELECT shop_email, shop_name FROM shops WHERE id = $1",
                 [entityId],
             );
             email = shop?.shop_email;
+            recipientName = shop?.shop_name || "";
         } else if (entityType === "BANK") {
             const bank = await db.oneOrNone(
-                "SELECT bank_email FROM banks WHERE id = $1",
+                "SELECT bank_email, bank_name FROM banks WHERE id = $1",
                 [entityId],
             );
             email = bank?.bank_email;
+            recipientName = bank?.bank_name || "";
         } else if (entityType === "ADMIN") {
             const admin = await db.oneOrNone(
                 "SELECT email FROM admins WHERE id = $1",
@@ -1666,12 +1692,118 @@ class CommonNotificationsService {
             email = admin?.email;
         }
 
-        if (email) {
-            // notification_queue table dropped - skip queue insert
-            logger.info(
-                `Email notification for ${entityType} ${entityId} skipped (notification_queue dropped)`,
+        if (!email) {
+            logger.warn(
+                `No email found for ${entityType}:${entityId}, skipping email notification`,
             );
+            return;
         }
+
+        try {
+            // Insert into email_queue for tracking
+            await db.none(
+                `INSERT INTO email_queue 
+                    (recipient_email, recipient_type, recipient_id, subject, html_content, text_content, status)
+                 VALUES ($1, $2, $3, $4, $5, $6, 'PENDING')`,
+                [
+                    email,
+                    entityType,
+                    entityId,
+                    notification.title,
+                    this._buildEmailHtml(
+                        notification.title,
+                        notification.message,
+                        recipientName,
+                    ),
+                    notification.message,
+                ],
+            );
+
+            // Send the email directly
+            await emailService.sendEmail({
+                to: email,
+                subject: notification.title,
+                html: this._buildEmailHtml(
+                    notification.title,
+                    notification.message,
+                    recipientName,
+                ),
+                text: notification.message,
+            });
+
+            // Mark email_queue entry as SENT
+            await db.none(
+                `UPDATE email_queue SET status = 'SENT', sent_at = NOW()
+                 WHERE recipient_email = $1 AND recipient_id = $2 AND subject = $3 AND status = 'PENDING'
+                 ORDER BY created_at DESC LIMIT 1`,
+                [email, entityId, notification.title],
+            );
+
+            // Update notification delivery_status
+            if (notification.id) {
+                await db.none(
+                    `UPDATE notifications SET delivery_status = 'SENT' WHERE id = $1`,
+                    [notification.id],
+                );
+            }
+
+            logger.info(
+                `📧 Email notification sent to ${email} for ${entityType}:${entityId} - ${notification.notification_type || notification.type}`,
+            );
+        } catch (error) {
+            logger.error(
+                `📧 Failed to send email notification to ${email}:`,
+                error.message,
+            );
+
+            // Mark email_queue entry as FAILED
+            await db.none(
+                `UPDATE email_queue SET status = 'FAILED', last_error = $1
+                 WHERE recipient_email = $2 AND recipient_id = $3 AND subject = $4 AND status = 'PENDING'
+                 ORDER BY created_at DESC LIMIT 1`,
+                [error.message, email, entityId, notification.title],
+            ).catch(() => {});
+        }
+    }
+
+    /**
+     * Build HTML email for a notification
+     */
+    _buildEmailHtml(title, message, recipientName = "") {
+        const greeting = recipientName ? `Hello ${recipientName},` : "Hello,";
+        return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+</head>
+<body style="margin:0;padding:0;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background-color:#f4f4f4;">
+  <table role="presentation" style="width:100%;border-collapse:collapse;">
+    <tr>
+      <td align="center" style="padding:30px 0;">
+        <table role="presentation" style="width:600px;border-collapse:collapse;background-color:#ffffff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+          <tr>
+            <td style="padding:30px 40px 20px 40px;text-align:center;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);border-radius:8px 8px 0 0;">
+              <h1 style="margin:0;color:#ffffff;font-size:26px;font-weight:bold;">SOHOJOGI</h1>
+              <p style="margin:8px 0 0;color:rgba(255,255,255,0.9);font-size:13px;">Decentralized Credit Platform</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:30px 40px;">
+              <p style="color:#555;font-size:15px;margin:0 0 10px;">${greeting}</p>
+              <h2 style="margin:0 0 15px;color:#333;font-size:20px;">${title}</h2>
+              <p style="color:#555;font-size:15px;line-height:1.6;margin:0 0 20px;">${message}</p>
+              <hr style="border:none;border-top:1px solid #eee;margin:20px 0;">
+              <p style="color:#999;font-size:12px;margin:0;">This is an automated notification from Sohojogi. Please do not reply to this email.</p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
     }
 
     /**
@@ -1701,9 +1833,9 @@ class CommonNotificationsService {
         }
 
         if (phone) {
-            // notification_queue table dropped - skip queue insert
+            // SMS provider not yet configured — log for future integration
             logger.info(
-                `SMS notification for ${entityType} ${entityId} skipped (notification_queue dropped)`,
+                `SMS notification queued for ${entityType}:${entityId} to ${phone} (SMS provider not configured)`,
             );
         }
     }

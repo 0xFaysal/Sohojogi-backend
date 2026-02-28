@@ -51,6 +51,7 @@ const authenticateBank = asyncHandler(async (req, res, next) => {
 
         // Attach bank to request
         req.bank = {
+            id: bank.id,
             bank_id: bank.id,
             bank_name: bank.bank_name,
             bank_email: bank.bank_email,

@@ -26,6 +26,15 @@ const logger = require("../../../utils/logger");
 const socketService = require("../../../services/socket.service");
 const {generateCode} = require("../../../utils/helpers");
 
+// Lazy-loaded to avoid circular deps
+let _notificationsService = null;
+function getNotificationsService() {
+    if (!_notificationsService) {
+        _notificationsService = require("../../common/notifications/notifications.service").notificationsService;
+    }
+    return _notificationsService;
+}
+
 class ShopPaymentsService {
     /**
      * Generate unique payment code
@@ -300,6 +309,14 @@ class ShopPaymentsService {
                     logger.warn("Socket emit failed:", e.message);
                 }
 
+                // Send email notifications (non-blocking)
+                getNotificationsService()
+                    .sendEmailToEntity("USER", payment.user_id, "Payment Successful", paySuccessMsg)
+                    .catch((e) => logger.warn("Email notify failed:", e.message));
+                getNotificationsService()
+                    .sendEmailToEntity("SHOP", shopId, "Payment Received", shopPayMsg)
+                    .catch((e) => logger.warn("Email notify failed:", e.message));
+
                 return {
                     success: true,
                     payment_id: payment_id,
@@ -351,6 +368,11 @@ class ShopPaymentsService {
                 } catch (e) {
                     logger.warn("Socket emit failed:", e.message);
                 }
+
+                // Send email notification to user (non-blocking)
+                getNotificationsService()
+                    .sendEmailToEntity("USER", payment.user_id, "Payment Failed", failMsg)
+                    .catch((e) => logger.warn("Email notify failed:", e.message));
 
                 return {
                     success: false,
@@ -828,6 +850,11 @@ class ShopPaymentsService {
                 logger.warn("Socket emit failed:", e.message);
             }
 
+            // Send email notification to shop (non-blocking)
+            getNotificationsService()
+                .sendEmailToEntity("SHOP", shopId, "Settlement Requested", settleMsg)
+                .catch((e) => logger.warn("Email notify failed:", e.message));
+
             return {
                 settlement_id: settlementId,
                 settlement_code: settlementCode,
@@ -1302,6 +1329,11 @@ class ShopPaymentsService {
             } catch (e) {
                 logger.warn("Socket emit failed:", e.message);
             }
+
+            // Send email notification to user (non-blocking)
+            getNotificationsService()
+                .sendEmailToEntity("USER", payment.user_id, "Refund Requested", userRefundMsg)
+                .catch((e) => logger.warn("Email notify failed:", e.message));
 
             return {
                 refund_id: refundResult.rows[0].id,
