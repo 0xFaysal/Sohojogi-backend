@@ -15,6 +15,9 @@ const {
 } = require("../../../middlewares/rateLimiter");
 const userValidation = require("./user.validation");
 const {nidUpload} = require("../../../services/upload.service");
+const {
+    requireBangladeshLocation,
+} = require("../../../middlewares/location.middleware");
 
 // ===================
 // Public Routes
@@ -33,6 +36,7 @@ router.post(
     "/register",
     authLimiter,
     nidUpload, // Handle file uploads first
+    requireBangladeshLocation,
     validate(userValidation.register),
     userController.register,
 );
@@ -56,6 +60,7 @@ router.post(
 router.post(
     "/login",
     authLimiter,
+    requireBangladeshLocation,
     validate(userValidation.login),
     userController.login,
 );

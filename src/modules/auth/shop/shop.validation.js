@@ -173,6 +173,16 @@ const shopValidation = {
                 "any.only": "You must accept the terms and conditions",
                 "any.required": "Terms acceptance is required",
             }),
+
+        location: Joi.object({
+            latitude: Joi.number().required(),
+            longitude: Joi.number().required(),
+            accuracy: Joi.number().optional(),
+        })
+            .required()
+            .messages({
+                "any.required": "GPS location is required",
+            }),
     }),
 
     // ==================================
@@ -208,6 +218,15 @@ const shopValidation = {
             "any.required": "Password is required",
         }),
         remember_me: Joi.boolean().optional().default(false),
+        location: Joi.object({
+            latitude: Joi.number().required(),
+            longitude: Joi.number().required(),
+            accuracy: Joi.number().optional(),
+        })
+            .required()
+            .messages({
+                "any.required": "GPS location is required",
+            }),
         device_info: Joi.object({
             device_type: Joi.string().max(50).optional(),
             device_name: Joi.string().max(100).optional(),

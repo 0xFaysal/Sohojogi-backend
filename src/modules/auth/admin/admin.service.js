@@ -65,7 +65,7 @@ class AdminService {
      * Admin Login - Step 1: Validate credentials
      */
     static async login(loginData, ip, userAgent) {
-        const {email, password, device_info} = loginData;
+        const {email, password, device_info, location} = loginData;
 
         // Find admin by email only (no phone login for admins)
         const admin = await db.oneOrNone(
@@ -158,6 +158,31 @@ class AdminService {
         await this.logSecurityEvent(admin.id, "LOGIN_2FA_SENT", ip);
 
         logger.info(`Admin login 2FA sent: ${admin.id} (${admin.role})`);
+
+        // Store GPS location for this login attempt
+        if (
+            location &&
+            location.latitude !== undefined &&
+            location.longitude !== undefined
+        ) {
+            try {
+                await db.none(
+                    `INSERT INTO gps_locations (actor_type, actor_id, latitude, longitude, accuracy, source)
+                     VALUES ('ADMIN', $1, $2, $3, $4, 'GPS')`,
+                    [
+                        admin.id,
+                        location.latitude,
+                        location.longitude,
+                        location.accuracy || null,
+                    ],
+                );
+            } catch (gpsError) {
+                logger.error(
+                    `Failed to store GPS location for admin ${admin.id}:`,
+                    gpsError.message,
+                );
+            }
+        }
 
         return {
             message: "2FA code sent to your email",

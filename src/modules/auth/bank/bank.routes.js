@@ -15,6 +15,9 @@ const {
 } = require("../../../middlewares/rateLimiter");
 const bankValidation = require("./bank.validation");
 const {authenticateBank} = require("../../../middlewares/bankAuth");
+const {
+    requireBangladeshLocation,
+} = require("../../../middlewares/location.middleware");
 
 // ============================
 // PUBLIC ROUTES
@@ -27,6 +30,7 @@ const {authenticateBank} = require("../../../middlewares/bankAuth");
 router.post(
     "/login",
     strictLimiter, // Stricter rate limiting for banks
+    requireBangladeshLocation,
     validate(bankValidation.login),
     bankController.login,
 );

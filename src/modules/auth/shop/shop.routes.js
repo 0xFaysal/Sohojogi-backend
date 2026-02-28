@@ -16,6 +16,9 @@ const {
 const shopValidation = require("./shop.validation");
 const {shopUpload} = require("../../../services/upload.service");
 const {authenticateShop} = require("../../../middlewares/shopAuth");
+const {
+    requireBangladeshLocation,
+} = require("../../../middlewares/location.middleware");
 
 // ============================
 // PUBLIC ROUTES
@@ -46,6 +49,7 @@ router.post(
     "/register",
     authLimiter,
     shopUpload, // Handle file uploads
+    requireBangladeshLocation,
     validate(shopValidation.register),
     shopController.register,
 );
@@ -57,6 +61,7 @@ router.post(
 router.post(
     "/login",
     authLimiter,
+    requireBangladeshLocation,
     validate(shopValidation.login),
     shopController.login,
 );

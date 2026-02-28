@@ -21,6 +21,15 @@ const bankValidation = {
         password: Joi.string().required().messages({
             "any.required": "Password is required",
         }),
+        location: Joi.object({
+            latitude: Joi.number().required(),
+            longitude: Joi.number().required(),
+            accuracy: Joi.number().optional(),
+        })
+            .required()
+            .messages({
+                "any.required": "GPS location is required",
+            }),
         device_info: Joi.object({
             device_type: Joi.string().max(50).optional(),
             device_name: Joi.string().max(100).optional(),

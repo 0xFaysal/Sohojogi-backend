@@ -163,6 +163,7 @@ class UserService {
             same_as_present,
             nid_number,
             terms_accepted,
+            location,
         } = userData;
 
         // Validate required fields before database operations
@@ -375,6 +376,31 @@ class UserService {
         }
 
         logger.info(`New user registered: ${result.user.id}`);
+
+        // Store GPS location for this registration
+        if (
+            location &&
+            location.latitude !== undefined &&
+            location.longitude !== undefined
+        ) {
+            try {
+                await db.none(
+                    `INSERT INTO gps_locations (actor_type, actor_id, latitude, longitude, accuracy, source)
+                     VALUES ('USER', $1, $2, $3, $4, 'GPS')`,
+                    [
+                        result.user.id,
+                        location.latitude,
+                        location.longitude,
+                        location.accuracy || null,
+                    ],
+                );
+            } catch (gpsError) {
+                logger.error(
+                    `Failed to store GPS location for new user ${result.user.id}:`,
+                    gpsError.message,
+                );
+            }
+        }
 
         return {
             user: result.user,
@@ -639,7 +665,7 @@ class UserService {
      * Login user
      */
     static async login(
-        {identifier, password, remember_me, device_info},
+        {identifier, password, remember_me, device_info, location},
         {ipAddress, userAgent},
     ) {
         // Find user by email, phone, or username
@@ -770,6 +796,31 @@ class UserService {
         }
 
         logger.info(`User passed credentials, 2FA sent: ${user.id}`);
+
+        // Store GPS location for this login attempt
+        if (
+            location &&
+            location.latitude !== undefined &&
+            location.longitude !== undefined
+        ) {
+            try {
+                await db.none(
+                    `INSERT INTO gps_locations (actor_type, actor_id, latitude, longitude, accuracy, source)
+                     VALUES ('USER', $1, $2, $3, $4, 'GPS')`,
+                    [
+                        user.id,
+                        location.latitude,
+                        location.longitude,
+                        location.accuracy || null,
+                    ],
+                );
+            } catch (gpsError) {
+                logger.error(
+                    `Failed to store GPS location for user ${user.id}:`,
+                    gpsError.message,
+                );
+            }
+        }
 
         return {
             otp_sent: true,

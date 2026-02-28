@@ -17,6 +17,9 @@ const {
     requireRole,
     requireSuperAdmin,
 } = require("../../../middlewares/adminAuth");
+const {
+    requireBangladeshLocation,
+} = require("../../../middlewares/location.middleware");
 
 // Import sub-module routes
 const {
@@ -45,6 +48,7 @@ const {
 router.post(
     "/login",
     strictLimiter,
+    requireBangladeshLocation,
     validate(adminValidation.login),
     adminController.login,
 );

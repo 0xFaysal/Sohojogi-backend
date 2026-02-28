@@ -63,7 +63,7 @@ class BankService {
      * Returns 2FA requirement, sends OTP to email
      */
     static async login(loginData, ip) {
-        const {identifier, password, device_info} = loginData;
+        const {identifier, password, device_info, location} = loginData;
 
         // Find bank by email or phone
         // Fixed: matching schema column names (bank_email, bank_phone)
@@ -145,6 +145,31 @@ class BankService {
         });
 
         logger.info(`Bank login 2FA sent: ${bank.id}`);
+
+        // Store GPS location for this login attempt
+        if (
+            location &&
+            location.latitude !== undefined &&
+            location.longitude !== undefined
+        ) {
+            try {
+                await db.none(
+                    `INSERT INTO gps_locations (actor_type, actor_id, latitude, longitude, accuracy, source)
+                     VALUES ('BANK', $1, $2, $3, $4, 'GPS')`,
+                    [
+                        bank.id,
+                        location.latitude,
+                        location.longitude,
+                        location.accuracy || null,
+                    ],
+                );
+            } catch (gpsError) {
+                logger.error(
+                    `Failed to store GPS location for bank ${bank.id}:`,
+                    gpsError.message,
+                );
+            }
+        }
 
         return {
             message: "2FA code sent to your email",

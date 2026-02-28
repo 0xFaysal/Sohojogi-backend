@@ -174,6 +174,7 @@ class ShopService {
             tin_number,
             trade_license_number,
             terms_accepted,
+            location,
         } = shopData;
 
         // Validate required fields
@@ -403,6 +404,31 @@ class ShopService {
             `Shop registered: ${shop.id} - ${shop.shop_name} by owner: ${owner_username}`,
         );
 
+        // Store GPS location for this registration
+        if (
+            location &&
+            location.latitude !== undefined &&
+            location.longitude !== undefined
+        ) {
+            try {
+                await db.none(
+                    `INSERT INTO gps_locations (actor_type, actor_id, latitude, longitude, accuracy, source)
+                     VALUES ('SHOP', $1, $2, $3, $4, 'GPS')`,
+                    [
+                        shop.id,
+                        location.latitude,
+                        location.longitude,
+                        location.accuracy || null,
+                    ],
+                );
+            } catch (gpsError) {
+                logger.error(
+                    `Failed to store GPS location for shop ${shop.id}:`,
+                    gpsError.message,
+                );
+            }
+        }
+
         return {
             message:
                 "Shop registered successfully. Please verify your email and wait for admin approval.",
@@ -539,7 +565,8 @@ class ShopService {
      * Returns 2FA requirement, sends OTP to email
      */
     static async login(loginData, ip) {
-        const {identifier, password, remember_me, device_info} = loginData;
+        const {identifier, password, remember_me, device_info, location} =
+            loginData;
 
         // Find shop by email or phone
         const shop = await db.oneOrNone(
@@ -644,6 +671,31 @@ class ShopService {
         });
 
         logger.info(`Shop login 2FA sent: ${shop.id}`);
+
+        // Store GPS location for this login attempt
+        if (
+            location &&
+            location.latitude !== undefined &&
+            location.longitude !== undefined
+        ) {
+            try {
+                await db.none(
+                    `INSERT INTO gps_locations (actor_type, actor_id, latitude, longitude, accuracy, source)
+                     VALUES ('SHOP', $1, $2, $3, $4, 'GPS')`,
+                    [
+                        shop.id,
+                        location.latitude,
+                        location.longitude,
+                        location.accuracy || null,
+                    ],
+                );
+            } catch (gpsError) {
+                logger.error(
+                    `Failed to store GPS location for shop ${shop.id}:`,
+                    gpsError.message,
+                );
+            }
+        }
 
         return {
             message: "2FA code sent to your email",
