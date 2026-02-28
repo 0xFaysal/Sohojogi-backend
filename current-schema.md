@@ -1,6 +1,6 @@
 # 📦 Sohojogi Database Schema
 
-> Auto-generated on **2/27/2026, 4:55:41 AM** from database `sohojogi`
+> Auto-generated on **2/28/2026, 1:44:28 PM** from database `sohojogi`
 
 ---
 
@@ -8,11 +8,11 @@
 
 | Metric | Count |
 |--------|------:|
-| Tables | 73 |
+| Tables | 72 |
 | Enum Types | 0 |
-| Indexes | 220 |
+| Indexes | 227 |
 | Triggers | 36 |
-| Total Rows (approx) | 603 |
+| Total Rows (approx) | 579 |
 
 ## 📑 Table of Contents
 
@@ -22,75 +22,74 @@
 | 2 | [admins](#admins) | 2 |
 | 3 | [announcements](#announcements) | 0 |
 | 4 | [app_config](#app_config) | 13 |
-| 5 | [audit_trails](#audit_trails) | 96 |
-| 6 | [banks](#banks) | 1 |
-| 7 | [blocked_entities](#blocked_entities) | 0 |
-| 8 | [conversations](#conversations) | 3 |
-| 9 | [coupon_usages](#coupon_usages) | 0 |
-| 10 | [coupons](#coupons) | 0 |
-| 11 | [credit_score_disputes](#credit_score_disputes) | 3 |
-| 12 | [credit_score_factors](#credit_score_factors) | 7 |
-| 13 | [credit_score_history](#credit_score_history) | 0 |
-| 14 | [credit_scores](#credit_scores) | 4 |
-| 15 | [credit_tiers](#credit_tiers) | 6 |
-| 16 | [dispute_messages](#dispute_messages) | 0 |
-| 17 | [disputes](#disputes) | 0 |
-| 18 | [documents](#documents) | 14 |
-| 19 | [dues](#dues) | 11 |
-| 20 | [email_campaigns](#email_campaigns) | 0 |
-| 21 | [email_queue](#email_queue) | 0 |
-| 22 | [emi_schedules](#emi_schedules) | 0 |
-| 23 | [faqs](#faqs) | 0 |
-| 24 | [feedback](#feedback) | 0 |
-| 25 | [generated_reports](#generated_reports) | 0 |
-| 26 | [gps_locations](#gps_locations) | 0 |
-| 27 | [held_carts](#held_carts) | 0 |
-| 28 | [industry_benchmarks](#industry_benchmarks) | 7 |
-| 29 | [inventory](#inventory) | 8 |
-| 30 | [inventory_movements](#inventory_movements) | 43 |
-| 31 | [late_fee_rules](#late_fee_rules) | 0 |
-| 32 | [loan_application_documents](#loan_application_documents) | 0 |
-| 33 | [loan_applications](#loan_applications) | 0 |
-| 34 | [loan_disbursements](#loan_disbursements) | 0 |
-| 35 | [loan_products](#loan_products) | 0 |
-| 36 | [loan_repayments](#loan_repayments) | 0 |
-| 37 | [loans](#loans) | 0 |
-| 38 | [login_attempts](#login_attempts) | 47 |
-| 39 | [messages](#messages) | 17 |
-| 40 | [notifications](#notifications) | 31 |
-| 41 | [otp_verifications](#otp_verifications) | 24 |
-| 42 | [payments](#payments) | 34 |
-| 43 | [plan_change_history](#plan_change_history) | 0 |
-| 44 | [plan_feature_usage](#plan_feature_usage) | 0 |
-| 45 | [platform_revenue](#platform_revenue) | 0 |
-| 46 | [product_categories](#product_categories) | 0 |
-| 47 | [product_images](#product_images) | 0 |
-| 48 | [product_variants](#product_variants) | 0 |
-| 49 | [products](#products) | 8 |
-| 50 | [reviews](#reviews) | 1 |
-| 51 | [sale_items](#sale_items) | 36 |
-| 52 | [sales](#sales) | 23 |
-| 53 | [saved_shops](#saved_shops) | 0 |
-| 54 | [scheduled_jobs](#scheduled_jobs) | 0 |
-| 55 | [schema_migrations](#schema_migrations) | 47 |
-| 56 | [security_alerts](#security_alerts) | 0 |
-| 57 | [sessions](#sessions) | 66 |
-| 58 | [shop_customers](#shop_customers) | 3 |
-| 59 | [shop_settings](#shop_settings) | 0 |
-| 60 | [shop_settlements](#shop_settlements) | 0 |
-| 61 | [shop_subscriptions](#shop_subscriptions) | 0 |
-| 62 | [shop_types](#shop_types) | 10 |
-| 63 | [shops](#shops) | 3 |
-| 64 | [subscription_payments](#subscription_payments) | 0 |
-| 65 | [subscription_plans](#subscription_plans) | 2 |
-| 66 | [support_ticket_categories](#support_ticket_categories) | 0 |
-| 67 | [support_ticket_replies](#support_ticket_replies) | 0 |
-| 68 | [support_tickets](#support_tickets) | 0 |
-| 69 | [targeted_notifications](#targeted_notifications) | 0 |
-| 70 | [transaction_logs](#transaction_logs) | 21 |
-| 71 | [user_addresses](#user_addresses) | 8 |
-| 72 | [user_credit_factors](#user_credit_factors) | 0 |
-| 73 | [users](#users) | 4 |
+| 5 | [audit_trails](#audit_trails) | 111 |
+| 6 | [bank_campaigns](#bank_campaigns) | 5 |
+| 7 | [banks](#banks) | 1 |
+| 8 | [blocked_entities](#blocked_entities) | 0 |
+| 9 | [campaign_recipients](#campaign_recipients) | 0 |
+| 10 | [conversations](#conversations) | 3 |
+| 11 | [coupon_usages](#coupon_usages) | 0 |
+| 12 | [coupons](#coupons) | 0 |
+| 13 | [credit_score_disputes](#credit_score_disputes) | 3 |
+| 14 | [credit_score_factors](#credit_score_factors) | 7 |
+| 15 | [credit_score_history](#credit_score_history) | 0 |
+| 16 | [credit_scores](#credit_scores) | 4 |
+| 17 | [credit_tiers](#credit_tiers) | 6 |
+| 18 | [dispute_messages](#dispute_messages) | 0 |
+| 19 | [disputes](#disputes) | 0 |
+| 20 | [documents](#documents) | 14 |
+| 21 | [dues](#dues) | 11 |
+| 22 | [email_campaigns](#email_campaigns) | 0 |
+| 23 | [email_queue](#email_queue) | 4 |
+| 24 | [emi_schedules](#emi_schedules) | 0 |
+| 25 | [faqs](#faqs) | 0 |
+| 26 | [feedback](#feedback) | 0 |
+| 27 | [generated_reports](#generated_reports) | 0 |
+| 28 | [gps_locations](#gps_locations) | 0 |
+| 29 | [held_carts](#held_carts) | 0 |
+| 30 | [industry_benchmarks](#industry_benchmarks) | 7 |
+| 31 | [inventory](#inventory) | 8 |
+| 32 | [inventory_movements](#inventory_movements) | 45 |
+| 33 | [late_fee_rules](#late_fee_rules) | 0 |
+| 34 | [loan_application_documents](#loan_application_documents) | 0 |
+| 35 | [loan_applications](#loan_applications) | 0 |
+| 36 | [loan_disbursements](#loan_disbursements) | 0 |
+| 37 | [loan_products](#loan_products) | 2 |
+| 38 | [loan_repayments](#loan_repayments) | 0 |
+| 39 | [loans](#loans) | 0 |
+| 40 | [login_attempts](#login_attempts) | 53 |
+| 41 | [messages](#messages) | 17 |
+| 42 | [notifications](#notifications) | 32 |
+| 43 | [otp_verifications](#otp_verifications) | 17 |
+| 44 | [payments](#payments) | 35 |
+| 45 | [plan_change_history](#plan_change_history) | 0 |
+| 46 | [plan_feature_usage](#plan_feature_usage) | 0 |
+| 47 | [platform_revenue](#platform_revenue) | 0 |
+| 48 | [product_categories](#product_categories) | 0 |
+| 49 | [product_images](#product_images) | 0 |
+| 50 | [product_variants](#product_variants) | 0 |
+| 51 | [products](#products) | 8 |
+| 52 | [reviews](#reviews) | 1 |
+| 53 | [sale_items](#sale_items) | 38 |
+| 54 | [sales](#sales) | 24 |
+| 55 | [saved_shops](#saved_shops) | 0 |
+| 56 | [scheduled_jobs](#scheduled_jobs) | 0 |
+| 57 | [schema_migrations](#schema_migrations) | 47 |
+| 58 | [security_alerts](#security_alerts) | 0 |
+| 59 | [sessions](#sessions) | 9 |
+| 60 | [shop_customers](#shop_customers) | 3 |
+| 61 | [shop_settings](#shop_settings) | 0 |
+| 62 | [shop_settlements](#shop_settlements) | 0 |
+| 63 | [shop_subscriptions](#shop_subscriptions) | 0 |
+| 64 | [shop_types](#shop_types) | 10 |
+| 65 | [shops](#shops) | 3 |
+| 66 | [subscription_payments](#subscription_payments) | 0 |
+| 67 | [subscription_plans](#subscription_plans) | 2 |
+| 68 | [targeted_notifications](#targeted_notifications) | 0 |
+| 69 | [transaction_logs](#transaction_logs) | 22 |
+| 70 | [user_addresses](#user_addresses) | 8 |
+| 71 | [user_credit_factors](#user_credit_factors) | 0 |
+| 72 | [users](#users) | 4 |
 
 ---
 
@@ -239,7 +238,7 @@
 
 ### audit_trails
 
-> 12 columns · ~96 rows
+> 12 columns · ~111 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -265,6 +264,44 @@
 - `audit_trails_pkey` 🔒 UNIQUE: `btree (id)`
 - `idx_audit_trails_actor`: `btree (actor_type, actor_id)`
 - `idx_audit_trails_entity`: `btree (entity_type, entity_id)`
+
+---
+
+### bank_campaigns
+
+> 13 columns · ~5 rows
+
+| Column | Type | Nullable | Default | Key | References |
+|--------|------|:--------:|---------|:---:|------------|
+| `id` | `integer` | ❌ | `nextval('bank_campaigns_id_seq')` | 🔑 PK |  |
+| `bank_id` | `uuid` | ❌ |  | 🔗 FK | → `banks.id` |
+| `title` | `varchar(200)` | ❌ |  |  |  |
+| `message` | `text` | ❌ |  |  |  |
+| `campaign_type` | `varchar(20)` | ❌ | `NOTIFICATION` |  |  |
+| `target_audience` | `jsonb` | ✅ | `{}` |  |  |
+| `status` | `varchar(20)` | ❌ | `DRAFT` |  |  |
+| `scheduled_at` | `timestamp without time zone` | ✅ |  |  |  |
+| `started_at` | `timestamp without time zone` | ✅ |  |  |  |
+| `completed_at` | `timestamp without time zone` | ✅ |  |  |  |
+| `is_active` | `boolean` | ✅ | `true` |  |  |
+| `created_at` | `timestamp without time zone` | ✅ | `CURRENT_TIMESTAMP` |  |  |
+| `updated_at` | `timestamp without time zone` | ✅ | `CURRENT_TIMESTAMP` |  |  |
+
+**Foreign Keys:**
+
+- `bank_campaigns_bank_id_fkey`: `bank_id` → `banks(id)` ON DELETE CASCADE
+
+**Check Constraints:**
+
+- `bank_campaigns_campaign_type_check`: `((campaign_type)::text = ANY ((ARRAY['NOTIFICATION'::character varying, 'EMAIL'::character varying, 'BOTH'::character varying])::text[]))`
+- `bank_campaigns_status_check`: `((status)::text = ANY ((ARRAY['DRAFT'::character varying, 'SCHEDULED'::character varying, 'IN_PROGRESS'::character varying, 'SENT'::character varying, 'FAILED'::character varying])::text[]))`
+
+**Indexes:**
+
+- `bank_campaigns_pkey` 🔒 UNIQUE: `btree (id)`
+- `idx_bank_campaigns_bank_id`: `btree (bank_id)`
+- `idx_bank_campaigns_campaign_type`: `btree (campaign_type)`
+- `idx_bank_campaigns_status`: `btree (status)`
 
 ---
 
@@ -348,6 +385,44 @@
 
 - `blacklist_pkey` 🔒 UNIQUE: `btree (id)`
 - `idx_blacklist_entity`: `btree (entity_type, entity_value)`
+
+---
+
+### campaign_recipients
+
+> 8 columns · ~0 rows
+
+| Column | Type | Nullable | Default | Key | References |
+|--------|------|:--------:|---------|:---:|------------|
+| `id` | `integer` | ❌ | `nextval('campaign_recipients_id_seq')` | 🔑 PK |  |
+| `campaign_id` | `integer` | ❌ |  | 🔗 FK | → `bank_campaigns.id` |
+| `user_id` | `uuid` | ❌ |  | 🔗 FK | → `users.id` |
+| `delivery_status` | `varchar(20)` | ❌ | `PENDING` |  |  |
+| `sent_at` | `timestamp without time zone` | ✅ |  |  |  |
+| `read_at` | `timestamp without time zone` | ✅ |  |  |  |
+| `error_message` | `text` | ✅ |  |  |  |
+| `created_at` | `timestamp without time zone` | ✅ | `CURRENT_TIMESTAMP` |  |  |
+
+**Foreign Keys:**
+
+- `campaign_recipients_campaign_id_fkey`: `campaign_id` → `bank_campaigns(id)` ON DELETE CASCADE
+- `campaign_recipients_user_id_fkey`: `user_id` → `users(id)` ON DELETE CASCADE
+
+**Unique Constraints:**
+
+- `campaign_recipients_campaign_id_user_id_key`: (campaign_id, user_id)
+
+**Check Constraints:**
+
+- `campaign_recipients_delivery_status_check`: `((delivery_status)::text = ANY ((ARRAY['PENDING'::character varying, 'SENT'::character varying, 'FAILED'::character varying, 'READ'::character varying])::text[]))`
+
+**Indexes:**
+
+- `campaign_recipients_campaign_id_user_id_key` 🔒 UNIQUE: `btree (campaign_id, user_id)`
+- `campaign_recipients_pkey` 🔒 UNIQUE: `btree (id)`
+- `idx_campaign_recipients_campaign_id`: `btree (campaign_id)`
+- `idx_campaign_recipients_delivery_status`: `btree (delivery_status)`
+- `idx_campaign_recipients_user_id`: `btree (user_id)`
 
 ---
 
@@ -851,7 +926,7 @@
 
 ### email_queue
 
-> 13 columns · ~0 rows
+> 13 columns · ~4 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -925,12 +1000,11 @@
 
 ### faqs
 
-> 11 columns · ~0 rows
+> 10 columns · ~0 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
 | `id` | `integer` | ❌ | `nextval('faqs_id_seq')` | 🔑 PK |  |
-| `category_id` | `integer` | ✅ |  | 🔗 FK | → `support_ticket_categories.id` |
 | `question` | `text` | ❌ |  |  |  |
 | `answer` | `text` | ❌ |  |  |  |
 | `applicable_to` | `varchar(30)` | ❌ |  |  |  |
@@ -940,10 +1014,6 @@
 | `is_active` | `boolean` | ✅ | `true` |  |  |
 | `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `faqs_category_id_fkey`: `category_id` → `support_ticket_categories(id)`
 
 **Indexes:**
 
@@ -1017,6 +1087,9 @@
 **Indexes:**
 
 - `generated_reports_pkey` 🔒 UNIQUE: `btree (id)`
+- `idx_generated_reports_expires_at`: `btree (expires_at)`
+- `idx_generated_reports_generated_by`: `btree (generated_by_type, generated_by_id)`
+- `idx_generated_reports_status`: `btree (status)`
 
 ---
 
@@ -1161,7 +1234,7 @@
 
 ### inventory_movements
 
-> 14 columns · ~43 rows
+> 14 columns · ~45 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1361,7 +1434,7 @@
 
 ### loan_products
 
-> 20 columns · ~0 rows
+> 20 columns · ~2 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1513,7 +1586,7 @@
 
 ### login_attempts
 
-> 11 columns · ~47 rows
+> 11 columns · ~53 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1588,7 +1661,7 @@
 
 ### notifications
 
-> 16 columns · ~31 rows
+> 16 columns · ~32 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1627,7 +1700,7 @@
 
 ### otp_verifications
 
-> 13 columns · ~24 rows
+> 13 columns · ~17 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1662,7 +1735,7 @@
 
 ### payments
 
-> 18 columns · ~34 rows
+> 18 columns · ~35 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -1990,7 +2063,7 @@
 
 ### sale_items
 
-> 11 columns · ~36 rows
+> 11 columns · ~38 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -2020,7 +2093,7 @@
 
 ### sales
 
-> 18 columns · ~23 rows
+> 19 columns · ~24 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -2042,6 +2115,7 @@
 | `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
 | `sale_type` | `varchar(20)` | ❌ | `POS` |  |  |
 | `cashier_id` | `uuid` | ✅ |  | 🔗 FK | → `users.id` |
+| `idempotency_key` | `varchar(100)` | ✅ |  |  |  |
 
 **Foreign Keys:**
 
@@ -2063,6 +2137,7 @@
 **Indexes:**
 
 - `idx_sales_cashier_id`: `btree (cashier_id)`
+- `idx_sales_idempotency_key` 🔒 UNIQUE: `btree (idempotency_key) WHERE (idempotency_key IS NOT NULL)`
 - `idx_sales_sale_type`: `btree (sale_type)`
 - `idx_sales_shop`: `btree (shop_id)`
 - `idx_sales_user`: `btree (user_id)`
@@ -2200,7 +2275,7 @@
 
 ### sessions
 
-> 11 columns · ~66 rows
+> 11 columns · ~9 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -2580,115 +2655,6 @@
 
 ---
 
-### support_ticket_categories
-
-> 9 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('support_ticket_categories_id_seq')` | 🔑 PK |  |
-| `category_name` | `varchar(100)` | ❌ |  |  |  |
-| `description` | `text` | ✅ |  |  |  |
-| `parent_category_id` | `integer` | ✅ |  | 🔗 FK | → `support_ticket_categories.id` |
-| `applicable_to` | `varchar(30)` | ❌ |  |  |  |
-| `priority_default` | `varchar(10)` | ✅ | `MEDIUM` |  |  |
-| `sla_hours` | `integer` | ✅ | `24` |  |  |
-| `is_active` | `boolean` | ✅ | `true` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `support_ticket_categories_parent_category_id_fkey`: `parent_category_id` → `support_ticket_categories(id)`
-
-**Check Constraints:**
-
-- `support_ticket_categories_priority_default_check`: `((priority_default)::text = ANY ((ARRAY['LOW'::character varying, 'MEDIUM'::character varying, 'HIGH'::character varying])::text[]))`
-
-**Indexes:**
-
-- `support_ticket_categories_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### support_ticket_replies
-
-> 8 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `integer` | ❌ | `nextval('support_ticket_replies_id_seq')` | 🔑 PK |  |
-| `ticket_id` | `uuid` | ❌ |  | 🔗 FK | → `support_tickets.id` |
-| `replied_by_type` | `varchar(10)` | ❌ |  |  |  |
-| `replied_by_id` | `uuid` | ✅ |  |  |  |
-| `message` | `text` | ❌ |  |  |  |
-| `attachments` | `jsonb` | ✅ |  |  |  |
-| `is_internal` | `boolean` | ✅ | `false` |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `support_ticket_replies_ticket_id_fkey`: `ticket_id` → `support_tickets(id)` ON DELETE CASCADE
-
-**Check Constraints:**
-
-- `support_ticket_replies_replied_by_type_check`: `((replied_by_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying, 'ADMIN'::character varying, 'SYSTEM'::character varying])::text[]))`
-
-**Indexes:**
-
-- `support_ticket_replies_pkey` 🔒 UNIQUE: `btree (id)`
-
----
-
-### support_tickets
-
-> 18 columns · ~0 rows
-
-| Column | Type | Nullable | Default | Key | References |
-|--------|------|:--------:|---------|:---:|------------|
-| `id` | `uuid` | ❌ | `gen_random_uuid()` | 🔑 PK |  |
-| `ticket_code` | `varchar(20)` | ❌ |  |  |  |
-| `category_id` | `integer` | ❌ |  | 🔗 FK | → `support_ticket_categories.id` |
-| `submitted_by_type` | `varchar(10)` | ❌ |  |  |  |
-| `submitted_by_id` | `uuid` | ❌ |  |  |  |
-| `subject` | `varchar(200)` | ❌ |  |  |  |
-| `description` | `text` | ❌ |  |  |  |
-| `attachments` | `jsonb` | ✅ |  |  |  |
-| `priority` | `varchar(10)` | ✅ | `MEDIUM` |  |  |
-| `status` | `varchar(20)` | ✅ | `OPEN` |  |  |
-| `assigned_to` | `uuid` | ✅ |  | 🔗 FK | → `admins.id` |
-| `sla_deadline` | `timestamp with time zone` | ✅ |  |  |  |
-| `first_response_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `resolved_at` | `timestamp with time zone` | ✅ |  |  |  |
-| `satisfaction_rating` | `integer` | ✅ |  |  |  |
-| `satisfaction_feedback` | `text` | ✅ |  |  |  |
-| `created_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-| `updated_at` | `timestamp with time zone` | ✅ | `now()` |  |  |
-
-**Foreign Keys:**
-
-- `support_tickets_assigned_to_fkey`: `assigned_to` → `admins(id)`
-- `support_tickets_category_id_fkey`: `category_id` → `support_ticket_categories(id)`
-
-**Unique Constraints:**
-
-- `support_tickets_ticket_code_key`: (ticket_code)
-
-**Check Constraints:**
-
-- `support_tickets_priority_check`: `((priority)::text = ANY ((ARRAY['LOW'::character varying, 'MEDIUM'::character varying, 'HIGH'::character varying, 'URGENT'::character varying])::text[]))`
-- `support_tickets_satisfaction_rating_check`: `((satisfaction_rating >= 1) AND (satisfaction_rating <= 5))`
-- `support_tickets_status_check`: `((status)::text = ANY ((ARRAY['OPEN'::character varying, 'IN_PROGRESS'::character varying, 'WAITING_RESPONSE'::character varying, 'RESOLVED'::character varying, 'CLOSED'::character varying, 'REOPENED'::character varying])::text[]))`
-- `support_tickets_submitted_by_type_check`: `((submitted_by_type)::text = ANY ((ARRAY['USER'::character varying, 'SHOP'::character varying, 'BANK'::character varying])::text[]))`
-
-**Indexes:**
-
-- `idx_support_tickets_status`: `btree (status)`
-- `idx_support_tickets_submitted_by`: `btree (submitted_by_type, submitted_by_id)`
-- `support_tickets_pkey` 🔒 UNIQUE: `btree (id)`
-- `support_tickets_ticket_code_key` 🔒 UNIQUE: `btree (ticket_code)`
-
----
-
 ### targeted_notifications
 
 > 15 columns · ~0 rows
@@ -2730,7 +2696,7 @@
 
 ### transaction_logs
 
-> 15 columns · ~21 rows
+> 15 columns · ~22 rows
 
 | Column | Type | Nullable | Default | Key | References |
 |--------|------|:--------:|---------|:---:|------------|
@@ -2902,6 +2868,7 @@
 |---------|-------|-------|--------|
 | `trigger_admins_updated` | `admins` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_announcements_updated` | `announcements` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
+| `trigger_bank_campaigns_updated` | `bank_campaigns` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_banks_updated` | `banks` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_blacklist_updated` | `blocked_entities` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_conversations_updated` | `conversations` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
@@ -2930,7 +2897,6 @@
 | `trigger_shop_subscriptions_updated` | `shop_subscriptions` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_shops_updated` | `shops` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `update_subscription_payments_timestamp` | `subscription_payments` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
-| `trigger_support_tickets_updated` | `support_tickets` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_user_addresses_updated` | `user_addresses` | UPDATE | `EXECUTE FUNCTION update_timestamp()` |
 | `trigger_audit_users` | `users` | INSERT | `EXECUTE FUNCTION audit_user_changes()` |
 | `trigger_audit_users` | `users` | DELETE | `EXECUTE FUNCTION audit_user_changes()` |
@@ -2954,11 +2920,20 @@
 | `audit_trails` | `audit_trails_pkey` | `CREATE UNIQUE INDEX audit_trails_pkey ON public.audit_trails USING btree (id)` |
 | `audit_trails` | `idx_audit_trails_actor` | `CREATE INDEX idx_audit_trails_actor ON public.audit_trails USING btree (actor_type, actor_id)` |
 | `audit_trails` | `idx_audit_trails_entity` | `CREATE INDEX idx_audit_trails_entity ON public.audit_trails USING btree (entity_type, entity_id)` |
+| `bank_campaigns` | `bank_campaigns_pkey` | `CREATE UNIQUE INDEX bank_campaigns_pkey ON public.bank_campaigns USING btree (id)` |
+| `bank_campaigns` | `idx_bank_campaigns_bank_id` | `CREATE INDEX idx_bank_campaigns_bank_id ON public.bank_campaigns USING btree (bank_id)` |
+| `bank_campaigns` | `idx_bank_campaigns_campaign_type` | `CREATE INDEX idx_bank_campaigns_campaign_type ON public.bank_campaigns USING btree (campaign_type)` |
+| `bank_campaigns` | `idx_bank_campaigns_status` | `CREATE INDEX idx_bank_campaigns_status ON public.bank_campaigns USING btree (status)` |
 | `banks` | `banks_bank_email_key` | `CREATE UNIQUE INDEX banks_bank_email_key ON public.banks USING btree (bank_email)` |
 | `banks` | `banks_bank_name_key` | `CREATE UNIQUE INDEX banks_bank_name_key ON public.banks USING btree (bank_name)` |
 | `banks` | `banks_pkey` | `CREATE UNIQUE INDEX banks_pkey ON public.banks USING btree (id)` |
 | `blocked_entities` | `blacklist_pkey` | `CREATE UNIQUE INDEX blacklist_pkey ON public.blocked_entities USING btree (id)` |
 | `blocked_entities` | `idx_blacklist_entity` | `CREATE INDEX idx_blacklist_entity ON public.blocked_entities USING btree (entity_type, entity_value)` |
+| `campaign_recipients` | `campaign_recipients_campaign_id_user_id_key` | `CREATE UNIQUE INDEX campaign_recipients_campaign_id_user_id_key ON public.campaign_recipients USING btree (campaign_id, user_id)` |
+| `campaign_recipients` | `campaign_recipients_pkey` | `CREATE UNIQUE INDEX campaign_recipients_pkey ON public.campaign_recipients USING btree (id)` |
+| `campaign_recipients` | `idx_campaign_recipients_campaign_id` | `CREATE INDEX idx_campaign_recipients_campaign_id ON public.campaign_recipients USING btree (campaign_id)` |
+| `campaign_recipients` | `idx_campaign_recipients_delivery_status` | `CREATE INDEX idx_campaign_recipients_delivery_status ON public.campaign_recipients USING btree (delivery_status)` |
+| `campaign_recipients` | `idx_campaign_recipients_user_id` | `CREATE INDEX idx_campaign_recipients_user_id ON public.campaign_recipients USING btree (user_id)` |
 | `conversations` | `conversations_pkey` | `CREATE UNIQUE INDEX conversations_pkey ON public.conversations USING btree (id)` |
 | `conversations` | `idx_conversations_active` | `CREATE INDEX idx_conversations_active ON public.conversations USING btree (is_active) WHERE (is_active = true)` |
 | `conversations` | `idx_conversations_participant1` | `CREATE INDEX idx_conversations_participant1 ON public.conversations USING btree (participant1_type, participant1_id, created_at DESC)` |
@@ -3012,6 +2987,9 @@
 | `feedback` | `idx_feedback_status` | `CREATE INDEX idx_feedback_status ON public.feedback USING btree (status)` |
 | `feedback` | `idx_feedback_submitter` | `CREATE INDEX idx_feedback_submitter ON public.feedback USING btree (submitter_type, submitter_id)` |
 | `generated_reports` | `generated_reports_pkey` | `CREATE UNIQUE INDEX generated_reports_pkey ON public.generated_reports USING btree (id)` |
+| `generated_reports` | `idx_generated_reports_expires_at` | `CREATE INDEX idx_generated_reports_expires_at ON public.generated_reports USING btree (expires_at)` |
+| `generated_reports` | `idx_generated_reports_generated_by` | `CREATE INDEX idx_generated_reports_generated_by ON public.generated_reports USING btree (generated_by_type, generated_by_id)` |
+| `generated_reports` | `idx_generated_reports_status` | `CREATE INDEX idx_generated_reports_status ON public.generated_reports USING btree (status)` |
 | `gps_locations` | `gps_locations_pkey` | `CREATE UNIQUE INDEX gps_locations_pkey ON public.gps_locations USING btree (id)` |
 | `gps_locations` | `idx_gps_actor` | `CREATE INDEX idx_gps_actor ON public.gps_locations USING btree (actor_id, captured_at DESC) WHERE (actor_id IS NOT NULL)` |
 | `gps_locations` | `idx_gps_expires` | `CREATE INDEX idx_gps_expires ON public.gps_locations USING btree (expires_at) WHERE (expires_at IS NOT NULL)` |
@@ -3087,6 +3065,7 @@
 | `reviews` | `reviews_pkey` | `CREATE UNIQUE INDEX reviews_pkey ON public.reviews USING btree (id)` |
 | `sale_items` | `sale_items_pkey` | `CREATE UNIQUE INDEX sale_items_pkey ON public.sale_items USING btree (id)` |
 | `sales` | `idx_sales_cashier_id` | `CREATE INDEX idx_sales_cashier_id ON public.sales USING btree (cashier_id)` |
+| `sales` | `idx_sales_idempotency_key` | `CREATE UNIQUE INDEX idx_sales_idempotency_key ON public.sales USING btree (idempotency_key) WHERE (idempotency_key IS NOT NULL)` |
 | `sales` | `idx_sales_sale_type` | `CREATE INDEX idx_sales_sale_type ON public.sales USING btree (sale_type)` |
 | `sales` | `idx_sales_shop` | `CREATE INDEX idx_sales_shop ON public.sales USING btree (shop_id)` |
 | `sales` | `idx_sales_user` | `CREATE INDEX idx_sales_user ON public.sales USING btree (user_id)` |
@@ -3135,12 +3114,6 @@
 | `subscription_plans` | `subscription_plans_pkey` | `CREATE UNIQUE INDEX subscription_plans_pkey ON public.subscription_plans USING btree (id)` |
 | `subscription_plans` | `subscription_plans_plan_code_key` | `CREATE UNIQUE INDEX subscription_plans_plan_code_key ON public.subscription_plans USING btree (plan_code)` |
 | `subscription_plans` | `subscription_plans_plan_name_key` | `CREATE UNIQUE INDEX subscription_plans_plan_name_key ON public.subscription_plans USING btree (plan_name)` |
-| `support_ticket_categories` | `support_ticket_categories_pkey` | `CREATE UNIQUE INDEX support_ticket_categories_pkey ON public.support_ticket_categories USING btree (id)` |
-| `support_ticket_replies` | `support_ticket_replies_pkey` | `CREATE UNIQUE INDEX support_ticket_replies_pkey ON public.support_ticket_replies USING btree (id)` |
-| `support_tickets` | `idx_support_tickets_status` | `CREATE INDEX idx_support_tickets_status ON public.support_tickets USING btree (status)` |
-| `support_tickets` | `idx_support_tickets_submitted_by` | `CREATE INDEX idx_support_tickets_submitted_by ON public.support_tickets USING btree (submitted_by_type, submitted_by_id)` |
-| `support_tickets` | `support_tickets_pkey` | `CREATE UNIQUE INDEX support_tickets_pkey ON public.support_tickets USING btree (id)` |
-| `support_tickets` | `support_tickets_ticket_code_key` | `CREATE UNIQUE INDEX support_tickets_ticket_code_key ON public.support_tickets USING btree (ticket_code)` |
 | `targeted_notifications` | `idx_targeted_notifications_status` | `CREATE INDEX idx_targeted_notifications_status ON public.targeted_notifications USING btree (status)` |
 | `targeted_notifications` | `targeted_notifications_pkey` | `CREATE UNIQUE INDEX targeted_notifications_pkey ON public.targeted_notifications USING btree (id)` |
 | `transaction_logs` | `audit_logs_pkey` | `CREATE UNIQUE INDEX audit_logs_pkey ON public.transaction_logs USING btree (id)` |
@@ -3241,6 +3214,21 @@ erDiagram
         text reason
         timestamp_with_time_zone created_at
     }
+    bank_campaigns {
+        integer id PK
+        uuid bank_id FK
+        varchar_200_ title
+        text message
+        varchar_20_ campaign_type
+        jsonb target_audience
+        varchar_20_ status
+        timestamp_without_time_zone scheduled_at
+        timestamp_without_time_zone started_at
+        timestamp_without_time_zone completed_at
+        boolean is_active
+        timestamp_without_time_zone created_at
+        timestamp_without_time_zone updated_at
+    }
     banks {
         uuid id PK
         varchar_100_ bank_name
@@ -3280,6 +3268,16 @@ erDiagram
         boolean is_active
         timestamp_with_time_zone created_at
         timestamp_with_time_zone updated_at
+    }
+    campaign_recipients {
+        integer id PK
+        integer campaign_id FK
+        uuid user_id FK
+        varchar_20_ delivery_status
+        timestamp_without_time_zone sent_at
+        timestamp_without_time_zone read_at
+        text error_message
+        timestamp_without_time_zone created_at
     }
     conversations {
         integer id PK
@@ -3517,7 +3515,6 @@ erDiagram
     }
     faqs {
         integer id PK
-        integer category_id FK
         text question
         text answer
         varchar_30_ applicable_to
@@ -3998,6 +3995,7 @@ erDiagram
         timestamp_with_time_zone updated_at
         varchar_20_ sale_type
         uuid cashier_id FK
+        varchar_100_ idempotency_key
     }
     saved_shops {
         integer id PK
@@ -4211,47 +4209,6 @@ erDiagram
         varchar_50_ badge_text
         integer trial_days
     }
-    support_ticket_categories {
-        integer id PK
-        varchar_100_ category_name
-        text description
-        integer parent_category_id FK
-        varchar_30_ applicable_to
-        varchar_10_ priority_default
-        integer sla_hours
-        boolean is_active
-        timestamp_with_time_zone created_at
-    }
-    support_ticket_replies {
-        integer id PK
-        uuid ticket_id FK
-        varchar_10_ replied_by_type
-        uuid replied_by_id
-        text message
-        jsonb attachments
-        boolean is_internal
-        timestamp_with_time_zone created_at
-    }
-    support_tickets {
-        uuid id PK
-        varchar_20_ ticket_code
-        integer category_id FK
-        varchar_10_ submitted_by_type
-        uuid submitted_by_id
-        varchar_200_ subject
-        text description
-        jsonb attachments
-        varchar_10_ priority
-        varchar_20_ status
-        uuid assigned_to FK
-        timestamp_with_time_zone sla_deadline
-        timestamp_with_time_zone first_response_at
-        timestamp_with_time_zone resolved_at
-        integer satisfaction_rating
-        text satisfaction_feedback
-        timestamp_with_time_zone created_at
-        timestamp_with_time_zone updated_at
-    }
     targeted_notifications {
         uuid id PK
         varchar_200_ title
@@ -4339,7 +4296,10 @@ erDiagram
     admins ||--o{ admins : "created_by"
     admins ||--o{ announcements : "created_by"
     admins ||--o{ app_config : "last_modified_by"
+    banks ||--o{ bank_campaigns : "bank_id"
     admins ||--o{ blocked_entities : "blacklisted_by"
+    bank_campaigns ||--o{ campaign_recipients : "campaign_id"
+    users ||--o{ campaign_recipients : "user_id"
     messages ||--o{ conversations : "last_message_id"
     coupons ||--o{ coupon_usages : "coupon_id"
     dues ||--o{ coupon_usages : "due_id"
@@ -4360,7 +4320,6 @@ erDiagram
     admins ||--o{ email_campaigns : "created_by"
     email_campaigns ||--o{ email_queue : "campaign_id"
     loans ||--o{ emi_schedules : "loan_id"
-    support_ticket_categories ||--o{ faqs : "category_id"
     users ||--o{ held_carts : "customer_id"
     shops ||--o{ held_carts : "shop_id"
     products ||--o{ inventory : "product_id"
@@ -4421,10 +4380,6 @@ erDiagram
     subscription_plans ||--o{ subscription_payments : "plan_id"
     shops ||--o{ subscription_payments : "shop_id"
     shop_subscriptions ||--o{ subscription_payments : "subscription_id"
-    support_ticket_categories ||--o{ support_ticket_categories : "parent_category_id"
-    support_tickets ||--o{ support_ticket_replies : "ticket_id"
-    admins ||--o{ support_tickets : "assigned_to"
-    support_ticket_categories ||--o{ support_tickets : "category_id"
     admins ||--o{ targeted_notifications : "created_by"
     shops ||--o{ transaction_logs : "shop_id"
     users ||--o{ transaction_logs : "user_id"

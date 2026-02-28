@@ -40,7 +40,6 @@ class AdminAppService {
      */
     async getFAQs(options = {}) {
         const {
-            category_id,
             applicable_to,
             is_active,
             search,
@@ -55,11 +54,6 @@ class AdminAppService {
             const conditions = [];
             const params = [];
             let paramIndex = 1;
-
-            if (category_id) {
-                conditions.push(`f.category_id = $${paramIndex++}`);
-                params.push(category_id);
-            }
 
             if (applicable_to) {
                 conditions.push(`f.applicable_to = $${paramIndex++}`);
@@ -99,8 +93,6 @@ class AdminAppService {
             const query = `
         SELECT 
           f.id,
-          f.category_id,
-          stc.category_name,
           f.question,
           f.answer,
           f.applicable_to,
@@ -111,7 +103,6 @@ class AdminAppService {
           f.created_at,
           f.updated_at
         FROM faqs f
-        LEFT JOIN support_ticket_categories stc ON stc.id = f.category_id
         ${whereClause}
         ORDER BY ${sortColumn} ${order}
         LIMIT $${paramIndex++} OFFSET $${paramIndex}
@@ -133,9 +124,6 @@ class AdminAppService {
             return {
                 faqs: faqs.map((faq) => ({
                     id: faq.id,
-                    category: faq.category_id
-                        ? {id: faq.category_id, name: faq.category_name}
-                        : null,
                     question: faq.question,
                     answer: faq.answer,
                     applicable_to: faq.applicable_to,
@@ -169,11 +157,8 @@ class AdminAppService {
     async getFAQById(faqId) {
         try {
             const faq = await db.oneOrNone(
-                `SELECT 
-          f.*,
-          stc.category_name
+                `SELECT f.*
          FROM faqs f
-         LEFT JOIN support_ticket_categories stc ON stc.id = f.category_id
          WHERE f.id = $1`,
                 [faqId],
             );
@@ -185,9 +170,6 @@ class AdminAppService {
             return {
                 faq: {
                     id: faq.id,
-                    category: faq.category_id
-                        ? {id: faq.category_id, name: faq.category_name}
-                        : null,
                     question: faq.question,
                     answer: faq.answer,
                     applicable_to: faq.applicable_to,
@@ -212,7 +194,6 @@ class AdminAppService {
      */
     async createFAQ(faqData, adminId) {
         const {
-            category_id,
             question,
             answer,
             applicable_to = "ALL",
@@ -221,30 +202,12 @@ class AdminAppService {
         } = faqData;
 
         try {
-            // Validate category if provided
-            if (category_id) {
-                const category = await db.oneOrNone(
-                    `SELECT id FROM support_ticket_categories WHERE id = $1`,
-                    [category_id],
-                );
-                if (!category) {
-                    throw new ApiError(400, "Invalid category ID");
-                }
-            }
-
             const faq = await db.one(
                 `INSERT INTO faqs (
-          category_id, question, answer, applicable_to, sort_order, is_active, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+          question, answer, applicable_to, sort_order, is_active, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
         RETURNING *`,
-                [
-                    category_id || null,
-                    question,
-                    answer,
-                    applicable_to,
-                    sort_order,
-                    is_active,
-                ],
+                [question, answer, applicable_to, sort_order, is_active],
             );
 
             // Audit log
@@ -288,7 +251,6 @@ class AdminAppService {
             }
 
             const allowedFields = [
-                "category_id",
                 "question",
                 "answer",
                 "applicable_to",

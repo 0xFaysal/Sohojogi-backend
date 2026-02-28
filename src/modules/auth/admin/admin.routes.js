@@ -32,7 +32,6 @@ const {
     communicationRoutes,
     appRoutes,
     loansRoutes,
-    supportRoutes,
 } = require("../../admin");
 
 // ============================
@@ -326,15 +325,5 @@ router.use("/app", appRoutes);
  * @desc    Loan management (applications, active loans, products, EMI, repayments, disbursements)
  */
 router.use("/loans", loansRoutes);
-
-// ============================
-// SUPPORT TICKET SUB-ROUTES
-// ============================
-
-/**
- * @route   /api/v1/admin/support/*
- * @desc    Support ticket management (tickets, replies, categories)
- */
-router.use("/support", supportRoutes);
 
 module.exports = router;

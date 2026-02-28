@@ -485,7 +485,7 @@ class AdminTransactionService {
             );
         }
 
-        const refundCode = generateCode('REF', 8);
+        const refundCode = generateCode("REF", 8);
 
         await db.tx(async (t) => {
             // Create refund record

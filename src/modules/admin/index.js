@@ -17,7 +17,6 @@ const communicationRoutes = require("./communication/communication.routes");
 const appRoutes = require("./app/app.routes");
 const creditScoreAdminRoutes = require("./credit-score/creditScoreAdmin.routes");
 const loansRoutes = require("./loans/loans.routes");
-const supportRoutes = require("./support/support.routes");
 
 module.exports = {
     usersRoutes,
@@ -33,5 +32,4 @@ module.exports = {
     appRoutes,
     creditScoreAdminRoutes,
     loansRoutes,
-    supportRoutes,
 };
