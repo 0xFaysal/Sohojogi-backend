@@ -70,7 +70,34 @@ const getCustomerForPOS = asyncHandler(async (req, res) => {
  * @route POST /api/shop/pos/sales
  */
 const completeSale = asyncHandler(async (req, res) => {
-    const result = await posService.completeSale(req.shop.id, req.body);
+    // Idempotency: if client sends X-Idempotency-Key, check for duplicate
+    const idempotencyKey = req.headers["x-idempotency-key"];
+    if (idempotencyKey) {
+        const existing = await require("../../../config/database").db.oneOrNone(
+            `SELECT id, sale_code, total_amount, payment_status, created_at
+             FROM sales WHERE idempotency_key = $1 AND shop_id = $2`,
+            [idempotencyKey, req.shop.id],
+        );
+        if (existing) {
+            return successResponse(
+                res,
+                {
+                    sale_id: existing.id,
+                    sale_code: existing.sale_code,
+                    total_amount: parseFloat(existing.total_amount),
+                    payment_status: existing.payment_status,
+                    created_at: existing.created_at,
+                    idempotent_replay: true,
+                },
+                "Sale already processed (idempotent replay)",
+                200,
+            );
+        }
+    }
+    const result = await posService.completeSale(req.shop.id, {
+        ...req.body,
+        idempotency_key: idempotencyKey || null,
+    });
     successResponse(res, result, "Sale completed successfully", 201);
 });
 

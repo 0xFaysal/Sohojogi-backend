@@ -14,6 +14,7 @@ const {validateMultiple} = require("../../../middlewares/validate");
 const {authenticateShop} = require("../../../middlewares/shopAuth");
 const {
     generalLimiter,
+    posLimiter,
     strictLimiter,
 } = require("../../../middlewares/rateLimiter");
 
@@ -108,7 +109,7 @@ router.get(
  */
 router.post(
     "/sales",
-    strictLimiter,
+    posLimiter,
     validateMultiple(posValidation.completeSale),
     posController.completeSale,
 );

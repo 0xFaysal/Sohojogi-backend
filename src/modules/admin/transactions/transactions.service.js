@@ -485,7 +485,7 @@ class AdminTransactionService {
             );
         }
 
-        const refundCode = `REF${Date.now()}${Math.random().toString(36).substr(2, 4).toUpperCase()}`;
+        const refundCode = generateCode('REF', 8);
 
         await db.tx(async (t) => {
             // Create refund record
@@ -827,14 +827,15 @@ class AdminTransactionService {
         const stats = await db.one(`
       SELECT
         COUNT(*) as total_transactions,
-        COUNT(*) FILTER (WHERE status = 'PENDING') as pending,
+        COUNT(*) FILTER (WHERE status = 'PENDING_APPROVAL') as pending_approval,
+        COUNT(*) FILTER (WHERE status = 'ACTIVE') as active,
         COUNT(*) FILTER (WHERE status = 'PARTIALLY_PAID') as partially_paid,
         COUNT(*) FILTER (WHERE status = 'PAID') as paid,
         COUNT(*) FILTER (WHERE status = 'OVERDUE') as overdue,
         COUNT(*) FILTER (WHERE status = 'CANCELLED') as cancelled,
         COUNT(*) FILTER (WHERE status = 'DISPUTED') as disputed,
         COALESCE(SUM(total_amount), 0) as total_value,
-        COALESCE(SUM(total_amount) FILTER (WHERE status = 'PENDING' OR status = 'PARTIALLY_PAID' OR status = 'OVERDUE'), 0) as outstanding_value,
+        COALESCE(SUM(current_balance) FILTER (WHERE status IN ('ACTIVE', 'PARTIALLY_PAID', 'OVERDUE')), 0) as outstanding_value,
         COALESCE(SUM(total_amount - current_balance), 0) as collected_value,
         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days') as new_this_week,
         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '30 days') as new_this_month
@@ -879,7 +880,8 @@ class AdminTransactionService {
         return {
             transactions: {
                 total: parseInt(stats.total_transactions),
-                pending: parseInt(stats.pending),
+                pendingApproval: parseInt(stats.pending_approval),
+                active: parseInt(stats.active),
                 partiallyPaid: parseInt(stats.partially_paid),
                 paid: parseInt(stats.paid),
                 overdue: parseInt(stats.overdue),

@@ -43,15 +43,19 @@ const sanitizeObject = (obj) => {
 };
 
 /**
- * Validate that ID parameters are integers
+ * Validate that ID parameters are valid identifiers (UUID or integer)
  */
-const validateIntParam = (param) => {
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const validateIdParam = (param) => {
     if (param === undefined || param === null) return null;
-    const num = parseInt(param, 10);
-    if (isNaN(num) || num.toString() !== param.toString()) {
-        return null;
-    }
-    return num;
+    const str = String(param);
+    // Accept UUIDs
+    if (UUID_REGEX.test(str)) return str;
+    // Accept positive integers
+    const num = parseInt(str, 10);
+    if (!isNaN(num) && num > 0 && num.toString() === str) return num;
+    return null;
 };
 
 /**
@@ -63,11 +67,11 @@ const sanitizeInput = (req, res, next) => {
         req.body = sanitizeObject(req.body);
     }
     
-    // Validate and sanitize params (IDs should be integers)
+    // Validate and sanitize params (IDs should be UUIDs or integers)
     if (req.params) {
         for (const key of Object.keys(req.params)) {
             if (key.endsWith('Id') || key === 'id') {
-                const validated = validateIntParam(req.params[key]);
+                const validated = validateIdParam(req.params[key]);
                 if (validated === null && req.params[key] !== undefined) {
                     return res.status(400).json({
                         success: false,
@@ -91,5 +95,6 @@ module.exports = {
     sanitizeInput,
     sanitizeString,
     sanitizeObject,
-    validateIntParam
+    validateIdParam,
+    validateIntParam: validateIdParam, // backward compat alias
 };

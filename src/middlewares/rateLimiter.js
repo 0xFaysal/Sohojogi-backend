@@ -98,6 +98,16 @@ const strictLimiter = createLimiter({
 });
 
 /**
+ * POS sale rate limiter
+ * 300 sales per hour per shop (generous for busy shops)
+ */
+const posLimiter = createLimiter({
+    windowMs: 60 * 60 * 1000, // 1 hour
+    max: config.app.isProduction ? 300 : 1000,
+    message: "Too many POS transactions. Please try again shortly.",
+});
+
+/**
  * File upload rate limiter
  * 20 uploads per hour per user
  */
@@ -124,6 +134,7 @@ module.exports = {
     passwordResetLimiter,
     apiKeyLimiter,
     strictLimiter,
+    posLimiter,
     uploadLimiter,
     searchLimiter,
     createLimiter,

@@ -14,6 +14,7 @@
  */
 
 const SSLCommerzPayment = require("sslcommerz-lts");
+const crypto = require("crypto");
 const config = require("../config");
 const logger = require("../utils/logger");
 
@@ -211,6 +212,55 @@ class SSLCommerzService {
             logger.error("SSLCommerz: Refund error", error);
             throw error;
         }
+    }
+
+    /**
+     * Verify IPN hash signature from SSLCommerz callback
+     * Prevents forged IPN callbacks from marking payments as paid
+     * @param {Object} data - The IPN POST body
+     * @returns {boolean} Whether the signature is valid
+     */
+    verifyIPNHash(data) {
+        if (!this.storePassword) return false;
+
+        const verifySign = data.verify_sign;
+        const verifyKey = data.verify_key;
+
+        if (!verifySign || !verifyKey) {
+            logger.warn("SSLCommerz IPN: Missing verify_sign or verify_key");
+            return false;
+        }
+
+        // Build the string from the keys specified by SSLCommerz
+        const keyFields = verifyKey.split(",");
+        const dataToSign = {};
+        for (const key of keyFields) {
+            dataToSign[key] = data[key] || "";
+        }
+        // Append store_passwd md5
+        dataToSign["store_passwd"] = crypto
+            .createHash("md5")
+            .update(this.storePassword)
+            .digest("hex");
+
+        // Sort keys and build verification string
+        const sortedKeys = Object.keys(dataToSign).sort();
+        const signString = sortedKeys
+            .map((key) => `${key}=${dataToSign[key]}`)
+            .join("&");
+
+        const generatedSign = crypto
+            .createHash("md5")
+            .update(signString)
+            .digest("hex");
+
+        const isValid = generatedSign === verifySign;
+        if (!isValid) {
+            logger.warn(
+                `SSLCommerz IPN: Hash mismatch. Expected: ${verifySign}, Got: ${generatedSign}`,
+            );
+        }
+        return isValid;
     }
 
     /**

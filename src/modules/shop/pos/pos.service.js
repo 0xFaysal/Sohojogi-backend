@@ -40,6 +40,7 @@ const ApiError = require("../../../utils/ApiError");
 const socketService = require("../../../services/socket.service");
 const emailService = require("../../../services/email.service");
 const logger = require("../../../utils/logger");
+const {generateCode} = require("../../../utils/helpers");
 
 class ShopPOSService {
     /**
@@ -47,9 +48,7 @@ class ShopPOSService {
      * @returns {string} Sale code in format: POS-XXXXXXXX
      */
     async generateSaleCode() {
-        const timestamp = Date.now().toString(36).toUpperCase();
-        const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-        return `POS-${timestamp}${random}`;
+        return generateCode('POS', 8);
     }
 
     /**
@@ -57,9 +56,7 @@ class ShopPOSService {
      * @returns {string} Due code
      */
     async generateDueCode() {
-        const timestamp = Date.now().toString(36).toUpperCase();
-        const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-        return `DUE-${timestamp}${random}`;
+        return generateCode('DUE', 8);
     }
 
     // ========================================
@@ -475,6 +472,7 @@ class ShopPOSService {
             payments,
             notes = null,
             due_days = 30,
+            idempotency_key = null,
         } = saleData;
 
         if (!items || items.length === 0) {
@@ -620,9 +618,9 @@ class ShopPOSService {
             );
         }
 
-        // Verify customer has credit for due payment
+        // Verify customer has credit for due/SSL payment (both create a due record)
         const totalCreditNeeded = dueAmount + sslAmount;
-        if (dueAmount > 0 && customer_id) {
+        if (totalCreditNeeded > 0 && customer_id) {
             const customerCredit = await this.getCustomerForPOS(
                 shopId,
                 customer_id,
@@ -633,10 +631,10 @@ class ShopPOSService {
                     "Customer does not meet credit score requirements",
                 );
             }
-            if (dueAmount > customerCredit.credit.available_credit) {
+            if (totalCreditNeeded > customerCredit.credit.available_credit) {
                 throw new ApiError(
                     400,
-                    `Due amount exceeds available credit (৳${customerCredit.credit.available_credit})`,
+                    `Credit needed (৳${totalCreditNeeded}) exceeds available credit (৳${customerCredit.credit.available_credit})`,
                 );
             }
         }
@@ -660,8 +658,8 @@ class ShopPOSService {
                 `INSERT INTO sales (
           sale_code, shop_id, user_id, customer_name, customer_phone,
           subtotal, discount_amount, discount_type, tax_amount, total_amount,
-          payment_status, sale_status, notes, sale_type
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10, 'COMPLETED', $11, 'POS')
+          payment_status, sale_status, notes, sale_type, idempotency_key
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10, 'COMPLETED', $11, 'POS', $12)
         RETURNING *`,
                 [
                     saleCode,
@@ -675,6 +673,7 @@ class ShopPOSService {
                     totalAmount,
                     paymentStatus,
                     notes,
+                    idempotency_key,
                 ],
             );
 
@@ -701,36 +700,41 @@ class ShopPOSService {
                     ],
                 );
 
-                // Deduct inventory
-                await client.query(
+                // Deduct inventory (atomic guard prevents negative stock)
+                const deductResult = await client.query(
                     `UPDATE inventory SET
             stock_quantity = stock_quantity - $1,
             updated_at = NOW()
           WHERE shop_id = $2 AND product_id = $3 
-            AND (variant_id = $4 OR (variant_id IS NULL AND $4 IS NULL))`,
+            AND (variant_id = $4 OR (variant_id IS NULL AND $4 IS NULL))
+            AND stock_quantity >= $1
+          RETURNING id, stock_quantity + $1 AS stock_before, stock_quantity AS stock_after`,
                     [item.quantity, shopId, item.product_id, item.variant_id],
                 );
 
-                // Record inventory movement
-                const invResult = await client.query(
-                    `SELECT id FROM inventory WHERE shop_id = $1 AND product_id = $2 
-           AND (variant_id = $3 OR (variant_id IS NULL AND $3 IS NULL))`,
-                    [shopId, item.product_id, item.variant_id],
-                );
+                if (deductResult.rowCount === 0) {
+                    throw new ApiError(
+                        409,
+                        `Insufficient stock for ${item.product_name}. Another sale may have claimed it.`,
+                    );
+                }
 
-                if (invResult.rows[0]) {
+                // Record inventory movement
+                const invRow = deductResult.rows[0];
+
+                if (invRow) {
                     await client.query(
                         `INSERT INTO inventory_movements (
               inventory_id, product_id, shop_id, movement_type, quantity,
               quantity_before, quantity_after, reference_type, reference_id
             ) VALUES ($1, $2, $3, 'SALE', $4, $5, $6, 'SALE', $7)`,
                         [
-                            invResult.rows[0].id,
+                            invRow.id,
                             item.product_id,
                             shopId,
                             item.quantity,
-                            item.stock_before,
-                            item.stock_before - item.quantity,
+                            invRow.stock_before,
+                            invRow.stock_after,
                             saleId,
                         ],
                     );
@@ -963,12 +967,18 @@ class ShopPOSService {
                 );
             }
 
-            // Update coupon usage
+            // Update coupon usage (atomic guard prevents over-use)
             if (coupon_id && couponDiscount > 0) {
-                await client.query(
-                    `UPDATE coupons SET used_count = used_count + 1 WHERE id = $1`,
+                const couponUpdate = await client.query(
+                    `UPDATE coupons SET used_count = used_count + 1
+                     WHERE id = $1 AND (usage_limit IS NULL OR used_count < usage_limit)
+                     RETURNING id`,
                     [coupon_id],
                 );
+
+                if (couponUpdate.rowCount === 0) {
+                    throw new ApiError(400, "Coupon usage limit has been reached");
+                }
 
                 await client.query(
                     `INSERT INTO coupon_usages (coupon_id, user_id, sale_id, discount_amount, original_amount)

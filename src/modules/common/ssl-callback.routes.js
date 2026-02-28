@@ -65,6 +65,16 @@ async function processCallback(req, res, expectedType) {
             expectedType === "success" &&
             (status === "VALID" || status === "VALIDATED")
         ) {
+            // ===== Verify IPN hash signature =====
+            if (sslcommerzService.isConfigured() && !sslcommerzService.verifyIPNHash(callbackData)) {
+                logger.warn(`SSLCommerz ${expectedType}: IPN hash verification failed for tran_id: ${tran_id}`);
+                await db.result(
+                    `UPDATE payments SET status = 'FAILED', gateway_response = $1, updated_at = NOW() WHERE id = $2`,
+                    [JSON.stringify({...callbackData, hash_verification_failed: true}), payment.id],
+                );
+                return res.redirect(`${frontendUrl}/dashboard/user?payment=verification_failed`);
+            }
+
             // ===== Validate with SSLCommerz =====
             let validated = {isValid: true}; // Default trust for now
 
@@ -290,6 +300,12 @@ router.post("/ipn", async (req, res) => {
 
     try {
         if (status === "VALID" || status === "VALIDATED") {
+            // ===== Verify IPN hash signature =====
+            if (sslcommerzService.isConfigured() && !sslcommerzService.verifyIPNHash(callbackData)) {
+                logger.warn(`SSLCommerz IPN: Hash verification failed for tran_id: ${tran_id}`);
+                return res.status(400).json({status: "HASH_VERIFICATION_FAILED"});
+            }
+
             // Process same as success but return JSON (no redirect)
             const paymentResult = await db.result(
                 `SELECT p.*, d.current_balance, d.status as due_status, d.shop_id, d.due_code

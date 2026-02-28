@@ -24,6 +24,7 @@ const ApiError = require("../../../utils/ApiError");
 const sslcommerzService = require("../../../services/sslcommerz.service");
 const logger = require("../../../utils/logger");
 const socketService = require("../../../services/socket.service");
+const {generateCode} = require("../../../utils/helpers");
 
 class ShopPaymentsService {
     /**
@@ -31,9 +32,7 @@ class ShopPaymentsService {
      * @returns {string} Payment code in format: PAY-XXXXXXXX
      */
     async generatePaymentCode() {
-        const timestamp = Date.now().toString(36).toUpperCase();
-        const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-        return `PAY-${timestamp}${random}`;
+        return generateCode('PAY', 8);
     }
 
     /**
@@ -41,9 +40,7 @@ class ShopPaymentsService {
      * @returns {string} Settlement code in format: SET-XXXXXXXX
      */
     async generateSettlementCode() {
-        const timestamp = Date.now().toString(36).toUpperCase();
-        const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-        return `SET-${timestamp}${random}`;
+        return generateCode('SET', 8);
     }
 
     /**
@@ -51,9 +48,7 @@ class ShopPaymentsService {
      * @returns {string} Receipt number in format: RCP-XXXXXXXX
      */
     async generateReceiptNumber() {
-        const timestamp = Date.now().toString(36).toUpperCase();
-        const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-        return `RCP-${timestamp}${random}`;
+        return generateCode('RCP', 8);
     }
 
     // ========================================
@@ -108,7 +103,7 @@ class ShopPaymentsService {
         }
 
         // Generate transaction reference for SSL
-        const transactionId = `TXN-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        const transactionId = generateCode('TXN', 10);
         const paymentCode = await this.generatePaymentCode();
 
         // Create pending payment record

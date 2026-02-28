@@ -27,6 +27,7 @@ const {db, pool} = require("../../../config/database");
 const ApiError = require("../../../utils/ApiError");
 const socketService = require("../../../services/socket.service");
 const logger = require("../../../utils/logger");
+const {generateCode} = require("../../../utils/helpers");
 
 class ShopDueService {
     /**
@@ -34,9 +35,7 @@ class ShopDueService {
      * @returns {string} Due code in format: DUE-XXXXXXXX
      */
     async generateDueCode() {
-        const timestamp = Date.now().toString(36).toUpperCase();
-        const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-        return `DUE-${timestamp}${random}`;
+        return generateCode('DUE', 8);
     }
 
     /**
@@ -44,9 +43,7 @@ class ShopDueService {
      * @returns {string} Payment code in format: PAY-XXXXXXXX
      */
     async generatePaymentCode() {
-        const timestamp = Date.now().toString(36).toUpperCase();
-        const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-        return `PAY-${timestamp}${random}`;
+        return generateCode('PAY', 8);
     }
 
     /**
@@ -162,10 +159,7 @@ class ShopDueService {
             await client.query("BEGIN");
 
             // Create a standalone sales record (unifies dues with POS sales)
-            const saleCode =
-                "SD-" +
-                Date.now().toString(36).toUpperCase() +
-                Math.random().toString(36).substring(2, 5).toUpperCase();
+            const saleCode = generateCode('SD', 6);
             const saleResult = await client.query(
                 `INSERT INTO sales (
           sale_code, shop_id, user_id,

@@ -28,7 +28,7 @@ const getTransactionsSchema = {
   query: Joi.object({
     ...paginationSchema,
     search: Joi.string().max(100).allow('').optional(),
-    status: Joi.string().valid('PENDING', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'CANCELLED', 'DISPUTED').optional(),
+    status: Joi.string().valid('PENDING_APPROVAL', 'ACTIVE', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'CANCELLED', 'DISPUTED').optional(),
     shopId: Joi.string().uuid().optional(),
     userId: Joi.string().uuid().optional(),
     minAmount: Joi.number().positive().optional(),
